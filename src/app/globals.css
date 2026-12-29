@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+@theme {
+  --color-page: #0a100e;
+  --color-card: #111916;
+  --color-raised: #1a2521;
+  --color-line: #26332e;
+  --color-ink: #ecf3ef;
+  --color-muted: #9db0a7;
+  --color-accent: #3ddc97;
+  --color-accent-soft: #12332a;
+  --color-on-accent: #04130d;
+  --color-loss: #ff8f8a;
+  --color-warn: #f5c563;
+  --color-warn-soft: #33290f;
+  /* Chart marks, validated for color-vision safety on the card surface */
+  --color-mark: #10a765;
+  --color-mark-2: #338ced;
+  --color-mark-loss: #dc3c3d;
+  --color-mark-off: #54655d;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--color-page);
+  color: var(--color-ink);
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-card;
+  }
+  .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-raised px-4 text-sm font-medium text-ink transition-colors hover:border-muted;
+  }
+  .btn-primary {
+    @apply border-accent bg-accent text-on-accent hover:border-accent hover:bg-[#62e6ae];
+  }
+  /* 16px text stops iOS Safari zooming the page when a field is focused. */
+  .field {
+    @apply min-h-11 w-full rounded-lg border border-line bg-page px-3 text-base text-ink placeholder:text-muted;
+  }
+  .field[aria-invalid="true"] {
+    @apply border-loss;
+  }
+  .th {
+    @apply px-3 py-2 text-left text-xs font-medium text-muted;
+  }
+  .td {
+    @apply px-3 py-3 text-sm;
+  }
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

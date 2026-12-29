@@ -1,0 +1,92 @@
+import { Plus } from "lucide-react";
+import Link from "next/link";
+import { trackHref } from "@/lib/bet-link";
+import { pct } from "@/lib/format";
+import { bestBooks, consensus, type MarketKey, type TwoWay } from "@/lib/market";
+import { formatAmerican, formatLine, impliedProbability } from "@/lib/odds";
+import type { BetMarket, LeagueId } from "@/lib/types";
+
+/** Every book's price for a two-way market, best number highlighted. */
+export function OddsTable({ quotes, market, betMarket, sides, order = "ab", league, event, selection, isSimulated }: {
+  quotes: TwoWay[];
+  market: MarketKey;
+  betMarket: BetMarket;
+  /** Short row labels for side A and side B. */
+  sides: { a: string; b: string };
+  order?: "ab" | "ba";
+  league: LeagueId;
+  event: string;
+  selection: (side: "a" | "b", line?: number) => string;
+  isSimulated: boolean;
+}) {
+  const fair = consensus(quotes);
+  if (!fair) return <p className="px-4 py-6 text-sm text-muted">No prices available for this market.</p>;
+  const rows = order === "ab" ? (["a", "b"] as const) : (["b", "a"] as const);
+  const sideLine = (side: "a" | "b", line?: number) => (line === undefined ? undefined : side === "b" && market === "spread" ? -line : line);
+  const lineText = (line: number) => (market === "total" ? String(line) : formatLine(line));
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full table-fixed">
+        <thead>
+          <tr className="border-b border-line">
+            <th scope="col" className="th w-16 sm:w-20">Side</th>
+            {quotes.map((q) => <th key={q.bookId} scope="col" className="th px-0.5! text-center">{q.bookName}</th>)}
+            <th scope="col" className="th hidden w-28 text-right sm:table-cell">Fair price</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((side) => {
+            const best = bestBooks(quotes, side, market);
+            const p = side === "a" ? fair.a : 1 - fair.a;
+            const fairLine = sideLine(side, fair.line);
+            return (
+              <tr key={side} className="border-b border-line last:border-0">
+                <th scope="row" className="py-2 pl-3 pr-1 text-left text-sm font-medium">
+                  {sides[side]}
+                  <span className="block text-[11px] font-normal tabular-nums text-muted sm:hidden">Fair {pct(p)}</span>
+                </th>
+                {quotes.map((q) => {
+                  const isBest = best.has(q.bookId);
+                  const line = sideLine(side, q.line);
+                  return (
+                    <td key={q.bookId} className="px-0.5 py-2 text-center sm:px-1">
+                      <Link
+                        href={trackHref({ league, event, market: betMarket, selection: selection(side, line), book: q.bookName, odds: q[side], fromSampleData: isSimulated })}
+                        aria-label={`${q.bookName}: ${selection(side, line)} at ${formatAmerican(q[side])}${isBest ? (market === "moneyline" ? ", best price" : ", best line") : ""}. Add to tracker.`}
+                        className={`group relative flex min-h-16 flex-col items-center justify-center rounded-lg border text-sm tabular-nums ${
+                          isBest ? "border-accent bg-accent-soft" : "border-line hover:border-muted"
+                        }`}
+                      >
+                        <span className={isBest ? "font-semibold text-accent" : ""}>
+                          {line !== undefined ? <span className="block text-ink sm:mr-1 sm:inline">{lineText(line)}</span> : null}
+                          {formatAmerican(q[side])}
+                        </span>
+                        <span className="text-[11px] text-muted">{isBest ? (market === "moneyline" ? "Best" : "Best line") : pct(impliedProbability(q[side]))}</span>
+                        <Plus aria-hidden="true" className="absolute right-0.5 top-0.5 hidden size-3 text-muted group-hover:block" />
+                      </Link>
+                    </td>
+                  );
+                })}
+                <td className="hidden px-3 py-2 text-right text-sm tabular-nums sm:table-cell">
+                  {pct(p, 1)}
+                  {fairLine !== undefined ? <span className="block text-[11px] text-muted">at {lineText(fairLine)}</span> : null}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function OddsNote() {
+  return (
+    <p className="mt-3 max-w-3xl text-xs leading-relaxed text-muted">
+      Percentages under a price are its implied probability: the win rate needed to break even. Fair price averages the
+      books after removing their margin. On spreads, totals and props, &ldquo;best line&rdquo; is the
+      most favorable number, even when its price is worse, so check both. Select a
+      price to add it to your tracker.
+    </p>
+  );
+}

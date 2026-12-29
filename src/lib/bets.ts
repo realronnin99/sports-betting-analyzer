@@ -1,0 +1,114 @@
+import { impliedProbability, isValidAmerican, profitOnWin } from "./odds";
+import { mean, wilson } from "./stats";
+import { BET_MARKETS, LEAGUE_IDS, type Bet, type BetResult } from "./types";
+
+const cents = (x: number) => Math.round(x * 100) / 100;
+
+export function betProfit(bet: Bet): number {
+  if (bet.result === "won") return cents(profitOnWin(bet.odds, bet.stake));
+  return bet.result === "lost" ? -bet.stake : 0;
+}
+
+export interface BetSummary {
+  won: number;
+  lost: number;
+  push: number;
+  pending: number;
+  openStake: number;
+  /** Total settled stake, pushes included. */
+  staked: number;
+  profit: number;
+  roi: number | null;
+  winRate: number | null;
+  winRateRange: { lo: number; hi: number };
+  /** Average win rate needed to break even at the prices taken. */
+  breakEven: number | null;
+  /** Average move in implied probability from bet to close; positive = beat the close. */
+  clv: number | null;
+}
+
+export function summarize(bets: Bet[]): BetSummary {
+  const by = (r: BetResult) => bets.filter((b) => b.result === r);
+  const [won, lost, push, pending] = [by("won"), by("lost"), by("push"), by("pending")];
+  const decided = [...won, ...lost];
+  const settled = [...decided, ...push];
+  const staked = cents(settled.reduce((a, b) => a + b.stake, 0));
+  const profit = cents(settled.reduce((a, b) => a + betProfit(b), 0));
+  const closed = bets.filter((b) => b.closingOdds !== undefined);
+  return {
+    won: won.length,
+    lost: lost.length,
+    push: push.length,
+    pending: pending.length,
+    openStake: cents(pending.reduce((a, b) => a + b.stake, 0)),
+    staked,
+    profit,
+    roi: staked ? profit / staked : null,
+    winRate: decided.length ? won.length / decided.length : null,
+    winRateRange: wilson(won.length, decided.length),
+    breakEven: decided.length ? mean(decided.map((b) => impliedProbability(b.odds))) : null,
+    clv: closed.length ? mean(closed.map((b) => impliedProbability(b.closingOdds!) - impliedProbability(b.odds))) : null,
+  };
+}
+
+export interface ProfitPoint {
+  date: string;
+  profit: number;
+  total: number;
+  label: string;
+}
+
+export function profitHistory(bets: Bet[]): ProfitPoint[] {
+  let total = 0;
+  return bets
+    .filter((b) => b.result !== "pending")
+    .map((b) => ({ b, at: b.settledAt ?? b.placedAt }))
+    .sort((x, y) => x.at.localeCompare(y.at))
+    .map(({ b, at }) => {
+      const profit = betProfit(b);
+      total = cents(total + profit);
+      return { date: at, profit, total, label: b.selection };
+    });
+}
+
+export function groupSummaries<K extends string>(bets: Bet[], key: (b: Bet) => K) {
+  const groups = new Map<K, Bet[]>();
+  for (const b of bets) groups.set(key(b), [...(groups.get(key(b)) ?? []), b]);
+  return [...groups].map(([k, list]) => ({ key: k, ...summarize(list) })).filter((g) => g.staked > 0);
+}
+
+/** Validates untrusted JSON (browser storage or a restored backup). */
+export function isBet(x: unknown): x is Bet {
+  if (typeof x !== "object" || x === null) return false;
+  const b = x as Record<string, unknown>;
+  const text = (v: unknown) => typeof v === "string" && v.length > 0;
+  const date = (v: unknown) => typeof v === "string" && !Number.isNaN(Date.parse(v));
+  return (
+    text(b.id) && text(b.event) && text(b.selection) && typeof b.book === "string" &&
+    LEAGUE_IDS.some((l) => l === b.league) &&
+    BET_MARKETS.some((m) => m === b.market) &&
+    ["pending", "won", "lost", "push"].includes(b.result as string) &&
+    typeof b.odds === "number" && isValidAmerican(b.odds) &&
+    typeof b.stake === "number" && b.stake > 0 && Number.isFinite(b.stake) &&
+    date(b.placedAt) &&
+    (b.settledAt === undefined || date(b.settledAt)) &&
+    (b.closingOdds === undefined || (typeof b.closingOdds === "number" && isValidAmerican(b.closingOdds)))
+  );
+}
+
+/** Quotes a CSV cell and defuses spreadsheet formulas in typed text. */
+function csvCell(v: string | number | undefined): string {
+  if (v === undefined) return "";
+  let s = String(v);
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
+}
+
+export function betsToCsv(bets: Bet[]): string {
+  const header = "placed,league,event,market,selection,book,odds,stake,result,profit,closing_odds,from_sample_data";
+  const rows = bets.map((b) =>
+    [b.placedAt, b.league, b.event, b.market, b.selection, b.book, b.odds, b.stake, b.result, betProfit(b), b.closingOdds, b.fromSampleData ? "yes" : "no"]
+      .map(csvCell).join(","),
+  );
+  return [header, ...rows].join("\n");
+}

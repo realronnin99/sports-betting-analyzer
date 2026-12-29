@@ -1,0 +1,108 @@
+/** Domain types shared by every data source. Adapters must map vendor payloads into these. */
+
+export const LEAGUE_IDS = ["nfl", "nba", "mlb", "nhl", "ncaaf", "ncaab"] as const;
+export type LeagueId = (typeof LEAGUE_IDS)[number];
+
+export interface Team {
+  id: string;
+  league: LeagueId;
+  name: string;
+  abbr: string;
+}
+
+export interface Game {
+  id: string;
+  league: LeagueId;
+  /** ISO 8601, UTC */
+  startsAt: string;
+  home: Team;
+  away: Team;
+}
+
+/** One completed game from a single team's point of view. Most recent first. */
+export interface TeamGameLog {
+  date: string;
+  opponent: string;
+  isHome: boolean;
+  pointsFor: number;
+  pointsAgainst: number;
+  /** Spread for this team at close: -3.5 means favored by 3.5. */
+  closingSpread?: number;
+  closingTotal?: number;
+}
+
+/** All prices are American odds. Any market may be missing at a given book. */
+export interface BookOdds {
+  bookId: string;
+  bookName: string;
+  moneyline?: { home: number; away: number };
+  /** homeLine is the home team's spread; the away line is its negative. */
+  spread?: { homeLine: number; home: number; away: number };
+  total?: { line: number; over: number; under: number };
+}
+
+export interface GameDetail {
+  game: Game;
+  odds: BookOdds[];
+  homeLog: TeamGameLog[];
+  awayLog: TeamGameLog[];
+}
+
+export interface Player {
+  id: string;
+  name: string;
+  position: string;
+  team: Team;
+}
+
+/** "count" = small whole numbers (strikeouts, points); "continuous" = yardage. */
+export type StatKind = "count" | "continuous";
+
+export interface PlayerGameLog {
+  date: string;
+  opponent: string;
+  isHome: boolean;
+  value: number;
+}
+
+export interface PropBookOdds {
+  bookId: string;
+  bookName: string;
+  line: number;
+  over: number;
+  under: number;
+}
+
+export interface PropMarket {
+  id: string;
+  game: Game;
+  player: Player;
+  stat: string;
+  kind: StatKind;
+  /** Most recent first. */
+  log: PlayerGameLog[];
+  odds: PropBookOdds[];
+}
+
+export type BetResult = "pending" | "won" | "lost" | "push";
+export const BET_MARKETS = ["Moneyline", "Spread", "Total", "Player prop", "Other"] as const;
+export type BetMarket = (typeof BET_MARKETS)[number];
+
+export interface Bet {
+  id: string;
+  league: LeagueId;
+  event: string;
+  market: BetMarket;
+  selection: string;
+  book: string;
+  odds: number;
+  stake: number;
+  result: BetResult;
+  /** ISO timestamps */
+  placedAt: string;
+  settledAt?: string;
+  /** Price at close, used for closing line value. */
+  closingOdds?: number;
+  /** True when the bet was started from a simulated price. */
+  fromSampleData?: boolean;
+}

@@ -1,0 +1,113 @@
+import { ChevronLeft } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { BarChart } from "@/components/bar-chart";
+import { LocalTime } from "@/components/local-time";
+import { OddsNote, OddsTable } from "@/components/odds-table";
+import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components/ui";
+import { getRequestProvider } from "@/lib/data/request";
+import { pct, shortDate } from "@/lib/format";
+import { compare, consensus, propMarket } from "@/lib/market";
+import { hitRates, projectProp } from "@/lib/model/prop";
+
+export async function generateMetadata({ params }: PageProps<"/props/[id]">): Promise<Metadata> {
+  const prop = await (await getRequestProvider()).getProp((await params).id);
+  return { title: prop ? `${prop.player.name} ${prop.stat.toLowerCase()}` : "Prop not found" };
+}
+
+async function Prop({ params }: { params: PageProps<"/props/[id]">["params"] }) {
+  const provider = await getRequestProvider();
+  const prop = await provider.getProp((await params).id);
+  if (!prop) notFound();
+  const { player, game, log, stat, kind } = prop;
+  const quotes = propMarket(prop.odds);
+  const market = consensus(quotes);
+  const line = market?.line;
+  const projection = projectProp(kind, log);
+  const gap = projection && market && line !== undefined ? compare(projection.over(line), market.a) : null;
+  const digits = kind === "count" ? 0 : 1;
+
+  return (
+    <>
+      <header>
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><LeagueTag league={game.league} /><LocalTime iso={game.startsAt} /></div>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{player.name} <span className="font-normal text-muted">{stat.toLowerCase()}</span></h1>
+        <p className="mt-1 text-sm text-muted">
+          {player.position}, {player.team.name}{provider.info.isSimulated ? " (fictional player)" : ""} ·{" "}
+          <Link href={`/games/${game.id}`} className="text-accent hover:underline">{game.away.abbr} @ {game.home.abbr}</Link>
+        </p>
+      </header>
+
+      <Section title="Projection" note="A recency-weighted average of past games. It doesn't adjust for opponent, injuries or playing time.">
+        {projection ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="card p-4 sm:p-5">
+              <p className="text-sm text-muted">Projected average</p>
+              <p className="mb-4 mt-0.5 text-3xl font-semibold">{projection.mean.toFixed(1)}</p>
+              <RangeBar label={`Projected ${stat.toLowerCase()}`} range={projection.range} point={projection.mean} min={0} max={Math.max(projection.range.hi, line ?? 0) * 1.15} format={(x) => x.toFixed(Number.isInteger(x) ? 0 : 1)}
+                marker={line !== undefined ? { value: line, label: "Market line" } : undefined} />
+              <p className="mt-3 text-xs text-muted">In about 8 of 10 games, the model expects {projection.range.lo.toFixed(digits)} to {projection.range.hi.toFixed(digits)}.</p>
+            </div>
+            {gap && line !== undefined ? (
+              <div className="card p-4 sm:p-5">
+                <p className="text-sm text-muted">Chance of over {line}</p>
+                <p className="mb-4 mt-0.5 text-3xl font-semibold"><Probability value={gap.model} /></p>
+                <RangeBar label={`Over ${line}`} range={gap.model} point={gap.model.p} min={0} max={1} format={(x) => pct(x)} marker={{ value: gap.market, label: "Market" }} />
+                <p className="mt-3 text-xs text-muted">{gap.withinUncertainty ? "Market is inside the model's range: no clear disagreement." : "Market is outside the model's range. Check what the model may be missing."}</p>
+              </div>
+            ) : null}
+          </div>
+        ) : <p className="card p-5 text-sm text-muted">Not enough games to make a projection.</p>}
+      </Section>
+
+      <Section title={`Last ${log.length} games`} note={line !== undefined ? `Oldest to newest. Green bars went over ${line}.` : "Oldest to newest."}>
+        <div className="card p-4">
+          <BarChart title={`${player.name} ${stat.toLowerCase()} by game`} valueLabel={stat.toLowerCase()}
+            reference={line !== undefined ? { value: line, label: `Line ${line}` } : undefined}
+            bars={[...log].reverse().map((g) => ({ label: g.opponent, value: g.value, detail: `${shortDate(g.date)} ${g.isHome ? "vs" : "at"} ${g.opponent}` }))} />
+        </div>
+        {line !== undefined ? (
+          <>
+            <div className="card mt-4 overflow-x-auto">
+              <table className="w-full">
+                <thead><tr className="border-b border-line">
+                  <th scope="col" className="th">Games</th><th scope="col" className="th text-right">Average</th><th scope="col" className="th text-right">Over {line}</th><th scope="col" className="th text-right">Hit rate (80% range)</th>
+                </tr></thead>
+                <tbody>
+                  {hitRates(prop, line).map((h) => (
+                    <tr key={h.label} className="border-b border-line last:border-0">
+                      <th scope="row" className="td text-left font-medium">{h.label}</th>
+                      <td className="td text-right tabular-nums">{h.average.toFixed(1)}</td>
+                      <td className="td text-right tabular-nums">{h.overs} of {h.games - h.pushes}</td>
+                      <td className="td text-right">{h.rate === null ? "–" : <Probability value={{ p: h.rate, lo: h.lo, hi: h.hi }} />}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="mt-3 text-xs text-muted">A few games say little: the ranges show how uncertain each hit rate is.</p>
+          </>
+        ) : null}
+      </Section>
+
+      <Section title="Sportsbook odds">
+        <div className="card overflow-hidden">
+          <OddsTable quotes={quotes} market="total" betMarket="Player prop" sides={{ a: "Over", b: "Under" }} league={game.league} event={`${game.away.abbr} @ ${game.home.abbr}`} isSimulated={provider.info.isSimulated}
+            selection={(side, l) => `${player.name} ${side === "a" ? "over" : "under"} ${l} ${stat.toLowerCase()}`} />
+        </div>
+        <OddsNote />
+      </Section>
+    </>
+  );
+}
+
+export default function PropPage({ params }: PageProps<"/props/[id]">) {
+  return (
+    <>
+      <Link href="/props" className="-mt-2 mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-ink"><ChevronLeft className="size-4" aria-hidden="true" />Player props</Link>
+      <Suspense fallback={<Loading />}><Prop params={params} /></Suspense>
+    </>
+  );
+}
