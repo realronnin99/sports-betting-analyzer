@@ -1,6 +1,7 @@
 import { parseLeague } from "../../leagues";
 import { LEAGUE_IDS, type GameDetail, type LeagueId } from "../../types";
 import type { SportsDataProvider } from "../provider";
+import { loadProps, toMarkets } from "./props";
 import { mapOdds, SPORT_KEYS, type OddsSnapshot } from "./odds-api";
 
 /**
@@ -50,10 +51,25 @@ async function loadMany(leagues: readonly LeagueId[]) {
   return { snapshots: results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])), failed };
 }
 
+async function propsFor(league: LeagueId) {
+  const [snapshot, odds] = await Promise.all([
+    loadProps(league),
+    // Only used to link props to game pages, so props still work without it.
+    loadMany([league]).catch(() => null),
+  ]);
+  return toMarkets(league, snapshot, odds?.snapshots[0].games.map((g) => g.game) ?? [], new Date());
+}
+
 const byStart = (x: GameDetail, y: GameDetail) => x.game.startsAt.localeCompare(y.game.startsAt);
 
 export const liveProvider: SportsDataProvider = {
-  info: { name: "The Odds API", isSimulated: false, hasProps: false },
+  info: {
+    name: "The Odds API and SportsGameOdds",
+    isSimulated: false,
+    get hasProps() {
+      return Boolean(process.env.SPORTSGAMEODDS_API_KEY);
+    },
+  },
   async listGames(league) {
     const { snapshots } = await loadMany(league ? [league] : LEAGUE_IDS);
     return snapshots.flatMap((s) => s.games).sort(byStart);
@@ -65,8 +81,18 @@ export const liveProvider: SportsDataProvider = {
     const { snapshots } = await loadMany([league]);
     return snapshots[0].games.find((g) => g.game.id === id) ?? null;
   },
-  listProps: async () => [],
-  getProp: async () => null,
+  async listProps({ league, gameId } = {}) {
+    if (!this.info.hasProps) return [];
+    const wanted = league ?? parseLeague(gameId?.split("_")[0]);
+    const props = (await Promise.all((wanted ? [wanted] : LEAGUE_IDS).map(propsFor))).flat();
+    return gameId ? props.filter((p) => p.game.id === gameId) : props;
+  },
+  async getProp(id) {
+    const league = parseLeague(id.split("~")[0]);
+    if (!league || !this.info.hasProps) return null;
+    return (await propsFor(league)).find((p) => p.id === id) ?? null;
+  },
+  propsUpdatedAt: async (league) => (await loadProps(league)).fetchedAt,
   async status() {
     const { snapshots, failed } = await loadMany(LEAGUE_IDS);
     const times = snapshots.flatMap((s) => (s.updatedAt ? [s.updatedAt] : [])).sort();

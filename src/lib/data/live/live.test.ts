@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LEAGUE_IDS } from "../../types";
+import { mapProps, matchGame, statLabel } from "./props-api";
+import { loadProps, propsWindow, toMarkets } from "./props";
 import { mapOdds } from "./odds-api";
 import { liveProvider, refreshWindow } from "./provider";
 import { shortName } from "./teams";
+
+vi.mock("next/cache", () => ({ unstable_cache: <T,>(f: T) => f }));
 
 const NOW = new Date("2026-12-29T12:00:00Z");
 const book = (key: string, markets: unknown[], last_update = "2026-12-29T11:00:00Z") => ({ key, title: key, last_update, markets });
@@ -76,5 +80,86 @@ describe("live provider", () => {
   it("starts a new window once a day at 15:00 UTC", () => {
     expect(refreshWindow(new Date("2026-12-29T15:00:00Z"))).toBe(refreshWindow(new Date("2026-12-30T14:59:59Z")));
     expect(refreshWindow(new Date("2026-12-29T14:59:59Z"))).not.toBe(refreshWindow(new Date("2026-12-29T15:00:00Z")));
+  });
+});
+
+describe("player props", () => {
+  const side = (sideID: string, books: object, extra: object = {}) => ({ statID: "points", playerID: "JOSH_HART_1_NBA", periodID: "game", betTypeID: "ou", sideID, byBookmaker: books, ...extra });
+  const quote = (odds: string, overUnder: string, extra: object = {}) => ({ odds, overUnder, available: true, ...extra });
+  const nba = (over: object = {}) => ({
+    eventID: "evt1", status: { startsAt: "2026-12-30T00:30:00.000Z" },
+    teams: { home: { teamID: "NYK", names: { long: "New York Knicks" } }, away: { teamID: "BOS", names: { long: "Boston Celtics" } } },
+    players: { JOSH_HART_1_NBA: { name: "Josh Hart", teamID: "NYK" } },
+    odds: {
+      a: side("over", { draftkings: quote("-115", "11.5"), fanduel: quote("+100", "12.5"), bovada: quote("-110", "11.5"), betmgm: quote("-110", "11.5", { available: false }), caesars: quote("-110", "11.5") }),
+      b: side("under", { draftkings: quote("-105", "11.5"), fanduel: quote("-120", "12.5"), bovada: quote("-110", "11.5"), betmgm: quote("-110", "11.5"), caesars: quote("-110", "10.5") }),
+      c: side("over", { draftkings: quote("-110", "5.5") }, { periodID: "1q" }),
+      d: { statID: "points", betTypeID: "ml", periodID: "game", sideID: "home", byBookmaker: {} },
+    }, ...over,
+  });
+
+  it("pairs both sides per book, leaving out closed, mismatched and unlisted ones", () => {
+    const s = mapProps([nba(), null, { eventID: "bad" }, nba({ status: { cancelled: true, startsAt: "2026-12-30T00:30:00Z" } })], NOW);
+    expect(s.events).toHaveLength(1);
+    expect(s.props).toEqual([{ event: 0, playerId: "JOSH_HART_1_NBA", player: "Josh Hart", side: "home", stat: "points", quotes: [["draftkings", 11.5, -115, -105], ["fanduel", 12.5, 100, -120]] }]);
+  });
+  it("links props to the odds feed's game, and hides started ones", () => {
+    const s = mapProps([nba({ players: {} })], NOW);
+    const game = { id: "nba_x", league: "nba" as const, startsAt: "2026-12-30T00:40:00Z", home: { id: "h", league: "nba" as const, name: "New York Knicks", abbr: "NYK" }, away: { id: "a", league: "nba" as const, name: "Boston Celtics", abbr: "BOS" } };
+    expect(matchGame(s.events[0], [{ ...game, startsAt: "2027-01-05T00:40:00Z" }])).toBeNull();
+    const [p] = toMarkets("nba", s, [game], NOW);
+    expect(p).toMatchObject({ id: "nba~evt1~JOSH_HART_1_NBA~points", game: { id: "nba_x" }, player: { name: "Josh Hart", team: undefined }, log: [] });
+    expect(toMarkets("nba", s, [], NOW)[0].game.id).toBe("nba_evt1");
+    expect(toMarkets("nba", s, [game], new Date("2026-12-30T01:00:00Z"))).toEqual([]);
+  });
+  it("keeps the cached copy under the host's limit", () => {
+    const books = Object.fromEntries(["draftkings", "fanduel", "betmgm", "caesars", "espnbet", "fanatics", "betrivers"].map((b) => [b, quote("-110", "100.5")]));
+    const odds: Record<string, object> = {};
+    for (let i = 0; i < 12_000; i++) for (const s of ["over", "under"]) odds[`${i}${s}`] = side(s, books, { playerID: `PLAYER_NUMBER_${i}_NBA`, statID: i < 50 ? "zz_other" : "points" });
+    const s = mapProps([nba({ odds })], NOW);
+    expect(JSON.stringify(s).length).toBeLessThan(2_000_000);
+    expect(s.props.length).toBeGreaterThan(5000);
+    expect(s.props[0].stat).toBe("points");
+  });
+  it("labels statistics it has never seen", () => {
+    expect(statLabel("receiving_receptions")).toBe("Receptions");
+    expect(statLabel("batting_stolenBases")).toBe("Batting stolen bases");
+    expect(statLabel("goals+assists")).toBe("Goals + assists");
+  });
+  it("sends the key only as a header, and turns props off without one", async () => {
+    vi.stubEnv("SPORTSGAMEODDS_API_KEY", "");
+    expect(liveProvider.info.hasProps).toBe(false);
+    expect(await liveProvider.listProps({ league: "nba" })).toEqual([]);
+    vi.stubEnv("SPORTSGAMEODDS_API_KEY", "secret-key");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const event = nba({ status: { startsAt: new Date(Date.now() + 3_600_000).toISOString() } });
+    const fetch = vi.fn(async (...args: [string, RequestInit]) => { void args; return Response.json({ success: true, data: [event] }); });
+    vi.stubGlobal("fetch", fetch);
+    expect(liveProvider.info.hasProps).toBe(true);
+    // The odds key is missing here, so this also covers props without game odds.
+    vi.stubEnv("ODDS_API_KEY", "");
+    const props = await liveProvider.listProps({ league: "nba" });
+    expect(props).toHaveLength(1);
+    expect(await liveProvider.getProp(props[0].id)).toMatchObject({ stat: "Points" });
+    expect(fetch.mock.calls[0][0]).not.toContain("secret-key");
+    expect(fetch.mock.calls[0][1].headers).toEqual({ "x-api-key": "secret-key" });
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+  it("looks again only when nothing was downloaded", async () => {
+    vi.stubEnv("SPORTSGAMEODDS_API_KEY", "k");
+    const respond = (data: unknown[]) => { const f = vi.fn(async () => Response.json({ data })); vi.stubGlobal("fetch", f); return f; };
+    const empty = respond([]);
+    await loadProps("nfl");
+    expect(empty).toHaveBeenCalledTimes(2);
+    // Games without props were still paid for, so they aren't requested again.
+    const paid = respond([nba({ odds: {} })]);
+    await loadProps("nfl");
+    expect(paid).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+  it("starts a new props day at 17:00 UTC", () => {
+    expect(propsWindow(new Date("2026-12-29T16:59:59Z"))).not.toBe(propsWindow(new Date("2026-12-29T17:00:00Z")));
   });
 });

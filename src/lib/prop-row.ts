@@ -1,4 +1,4 @@
-import { consensus, propMarket } from "./market";
+import { bestBooks, consensus, propMarket } from "./market";
 import { hitRate, projectProp } from "./model/prop";
 import type { ProbabilityEstimate } from "./model/game";
 import type { LeagueId, PropMarket } from "./types";
@@ -16,19 +16,32 @@ export interface PropRow {
   marketOver: number | null;
   projection: number | null;
   modelOver: ProbabilityEstimate | null;
+  /** Most favorable line and price on each side. */
+  best: { over: BestPrice; under: BestPrice } | null;
   last10: { overs: number; decided: number } | null;
 }
 
+export interface BestPrice {
+  book: string;
+  line: number;
+  odds: number;
+}
+
 export function toPropRow(p: PropMarket): PropRow {
-  const market = consensus(propMarket(p.odds));
+  const quotes = propMarket(p.odds);
+  const market = consensus(quotes);
+  const pick = (side: "a" | "b"): BestPrice => {
+    const q = quotes.find((x) => bestBooks(quotes, side, "total").has(x.bookId))!;
+    return { book: q.bookName, line: q.line!, odds: q[side] };
+  };
   const projection = projectProp(p.kind, p.log);
   const line = market?.line ?? null;
-  const recent = line === null ? null : hitRate("Last 10", p.log.slice(0, 10), line);
+  const recent = line === null || !p.log.length ? null : hitRate("Last 10", p.log.slice(0, 10), line);
   return {
     id: p.id,
     player: p.player.name,
     position: p.player.position,
-    team: p.player.team.abbr,
+    team: p.player.team?.abbr ?? "",
     matchup: `${p.game.away.abbr} @ ${p.game.home.abbr}`,
     league: p.game.league,
     stat: p.stat,
@@ -36,6 +49,7 @@ export function toPropRow(p: PropMarket): PropRow {
     marketOver: market?.a ?? null,
     projection: projection?.mean ?? null,
     modelOver: projection && line !== null ? projection.over(line) : null,
+    best: quotes.length ? { over: pick("a"), under: pick("b") } : null,
     last10: recent && { overs: recent.overs, decided: recent.games - recent.pushes },
   };
 }

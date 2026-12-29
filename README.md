@@ -62,7 +62,11 @@ Real games and odds come from [The Odds API](https://the-odds-api.com), which ha
 2. Add `DATA_PROVIDER` with the value `live`, and `ODDS_API_KEY` with your key. Choose **Production** only, so previews don't use your credits.
 3. Open **Deployments**, choose the latest one, and select **Redeploy**.
 
-Each league refreshes at most once a day, when someone first visits after 15:00 UTC. That fits the free plan's 500 monthly credits. Only US-licensed books are shown. Real mode has no player props, and no projections until a source of past scores is connected.
+Each league refreshes at most once a day, when someone first visits after 15:00 UTC. That fits the free plan's 500 monthly credits. Only US-licensed books are shown. Projections stay hidden until a source of past results is connected.
+
+### Real player props
+
+Props come from [SportsGameOdds](https://sportsgameodds.com), which also has a free plan. Add `SPORTSGAMEODDS_API_KEY` in the same place, then redeploy. Without it, the Props page is hidden. Each league is downloaded at most once a day, after 17:00 UTC, and only for games starting soon, to fit 2,500 games a month. College basketball is limited to 25 games a day.
 
 ## Adding another data source
 

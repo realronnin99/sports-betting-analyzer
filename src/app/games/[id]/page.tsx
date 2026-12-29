@@ -37,7 +37,11 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
   const { game, odds, homeLog, awayLog } = detail;
   const { home, away, league } = game;
   const info = LEAGUES[league];
-  const props = await provider.listProps({ league, gameId: id });
+  // A props outage shouldn't take the game page down with it.
+  const props = await provider.listProps({ league, gameId: id }).catch((e: unknown) => {
+    console.error(e instanceof Error ? e.message : "Props request failed");
+    return [];
+  });
   const projection = projectDetail(detail);
   const market = {
     moneyline: consensus(gameMarket(odds, "moneyline")),

@@ -28,4 +28,6 @@ export interface SportsDataProvider {
   getProp(id: string): Promise<PropMarket | null>;
   /** Freshness of real data; simulated sources leave this out. */
   status?(): Promise<DataStatus>;
+  /** When a league's player props were last downloaded. */
+  propsUpdatedAt?(league: LeagueId): Promise<string>;
 }
