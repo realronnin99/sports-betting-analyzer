@@ -2,7 +2,7 @@
 
 A mobile-friendly dashboard for comparing odds, studying matchups and player props, and tracking bets across the NFL, NBA, MLB, NHL, and college football and basketball.
 
-> **All sports data in this app is simulated.** Team names are real. Scores, statistics, schedules and prices are randomly generated, and the players and sportsbooks are fictional. Nothing here is betting advice, and no outcome is guaranteed.
+> **Sports data is simulated unless you turn on real odds (below).** In sample mode, team names are real, but scores, statistics, schedules and prices are randomly generated. The players and sportsbooks are fictional. Nothing here is betting advice, and no outcome is guaranteed.
 
 ## Preview it
 
@@ -54,7 +54,17 @@ Bets are stored only in the browser you use. They don't sync between devices, so
 | `npm run typecheck` | Check types |
 | `npm run build` then `npm start` | Build and run the production version |
 
-## Connecting real data
+## Turning on real odds
+
+Real games and odds come from [The Odds API](https://the-odds-api.com), which has a free plan.
+
+1. In Vercel, open the project, then **Settings > Environment Variables**.
+2. Add `DATA_PROVIDER` with the value `live`, and `ODDS_API_KEY` with your key. Choose **Production** only, so previews don't use your credits.
+3. Open **Deployments**, choose the latest one, and select **Redeploy**.
+
+Each league refreshes at most once a day, when someone first visits after 15:00 UTC. That fits the free plan's 500 monthly credits. Only US-licensed books are shown. Real mode has no player props, and no projections until a source of past scores is connected.
+
+## Adding another data source
 
 Every page reads through one interface, `SportsDataProvider` in `src/lib/data/provider.ts`.
 

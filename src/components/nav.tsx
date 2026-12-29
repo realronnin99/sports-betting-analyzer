@@ -18,7 +18,10 @@ const EXTRA = [
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
 
-export function SideNav() {
+type NavProps = { hasProps: boolean };
+const visible = (items: typeof MAIN, hasProps: boolean) => items.filter((i) => hasProps || i.href !== "/props");
+
+export function SideNav({ hasProps }: NavProps) {
   const path = usePathname();
   return (
     <nav aria-label="Main" className="fixed inset-y-0 left-0 z-30 hidden w-20 flex-col gap-1 border-r border-line bg-card px-2 pt-[calc(1rem+env(safe-area-inset-top))] md:flex lg:w-56 lg:px-3">
@@ -29,7 +32,7 @@ export function SideNav() {
         </svg>
         <span className="sr-only lg:not-sr-only">LineScope</span>
       </Link>
-      {[...MAIN, ...EXTRA].map(({ href, label, icon: Icon }) => {
+      {[...visible(MAIN, hasProps), ...EXTRA].map(({ href, label, icon: Icon }) => {
         const active = isActive(path, href);
         return (
           <Link
@@ -49,11 +52,11 @@ export function SideNav() {
   );
 }
 
-export function BottomNav() {
+export function BottomNav({ hasProps }: NavProps) {
   const path = usePathname();
   return (
     <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-card pb-[env(safe-area-inset-bottom)] md:hidden">
-      {MAIN.map(({ href, label, icon: Icon }) => {
+      {visible(MAIN, hasProps).map(({ href, label, icon: Icon }) => {
         const active = isActive(path, href);
         return (
           <Link

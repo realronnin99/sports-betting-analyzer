@@ -106,7 +106,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
             </div>
           </div>
         ) : (
-          <p className="card p-5 text-sm text-muted">Not enough completed games to make a projection.</p>
+          <p className="card p-5 text-sm text-muted">No projection yet: this needs at least 3 recent results for each team.</p>
         )}
       </Section>
 
@@ -128,7 +128,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
         <OddsNote />
       </Section>
 
-      <Section title="Recent form" note="Past results against the spread or total describe what happened. They rarely predict what comes next.">
+      {homeLog.length && awayLog.length ? <Section title="Recent form" note="Past results against the spread or total describe what happened. They rarely predict what comes next.">
         <div className="card overflow-x-auto">
           <table className="w-full">
             <thead>
@@ -158,7 +158,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
             </div>
           ))}
         </div>
-      </Section>
+      </Section> : null}
 
       {props.length ? <Section title="Player props"><PropList rows={props.map(toPropRow)} /></Section> : null}
     </>

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { DashboardPerformance } from "@/components/dashboard-performance";
 import { GameCard } from "@/components/game-card";
 import { LocalTime } from "@/components/local-time";
-import { LeagueTag, Loading, MoreLink, PageHeader, Probability, Section } from "@/components/ui";
+import { Empty, LeagueTag, Loading, MoreLink, PageHeader, Probability, Section } from "@/components/ui";
 import { getRequestProvider } from "@/lib/data/request";
 import { pct, signed } from "@/lib/format";
 import { compare, consensus, gameMarket } from "@/lib/market";
@@ -36,6 +36,8 @@ async function Slate() {
     .sort((x, y) => Math.abs(y.gap.diff) - Math.abs(x.gap.diff))
     .slice(0, 5);
 
+  if (!games.length) return <div className="mt-8"><Empty title="No upcoming games">Check back later.</Empty></div>;
+
   return (
     <>
       <Section title="Next up" action={<MoreLink href="/games">All games</MoreLink>}>
@@ -62,7 +64,7 @@ async function Slate() {
             ))}
           </ul>
         </Section>
-        <Section title="Where the model disagrees" note="Usually the simple model is missing something, so treat these as questions, not picks.">
+        {gaps.length ? <Section title="Where the model disagrees" note="Usually the simple model is missing something, so treat these as questions, not picks.">
           <ul className="card divide-y divide-line">
             {gaps.map(({ game, gap }) => (
               <li key={game.id}>
@@ -79,7 +81,7 @@ async function Slate() {
               </li>
             ))}
           </ul>
-        </Section>
+        </Section> : null}
       </div>
     </>
   );
