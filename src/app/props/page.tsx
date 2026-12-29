@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PropList } from "@/components/prop-list";
-import { LeagueTabs, Loading, PageHeader } from "@/components/ui";
+import { Empty, LeagueTabs, Loading, PageHeader } from "@/components/ui";
 import { getProvider } from "@/lib/data";
 import { getRequestProvider } from "@/lib/data/request";
 import { parseLeague } from "@/lib/leagues";
@@ -21,7 +21,8 @@ async function Props({ searchParams }: { searchParams: PageProps<"/props">["sear
 }
 
 export default function PropsPage({ searchParams }: PageProps<"/props">) {
-  const { isSimulated } = getProvider().info;
+  const { isSimulated, hasProps } = getProvider().info;
+  if (!hasProps) return <><PageHeader title="Player props" /><Empty title="Player props aren't available">The current data source doesn&apos;t include them.</Empty></>;
   return (
     <>
       <PageHeader title="Player props">

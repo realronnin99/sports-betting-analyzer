@@ -7,6 +7,15 @@ export interface ProviderInfo {
    * in an adapter whose numbers all come from a real feed.
    */
   isSimulated: boolean;
+  /** Hides the player props pages when the source has none. */
+  hasProps: boolean;
+}
+
+export interface DataStatus {
+  /** When prices were last checked, or null when there are none. */
+  updatedAt: string | null;
+  /** Leagues that couldn't be loaded. */
+  failed: LeagueId[];
 }
 
 /** The only contract between the interface and a data source. */
@@ -17,4 +26,6 @@ export interface SportsDataProvider {
   getGame(id: string): Promise<GameDetail | null>;
   listProps(filter?: { league?: LeagueId; gameId?: string }): Promise<PropMarket[]>;
   getProp(id: string): Promise<PropMarket | null>;
+  /** Freshness of real data; simulated sources leave this out. */
+  status?(): Promise<DataStatus>;
 }

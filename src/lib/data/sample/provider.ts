@@ -187,7 +187,7 @@ export function createSampleProvider(clock: () => Date = () => new Date()): Spor
       .flatMap((g) => buildProps(g, Number(g.game.id.split("-")[1]) - 1, today));
   };
   return {
-    info: { name: "Sample data", isSimulated: true },
+    info: { name: "Sample data", isSimulated: true, hasProps: true },
     listGames: async (league) => games(league),
     getGame: async (id) => games().find((g) => g.game.id === id) ?? null,
     listProps: async (filter) => props(filter),

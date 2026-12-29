@@ -27,7 +27,7 @@ export function GameCard({ detail }: { detail: GameDetail }) {
         <thead>
           <tr className="text-xs text-muted">
             <th scope="col" className="pb-1 text-left font-normal">Win chance</th>
-            <th scope="col" className="pb-1 text-right font-normal">Model (80% range)</th>
+            {projection ? <th scope="col" className="pb-1 text-right font-normal">Model (80% range)</th> : null}
             <th scope="col" className="w-16 pb-1 text-right font-normal">Market</th>
           </tr>
         </thead>
@@ -38,7 +38,7 @@ export function GameCard({ detail }: { detail: GameDetail }) {
                 {team.name}
                 {team.id === game.home.id ? <span className="ml-1.5 text-xs font-normal text-muted">home</span> : null}
               </th>
-              <td className="whitespace-nowrap py-1.5 text-right">{model ? <Probability value={model} /> : "–"}</td>
+              {model ? <td className="whitespace-nowrap py-1.5 text-right"><Probability value={model} /></td> : null}
               <td className="py-1.5 text-right tabular-nums text-muted">{market != null ? pct(market) : "–"}</td>
             </tr>
           ))}

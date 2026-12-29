@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { GeistSans } from "geist/font/sans";
 import { Suspense } from "react";
+import { DataStatus } from "@/components/data-status";
 import { BottomNav, SideNav } from "@/components/nav";
 import { getProvider } from "@/lib/data";
 import "./globals.css";
@@ -23,7 +24,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         <Suspense fallback={null}>
-          <SideNav />
+          <SideNav hasProps={info.hasProps} />
         </Suspense>
         <div className="md:pl-20 lg:pl-56">
           {info.isSimulated ? (
@@ -33,7 +34,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 Learn more
               </Link>
             </div>
-          ) : null}
+          ) : (
+            <div className="sticky top-0 z-20 border-b border-line bg-card px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-xs text-muted sm:text-sm">
+              <Suspense fallback="Checking odds…"><DataStatus /></Suspense>
+            </div>
+          )}
           <main id="main" className="mx-auto max-w-6xl px-4 pb-8 pt-6 sm:px-6 lg:px-8">
             {children}
           </main>
@@ -53,7 +58,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </footer>
         </div>
         <Suspense fallback={null}>
-          <BottomNav />
+          <BottomNav hasProps={info.hasProps} />
         </Suspense>
       </body>
     </html>

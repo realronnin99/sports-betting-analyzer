@@ -24,12 +24,14 @@ export function OddsTable({ quotes, market, betMarket, sides, order = "ab", leag
   const rows = order === "ab" ? (["a", "b"] as const) : (["b", "a"] as const);
   const sideLine = (side: "a" | "b", line?: number) => (line === undefined ? undefined : side === "b" && market === "spread" ? -line : line);
   const lineText = (line: number) => (market === "total" ? String(line) : formatLine(line));
+  // Keeps prices legible with many books; the table scrolls and the side stays put.
+  const minWidth = quotes.length > 4 ? 64 + quotes.length * 74 : undefined;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full table-fixed">
+      <table className="w-full table-fixed" style={{ minWidth }}>
         <thead>
           <tr className="border-b border-line">
-            <th scope="col" className="th w-16 sm:w-20">Side</th>
+            <th scope="col" className="th sticky left-0 z-10 w-18 bg-card sm:w-24">Side</th>
             {quotes.map((q) => <th key={q.bookId} scope="col" className="th px-0.5! text-center">{q.bookName}</th>)}
             <th scope="col" className="th hidden w-28 text-right sm:table-cell">Fair price</th>
           </tr>
@@ -41,12 +43,13 @@ export function OddsTable({ quotes, market, betMarket, sides, order = "ab", leag
             const fairLine = sideLine(side, fair.line);
             return (
               <tr key={side} className="border-b border-line last:border-0">
-                <th scope="row" className="py-2 pl-3 pr-1 text-left text-sm font-medium">
+                <th scope="row" className={`sticky left-0 z-10 bg-card py-2 pl-3 pr-1 text-left font-medium break-words ${sides[side].length > 5 ? "text-xs sm:text-sm" : "text-sm"}`}>
                   {sides[side]}
                   <span className="block text-[11px] font-normal tabular-nums text-muted sm:hidden">Fair {pct(p)}</span>
                 </th>
                 {quotes.map((q) => {
-                  const isBest = best.has(q.bookId);
+                  // When every book ties, no single one is worth pointing out.
+                  const isBest = best.has(q.bookId) && best.size < quotes.length;
                   const line = sideLine(side, q.line);
                   return (
                     <td key={q.bookId} className="px-0.5 py-2 text-center sm:px-1">

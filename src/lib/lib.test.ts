@@ -171,6 +171,7 @@ describe("sample data", () => {
   });
   it("never falls back to sample data for an unknown provider", () => {
     expect(resolveProvider(undefined).info.isSimulated).toBe(true);
+    expect(resolveProvider("live").info.isSimulated).toBe(false);
     expect(() => resolveProvider("typo")).toThrow(/Unknown DATA_PROVIDER/);
     expect(() => resolveProvider("toString")).toThrow();
   });
