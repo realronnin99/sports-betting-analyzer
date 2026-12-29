@@ -1,0 +1,199 @@
+"use client";
+
+import { Check, Download, Minus, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useMemo, useRef, useState } from "react";
+import { deleteBet, importBets, parseBets, saveBet, useBets } from "@/lib/bet-store";
+import { parseDraft, type BetDraft } from "@/lib/bet-link";
+import { betProfit, betsToCsv, groupSummaries, profitHistory } from "@/lib/bets";
+import { sampleBets } from "@/lib/data/sample/bets";
+import { money, shortDate, signed } from "@/lib/format";
+import { LEAGUES } from "@/lib/leagues";
+import { formatAmerican, profitOnWin } from "@/lib/odds";
+import type { Bet, BetResult } from "@/lib/types";
+import { BetForm } from "./bet-form";
+import { BetStats } from "./bet-stats";
+import { ProfitChart } from "./profit-chart";
+import { Empty, LeagueTag, Loading, Section } from "./ui";
+
+const RESULT = {
+  pending: { label: "Open", icon: null, style: "text-warn" },
+  won: { label: "Won", icon: Check, style: "text-accent" },
+  lost: { label: "Lost", icon: X, style: "text-loss" },
+  push: { label: "Push", icon: Minus, style: "text-muted" },
+} as const;
+
+const SAVE_FAILED = "This browser refused to save the change. Private browsing or full storage can cause this.";
+
+function download(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function BetTracker() {
+  const own = useBets();
+  const router = useRouter();
+  const draft = parseDraft(useSearchParams());
+  const [view, setView] = useState<"mine" | "sample" | null>(null);
+  const [form, setForm] = useState<{ initial: Bet | null } | null>(null);
+  const [filter, setFilter] = useState<"all" | BetResult>("all");
+  const [message, setMessage] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+  const examples = useMemo(() => (own === null ? [] : sampleBets(new Date()).reverse()), [own]);
+  if (own === null) return <Loading />;
+
+  const current = view ?? (own.length ? "mine" : "sample");
+  const isSample = current === "sample";
+  const bets = isSample ? examples : own;
+  const shown = bets.filter((b) => filter === "all" || b.result === filter);
+  const points = profitHistory(bets);
+
+  const closeForm = () => {
+    setForm(null);
+    if (draft) router.replace("/bets", { scroll: false });
+  };
+  const save = (bet: Bet) => {
+    if (!saveBet(bet)) return SAVE_FAILED;
+    setView("mine");
+    setMessage("Bet saved.");
+    closeForm();
+    return null;
+  };
+  const settle = (bet: Bet, result: BetResult) => {
+    setMessage(saveBet({ ...bet, result, settledAt: new Date().toISOString() }) ? `Marked ${bet.selection} as ${RESULT[result].label.toLowerCase()}.` : SAVE_FAILED);
+  };
+  const remove = (bet: Bet) => {
+    if (window.confirm(`Delete ${bet.selection} (${bet.event})? This can't be undone.`)) setMessage(deleteBet(bet.id) ? "Bet deleted." : SAVE_FAILED);
+  };
+  const restore = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files?.[0];
+    e.target.value = "";
+    if (!picked) return;
+    const incoming = parseBets(await picked.text());
+    if (!incoming.length) return setMessage("No bets found in that file. Choose a backup saved from this page.");
+    const added = importBets(incoming);
+    if (added !== null) setView("mine");
+    setMessage(added === null ? SAVE_FAILED : `Restored ${added} ${added === 1 ? "bet" : "bets"}.`);
+  };
+
+  const open: { initial: Bet | BetDraft | null } | null = form ?? (draft ? { initial: draft } : null);
+
+  return (
+    <>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Which bets to show" className="grid grid-cols-2 rounded-lg border border-line bg-card p-1">
+          {(["mine", "sample"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={current === v} onClick={() => setView(v)}
+              className={`min-h-11 cursor-pointer rounded-md px-4 text-sm font-medium ${current === v ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"}`}>
+              {v === "mine" ? `My bets (${own.length})` : "Examples"}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="btn btn-primary" onClick={() => setForm({ initial: null })}><Plus className="size-4" aria-hidden="true" />Add bet</button>
+      </div>
+      <p role="status" className="text-sm text-accent empty:hidden [&:not(:empty)]:mb-4">{message}</p>
+      {isSample ? <p className="mb-4 rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">These bets are invented to show how tracking looks. They never mix with yours.</p> : null}
+
+      {!bets.length ? (
+        <Empty title="No bets yet">Add one here, or select a price on the Odds page.</Empty>
+      ) : (
+        <>
+          <BetStats bets={bets} />
+          {points.length ? (
+            <Section title="Running profit" note={points.length < 100 ? `Only ${points.length} settled ${points.length === 1 ? "bet" : "bets"}, so luck explains most of this.` : undefined}>
+              <div className="card p-4"><ProfitChart points={points} /></div>
+            </Section>
+          ) : null}
+          {points.length ? (
+            <Section title="Breakdown">
+              <div className="grid gap-4 md:grid-cols-2">
+                <Breakdown title="League" rows={groupSummaries(bets, (b) => LEAGUES[b.league].label)} />
+                <Breakdown title="Bet type" rows={groupSummaries(bets, (b) => b.market)} />
+              </div>
+            </Section>
+          ) : null}
+          <Section title="Bet history" action={
+            <select aria-label="Filter by result" className="field w-32!" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+              <option value="all">All results</option><option value="pending">Open</option><option value="won">Won</option><option value="lost">Lost</option><option value="push">Push</option>
+            </select>
+          }>
+            {shown.length ? (
+              <ul className="card divide-y divide-line">
+                {shown.map((b) => <BetRow key={b.id} bet={b} readOnly={isSample} onSettle={settle} onEdit={() => setForm({ initial: b })} onDelete={remove} />)}
+              </ul>
+            ) : <Empty title="No bets with that result" />}
+          </Section>
+        </>
+      )}
+
+      <Section title="Backup" note="Your bets are saved only in this browser. Clearing its data deletes them, so keep a backup.">
+        <div className="flex flex-wrap gap-3">
+          <button type="button" className="btn" disabled={!own.length} onClick={() => download("linescope-bets.json", JSON.stringify(own, null, 2), "application/json")}><Download className="size-4" aria-hidden="true" />Save backup</button>
+          <button type="button" className="btn" disabled={!own.length} onClick={() => download("linescope-bets.csv", betsToCsv(own), "text/csv")}><Download className="size-4" aria-hidden="true" />Spreadsheet (CSV)</button>
+          <button type="button" className="btn" onClick={() => file.current?.click()}><Upload className="size-4" aria-hidden="true" />Restore backup</button>
+          <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Backup file" onChange={restore} />
+        </div>
+      </Section>
+      {open ? <BetForm key={open.initial && "id" in open.initial ? open.initial.id : "new"} initial={open.initial} onSave={save} onClose={closeForm} /> : null}
+    </>
+  );
+}
+
+function Breakdown({ title, rows }: { title: string; rows: ReturnType<typeof groupSummaries> }) {
+  return (
+    <div className="card overflow-x-auto">
+      <table className="w-full">
+        <thead><tr className="border-b border-line"><th scope="col" className="th">{title}</th><th scope="col" className="th text-right">Record</th><th scope="col" className="th text-right">Profit</th><th scope="col" className="th text-right">Return</th></tr></thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.key} className="border-b border-line last:border-0">
+              <th scope="row" className="td text-left font-medium">{r.key}</th>
+              <td className="td text-right tabular-nums">{r.won}-{r.lost}{r.push ? `-${r.push}` : ""}</td>
+              <td className={`td text-right tabular-nums ${r.profit > 0 ? "text-accent" : r.profit < 0 ? "text-loss" : ""}`}>{money(r.profit, true)}</td>
+              <td className="td text-right tabular-nums">{r.roi === null ? "–" : signed(r.roi * 100, 1, "%")}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function BetRow({ bet, readOnly, onSettle, onEdit, onDelete }: {
+  bet: Bet; readOnly: boolean; onSettle: (b: Bet, r: BetResult) => void; onEdit: () => void; onDelete: (b: Bet) => void;
+}) {
+  const { label, icon: Icon, style } = RESULT[bet.result];
+  const profit = betProfit(bet);
+  return (
+    <li className="px-4 py-3">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="font-medium break-words">{bet.selection} <span className="tabular-nums">{formatAmerican(bet.odds)}</span></p>
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+            <LeagueTag league={bet.league} /><span>{bet.event}</span><span>{bet.market}</span>{bet.book ? <span>{bet.book}</span> : null}<span>{shortDate(bet.placedAt)}</span>
+            {bet.fromSampleData ? <span className="rounded bg-warn-soft px-1.5 py-0.5 text-warn">Sample</span> : null}
+          </p>
+        </div>
+        <div className="shrink-0 text-right text-sm">
+          <p className={`flex items-center justify-end gap-1 font-medium ${style}`}>{Icon ? <Icon className="size-4" aria-hidden="true" /> : null}{label}</p>
+          <p className="mt-1 text-xs tabular-nums text-muted">{bet.result !== "pending" ? `${money(profit, true)} on ${money(bet.stake)}` : `${money(bet.stake)} to win ${money(profitOnWin(bet.odds, bet.stake))}`}</p>
+        </div>
+      </div>
+      {!readOnly ? (
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {bet.result === "pending" ? (["won", "lost", "push"] as const).map((r) => (
+            <button key={r} type="button" className="btn px-3!" onClick={() => onSettle(bet, r)}>{RESULT[r].label}</button>
+          )) : null}
+          <span className="ml-auto flex">
+            <button type="button" aria-label={`Edit ${bet.selection}`} className="flex size-11 cursor-pointer items-center justify-center text-muted hover:text-ink" onClick={onEdit}><Pencil className="size-4" /></button>
+            <button type="button" aria-label={`Delete ${bet.selection}`} className="flex size-11 cursor-pointer items-center justify-center text-muted hover:text-loss" onClick={() => onDelete(bet)}><Trash2 className="size-4" /></button>
+          </span>
+        </div>
+      ) : null}
+    </li>
+  );
+}

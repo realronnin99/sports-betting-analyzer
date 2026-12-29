@@ -1,0 +1,61 @@
+import type { Metadata, Viewport } from "next";
+import Link from "next/link";
+import { GeistSans } from "geist/font/sans";
+import { Suspense } from "react";
+import { BottomNav, SideNav } from "@/components/nav";
+import { getProvider } from "@/lib/data";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: { default: "LineScope", template: "%s · LineScope" },
+  description: "Sports odds comparison, projections with uncertainty, and bet tracking.",
+  appleWebApp: { capable: true, title: "LineScope", statusBarStyle: "black" },
+};
+
+export const viewport: Viewport = { themeColor: "#0a100e", viewportFit: "cover" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const { info } = getProvider();
+  return (
+    <html lang="en" className={GeistSans.variable}>
+      <body className="min-h-dvh antialiased">
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-card focus:p-3">
+          Skip to content
+        </a>
+        <Suspense fallback={null}>
+          <SideNav />
+        </Suspense>
+        <div className="md:pl-20 lg:pl-56">
+          {info.isSimulated ? (
+            <div className="sticky top-0 z-20 border-b border-[#57471c] bg-warn-soft px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-xs text-warn sm:text-sm">
+              <strong className="font-semibold">Sample data.</strong> Games, odds and stats are simulated, not real.{" "}
+              <Link href="/methodology#data" className="whitespace-nowrap underline underline-offset-2">
+                Learn more
+              </Link>
+            </div>
+          ) : null}
+          <main id="main" className="mx-auto max-w-6xl px-4 pb-8 pt-6 sm:px-6 lg:px-8">
+            {children}
+          </main>
+          <footer className="mx-auto max-w-6xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-xs leading-relaxed text-muted sm:px-6 md:pb-8 lg:px-8">
+            <div className="border-t border-line pt-4">
+              <p>
+                For information only, not betting advice. Projections are estimates and can be wrong; no outcome is
+                guaranteed. Bet only where it&apos;s legal and only what you can afford to lose.
+              </p>
+              <p className="mt-2">
+                Gambling problem? In the US, call{" "}
+                <a href="tel:18004262537" className="text-ink underline underline-offset-2">1-800-GAMBLER</a>.{" "}
+                <Link href="/methodology" className="text-ink underline underline-offset-2">How the numbers work</Link>{" · "}
+                <Link href="/calculator" className="text-ink underline underline-offset-2">Odds calculator</Link>
+              </p>
+            </div>
+          </footer>
+        </div>
+        <Suspense fallback={null}>
+          <BottomNav />
+        </Suspense>
+      </body>
+    </html>
+  );
+}

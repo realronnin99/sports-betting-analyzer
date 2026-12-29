@@ -1,0 +1,16 @@
+export const pct = (x: number, digits = 0) => `${(x * 100).toFixed(digits)}%`;
+
+export function signed(x: number, digits = 1, suffix = ""): string {
+  const v = Number(x.toFixed(digits));
+  return `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(digits)}${suffix}`;
+}
+
+export function money(x: number, withSign = false): string {
+  const body = Math.abs(x).toLocaleString("en-US", { style: "currency", currency: "USD" });
+  const sign = x < 0 ? "−" : withSign && x > 0 ? "+" : "";
+  return sign + body;
+}
+
+/** Date-only label in UTC, so server and browser always agree. */
+export const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });

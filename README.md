@@ -1,1 +1,72 @@
-# sports-betting-analyzer
+# LineScope: sports betting analytics
+
+A mobile-friendly dashboard for comparing odds, studying matchups and player props, and tracking bets across the NFL, NBA, MLB, NHL, and college football and basketball.
+
+> **All sports data in this app is simulated.** Team names are real. Scores, statistics, schedules and prices are randomly generated, and the players and sportsbooks are fictional. Nothing here is betting advice, and no outcome is guaranteed.
+
+## Preview it
+
+### On an iPhone, iPad or any browser (easiest)
+
+Vercel is a hosting service with a free plan for personal projects.
+
+1. Go to [vercel.com/new](https://vercel.com/new) and sign in with GitHub.
+2. Choose **Import** next to `sports-betting-analyzer`. If it isn't listed, let Vercel access the repository when prompted.
+3. Leave every setting as it is and choose **Deploy**.
+4. Open the link you get. On iPhone or iPad, use Safari's **Share > Add to Home Screen** to keep it like an app.
+
+Vercel publishes the `main` branch as your main site. Other branches get their own preview links under **Deployments**.
+
+### On your computer
+
+1. Install the LTS version of [Node.js](https://nodejs.org) (22 or newer).
+2. On GitHub, pick the branch you want, then choose **Code > Download ZIP** and unzip it.
+3. Open a terminal in that folder and run:
+
+   ```bash
+   npm install
+   npm run dev
+   ```
+
+4. Open <http://localhost:3000>. Press `Ctrl+C` in the terminal to stop.
+
+## What's inside
+
+| Page | What it does |
+| --- | --- |
+| Dashboard | Your results, upcoming games, price differences and model disagreements |
+| Games | Matchups with projections, 80% ranges, recent form and every book's prices |
+| Props | Player history, hit rates and projections, with search |
+| Odds | Side-by-side moneyline, spread and total prices |
+| Bets | Add, settle, edit and delete bets; see profit, win rate and closing line value; back up and restore |
+| Calculator | Implied probability, the book's margin and expected value |
+| Methods | How each number is calculated and its limits |
+
+Bets are stored only in the browser you use. They don't sync between devices, so save a backup from the Bets page.
+
+## Commands
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Run locally with live reload |
+| `npm test` | Run the tests |
+| `npm run lint` | Check code style |
+| `npm run typecheck` | Check types |
+| `npm run build` then `npm start` | Build and run the production version |
+
+## Connecting real data
+
+Every page reads through one interface, `SportsDataProvider` in `src/lib/data/provider.ts`.
+
+1. Create `src/lib/data/<name>/provider.ts` that implements it and converts the vendor's responses into the types in `src/lib/types.ts`.
+2. Set `info.isSimulated` to `false` only if all of its numbers come from a real feed. This flag controls every sample-data label.
+3. Add it to `PROVIDERS` in `src/lib/data/index.ts`.
+4. Set `DATA_PROVIDER` and your API key in `.env.local`, or in your host's environment settings. Never prefix a key with `NEXT_PUBLIC_`, which would expose it to visitors, and never commit it.
+
+Cache vendor responses, since most odds APIs limit requests. An unknown `DATA_PROVIDER` stops with an error rather than quietly showing simulated numbers.
+
+Before relying on projections, replace the assumptions in `src/lib/leagues.ts` with values fitted to real results, and backtest the models in `src/lib/model/`.
+
+## Responsible gambling
+
+Bet only where it's legal and only what you can afford to lose. In the US, call 1-800-GAMBLER for free, confidential help.

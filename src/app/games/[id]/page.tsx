@@ -1,0 +1,175 @@
+import { ChevronLeft } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { BarChart } from "@/components/bar-chart";
+import { LocalTime } from "@/components/local-time";
+import { OddsNote, OddsTable } from "@/components/odds-table";
+import { PropList } from "@/components/prop-list";
+import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components/ui";
+import { getRequestProvider } from "@/lib/data/request";
+import { pct, shortDate, signed } from "@/lib/format";
+import { LEAGUES } from "@/lib/leagues";
+import { compare, consensus, gameMarket, MARKET_KEYS } from "@/lib/market";
+import { homeCover, overTotal, projectDetail, teamForm } from "@/lib/model/game";
+import { formatLine } from "@/lib/odds";
+import { toPropRow } from "@/lib/prop-row";
+import type { BetMarket, TeamGameLog } from "@/lib/types";
+
+export async function generateMetadata({ params }: PageProps<"/games/[id]">): Promise<Metadata> {
+  const detail = await (await getRequestProvider()).getGame((await params).id);
+  return { title: detail ? `${detail.game.away.name} at ${detail.game.home.name}` : "Game not found" };
+}
+
+const marginBars = (log: TeamGameLog[]) =>
+  [...log].reverse().map((g) => ({
+    label: g.opponent,
+    value: g.pointsFor - g.pointsAgainst,
+    detail: `${shortDate(g.date)} ${g.isHome ? "vs" : "at"} ${g.opponent}, ${g.pointsFor}–${g.pointsAgainst}`,
+  }));
+
+async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] }) {
+  const provider = await getRequestProvider();
+  const { id } = await params;
+  const detail = await provider.getGame(id);
+  if (!detail) notFound();
+  const { game, odds, homeLog, awayLog } = detail;
+  const { home, away, league } = game;
+  const info = LEAGUES[league];
+  const props = await provider.listProps({ league, gameId: id });
+  const projection = projectDetail(detail);
+  const market = {
+    moneyline: consensus(gameMarket(odds, "moneyline")),
+    spread: consensus(gameMarket(odds, "spread")),
+    total: consensus(gameMarket(odds, "total")),
+  };
+  const event = `${away.abbr} @ ${home.abbr}`;
+  const forms = [{ team: away, form: teamForm(awayLog), log: awayLog }, { team: home, form: teamForm(homeLog), log: homeLog }];
+
+  const comparisons = projection
+    ? [
+        market.moneyline && { label: `${home.abbr} to win`, gap: compare(projection.homeWin, market.moneyline.a) },
+        market.spread?.line !== undefined && { label: `${home.abbr} ${formatLine(market.spread.line)}`, gap: compare(homeCover(projection, market.spread.line), market.spread.a) },
+        market.total?.line !== undefined && { label: `Over ${market.total.line}`, gap: compare(overTotal(projection, market.total.line), market.total.a) },
+      ].filter((c) => c !== null && c !== false && c !== undefined)
+    : [];
+
+  const extent = projection
+    ? Math.ceil(Math.max(Math.abs(projection.margin.range.lo), Math.abs(projection.margin.range.hi), Math.abs(market.spread?.line ?? 0)) * 1.1)
+    : 0;
+  const marginText = (x: number) => (Math.abs(x) < 0.05 ? "even" : `${x > 0 ? home.abbr : away.abbr} by ${Math.abs(x).toFixed(1)}`);
+
+  return (
+    <>
+      <header>
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><LeagueTag league={league} /><LocalTime iso={game.startsAt} /></div>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{away.name} <span className="font-normal text-muted">at</span> {home.name}</h1>
+      </header>
+
+      <Section title="Projection" note={projection ? `Based on each team's last ${projection.sampleSize} games. It doesn't know about injuries, weather, rest or opponent strength.` : undefined}>
+        {projection ? (
+          <div className="grid gap-4 lg:grid-cols-2">
+            <div className="card grid content-start gap-6 p-4 sm:p-5">
+              <div className="grid grid-cols-2 gap-4">
+                {[{ t: away, s: projection.awayScore }, { t: home, s: projection.homeScore }].map(({ t, s }) => (
+                  <div key={t.id}>
+                    <p className="text-sm text-muted">{t.abbr} average projection</p>
+                    <p className="mt-0.5 text-3xl font-semibold">{s.toFixed(1)}</p>
+                  </div>
+                ))}
+              </div>
+              <div>
+                <p className="mb-1 text-sm">Margin: <strong>{marginText(projection.margin.mean)}</strong></p>
+                <RangeBar label="Projected margin" range={projection.margin.range} point={projection.margin.mean} min={-extent} max={extent} format={marginText}
+                  marker={market.spread?.line !== undefined ? { value: -market.spread.line, label: "Market line" } : undefined} />
+              </div>
+              <div>
+                <p className="mb-1 text-sm">Total {info.scoreUnit}: <strong>{projection.total.mean.toFixed(1)}</strong></p>
+                <RangeBar label="Projected total" range={{ lo: Math.max(0, projection.total.range.lo), hi: projection.total.range.hi }} point={projection.total.mean}
+                  min={Math.max(0, projection.total.range.lo * 0.9)} max={projection.total.range.hi * 1.06} format={(x) => x.toFixed(1)}
+                  marker={market.total?.line !== undefined ? { value: market.total.line, label: "Market line" } : undefined} />
+              </div>
+            </div>
+            <div className="card grid content-start gap-5 p-4 sm:p-5">
+              <h3 className="text-sm font-medium">Model probability vs market</h3>
+              {comparisons.map(({ label, gap }) => (
+                <div key={label}>
+                  <div className="mb-1 flex flex-wrap justify-between gap-x-3 text-sm">
+                    <span>{label}: <strong><Probability value={gap.model} /></strong></span>
+                    <span className="text-muted">{signed(gap.diff * 100, 1)} pts</span>
+                  </div>
+                  <RangeBar label={label} range={gap.model} point={gap.model.p} min={0} max={1} format={(x) => pct(x)} marker={{ value: gap.market, label: "Market" }} />
+                  <p className="mt-1 text-xs text-muted">{gap.withinUncertainty ? "Market is inside the model's range: no clear disagreement." : "Market is outside the model's range. Check what the model may be missing."}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <p className="card p-5 text-sm text-muted">Not enough completed games to make a projection.</p>
+        )}
+      </Section>
+
+      <Section title="Sportsbook odds">
+        <div className="grid gap-4">
+          {MARKET_KEYS.map((key) => {
+            const title: BetMarket = key === "moneyline" ? "Moneyline" : key === "spread" ? "Spread" : "Total";
+            return (
+              <div key={key} className="card overflow-hidden">
+                <h3 className="px-3 pt-3 text-sm font-medium">{key === "spread" ? info.spreadLabel : title}</h3>
+                <OddsTable quotes={gameMarket(odds, key)} market={key} betMarket={title} league={league} event={event} isSimulated={provider.info.isSimulated}
+                  order={key === "total" ? "ab" : "ba"}
+                  sides={key === "total" ? { a: "Over", b: "Under" } : { a: home.abbr, b: away.abbr }}
+                  selection={(side, line) => key === "total" ? `${side === "a" ? "Over" : "Under"} ${line}` : `${side === "a" ? home.abbr : away.abbr}${line !== undefined ? ` ${formatLine(line)}` : ""}`} />
+              </div>
+            );
+          })}
+        </div>
+        <OddsNote />
+      </Section>
+
+      <Section title="Recent form" note="Past results against the spread or total describe what happened. They rarely predict what comes next.">
+        <div className="card overflow-x-auto">
+          <table className="w-full">
+            <thead>
+              <tr className="border-b border-line"><th scope="col" className="th">Last {Math.max(homeLog.length, awayLog.length)} games</th>{forms.map((f) => <th scope="col" key={f.team.id} className="th text-right">{f.team.abbr}</th>)}</tr>
+            </thead>
+            <tbody>
+              {[
+                { label: "Record", get: (f: ReturnType<typeof teamForm>) => `${f.wins}-${f.losses}${f.ties ? `-${f.ties}` : ""}` },
+                { label: `Average ${info.scoreUnit} scored`, get: (f: ReturnType<typeof teamForm>) => f.scored.toFixed(1) },
+                { label: `Average ${info.scoreUnit} allowed`, get: (f: ReturnType<typeof teamForm>) => f.allowed.toFixed(1) },
+                { label: "Against the spread (W-L-push)", get: (f: ReturnType<typeof teamForm>) => `${f.ats.w}-${f.ats.l}-${f.ats.p}` },
+                { label: "Totals (over-under-push)", get: (f: ReturnType<typeof teamForm>) => `${f.overs.o}-${f.overs.u}-${f.overs.p}` },
+              ].map((row) => (
+                <tr key={row.label} className="border-b border-line last:border-0">
+                  <th scope="row" className="td text-left font-normal text-muted">{row.label}</th>
+                  {forms.map((f) => <td key={f.team.id} className="td text-right font-medium tabular-nums">{row.get(f.form)}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
+          {forms.map((f) => (
+            <div key={f.team.id} className="card p-4">
+              <h3 className="mb-2 text-sm font-medium">{f.team.name}: margin by game, oldest to newest</h3>
+              <BarChart title={`${f.team.name} margin by game`} valueLabel="margin" bars={marginBars(f.log)} />
+            </div>
+          ))}
+        </div>
+      </Section>
+
+      {props.length ? <Section title="Player props"><PropList rows={props.map(toPropRow)} /></Section> : null}
+    </>
+  );
+}
+
+export default function GamePage({ params }: PageProps<"/games/[id]">) {
+  return (
+    <>
+      <Link href="/games" className="-mt-2 mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-ink"><ChevronLeft className="size-4" aria-hidden="true" />Games</Link>
+      <Suspense fallback={<Loading />}><Matchup params={params} /></Suspense>
+    </>
+  );
+}
