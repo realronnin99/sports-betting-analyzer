@@ -30,7 +30,7 @@ export function propMarket(odds: PropBookOdds[]): TwoWay[] {
 }
 
 export interface Consensus {
-  /** The most commonly offered line; prices at other lines aren't comparable. */
+  /** The most commonly offered line, or the middle one when none is; prices at other lines aren't comparable. */
   line?: number;
   /** Average no-vig probability of side A at that line. */
   a: number;
@@ -42,7 +42,11 @@ export function consensus(quotes: TwoWay[]): Consensus | null {
   if (!quotes.length) return null;
   const counts = new Map<number | undefined, number>();
   for (const q of quotes) counts.set(q.line, (counts.get(q.line) ?? 0) + 1);
-  const line = [...counts].sort((x, y) => y[1] - x[1])[0][0];
+  const sorted = quotes.map((q) => q.line ?? 0).sort((x, y) => x - y);
+  const middle = (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.ceil((sorted.length - 1) / 2)]) / 2;
+  const off = (line?: number) => Math.abs((line ?? 0) - middle);
+  // Ties must not depend on the order books are listed in.
+  const line = [...counts].sort((x, y) => y[1] - x[1] || off(x[0]) - off(y[0]) || (x[0] ?? 0) - (y[0] ?? 0))[0][0];
   const fair = quotes.filter((q) => q.line === line).map((q) => removeVig(q.a, q.b));
   return { line, a: mean(fair.map((f) => f.a)), margin: mean(fair.map((f) => f.margin)), books: fair.length };
 }

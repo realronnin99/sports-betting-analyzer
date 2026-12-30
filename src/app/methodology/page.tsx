@@ -31,7 +31,7 @@ export default function MethodologyPage() {
       </Block>
       <Block title="Implied probability and fair price">
         <p>Odds of −110 need a 52.4% win rate to break even. That&apos;s the implied probability. Both sides add up to more than 100%, and the excess is the book&apos;s margin.</p>
-        <p>The fair price scales both sides back to 100%, then averages the books offering the most common line. It&apos;s the market&apos;s estimate, not the truth.</p>
+        <p>The fair price scales both sides back to 100%, then averages the books offering the most common line, or the middle line when they all differ. It&apos;s the market&apos;s estimate, not the truth.</p>
       </Block>
       <Block title="Game projections">
         <p>Each team&apos;s expected score combines its scoring average with what its opponent allows. Both are pulled toward the league average, because ten games is a small sample. Home advantage is then added.</p>

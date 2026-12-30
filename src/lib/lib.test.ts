@@ -99,6 +99,10 @@ describe("market", () => {
     expect(c).toMatchObject({ line: 1, books: 2 });
     expect(c.a).toBeCloseTo(0.5);
     expect(consensus([])).toBeNull();
+    const lines = (...xs: number[]) => consensus(xs.map((x) => q(`b${x}`, x, -110, -110)))!.line;
+    expect(lines(288.5, 277.5, 279.5, 282.5, 284.5)).toBe(282.5);
+    expect(lines(8, 1)).toBe(1);
+    expect(lines(1, 8)).toBe(1);
   });
   it("flags whether the market is inside the model range", () => {
     expect(compare({ p: 0.6, lo: 0.5, hi: 0.7 }, 0.52).withinUncertainty).toBe(true);
