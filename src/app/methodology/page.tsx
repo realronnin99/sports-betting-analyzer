@@ -33,6 +33,10 @@ export default function MethodologyPage() {
         <p>Odds of −110 need a 52.4% win rate to break even. That&apos;s the implied probability. Both sides add up to more than 100%, and the excess is the book&apos;s margin.</p>
         <p>The fair price scales both sides back to 100%, then averages the books offering the most common line, or the middle line when they all differ. It&apos;s the market&apos;s estimate, not the truth.</p>
       </Block>
+      <Block title="Price arrows">
+        <p>Each sportsbook&apos;s price is compared with the same book&apos;s price at the previous day&apos;s check. An up arrow means the bet is better for you than it was: it pays more, or the spread or total is more favorable. A down arrow means it&apos;s worse. Two-way arrows mean a better line came with a lower payout, or the reverse.</p>
+        <p>Prices are checked about once a day, so moves in between aren&apos;t shown. An arrow says what changed. It doesn&apos;t say who will win.</p>
+      </Block>
       <Block title="Slip Check">
         <p>Each pick is compared with every listed sportsbook at the same line. A bet&apos;s average cost is the gap between its odds and the fair price. &ldquo;Normal&rdquo; means it costs no more than about 6.5% per pick, close to a standard −110 bet.</p>
         <p>A parlay&apos;s chance is its picks&apos; chances multiplied together, which only works for different games. Prices are checked about once a day, so yours may have moved since.</p>

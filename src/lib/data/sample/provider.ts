@@ -73,6 +73,13 @@ function teamLog(team: Team, today: number): TeamGameLog[] {
   });
 }
 
+/** Like `gameOdds`, with about half of the books still at today's prices. */
+function oddsYesterday(id: string, league: LeagueId, home: Team, away: Team): BookOdds[] {
+  const r = seeded(`moved:${id}`);
+  const today = gameOdds(id, league, home, away);
+  return gameOdds(`${id}:yesterday`, league, home, away).map((o, i) => (r.next() < 0.5 ? o : today[i]));
+}
+
 function gameOdds(id: string, league: LeagueId, home: Team, away: Team): BookOdds[] {
   const info = LEAGUES[league];
   const r = seeded(`odds:${id}`);
@@ -113,6 +120,7 @@ function buildGames(league: LeagueId, now: Date): GameDetail[] {
     return {
       game: { id, league, startsAt, home, away },
       odds: gameOdds(id, league, home, away),
+      previous: oddsYesterday(id, league, home, away),
       homeLog: teamLog(home, today),
       awayLog: teamLog(away, today),
     };

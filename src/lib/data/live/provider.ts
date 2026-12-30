@@ -1,7 +1,7 @@
 import { HOURS_AFTER_START } from "../../closing";
 import { parseLeague } from "../../leagues";
 import type { MarketKey } from "../../market";
-import { sportsDay } from "../../results";
+import { dayStart, sportsDay } from "../../results";
 import { LEAGUE_IDS, type GameDetail, type LeagueId } from "../../types";
 import type { SportsDataProvider } from "../provider";
 import { loadHistory, toLog } from "./history";
@@ -11,7 +11,8 @@ import { priceWindow } from "./schedule";
 import { restAfterFailure } from "./rest";
 import { loadResults } from "./scores";
 import { loadUsage } from "./usage";
-import { mapOdds, SPORT_KEYS, type OddsSnapshot } from "./odds-api";
+import { withYesterday } from "./yesterday";
+import { mapOdds, mapSchedule, SPORT_KEYS, unpricedGames, type OddsSnapshot, type Scheduled } from "./odds-api";
 
 /**
  * Real games and odds from The Odds API.
@@ -34,8 +35,8 @@ function apiKey(): string {
   return key;
 }
 
-/** Start times of a league's upcoming games, looked up once per sports day. */
-async function loadStarts(league: LeagueId, now: Date): Promise<string[]> {
+/** A league's upcoming games, looked up once per sports day. */
+async function loadSchedule(league: LeagueId, now: Date): Promise<Scheduled[]> {
   const key = apiKey();
   try {
     return await once(`schedule ${league} ${sportsDay(now.getTime())}`, () => restAfterFailure(`schedule ${league}`, async () => {
@@ -45,9 +46,7 @@ async function loadStarts(league: LeagueId, now: Date): Promise<string[]> {
         next: { revalidate: KEEP_SECONDS },
         signal: AbortSignal.timeout(5_000),
       });
-      const data: unknown = response.ok ? await response.json() : null;
-      if (!Array.isArray(data)) throw new Error("No schedule");
-      return data.flatMap((e) => (typeof e?.commence_time === "string" ? [e.commence_time as string] : []));
+      return mapSchedule(response.ok ? await response.json() : null);
     }));
   } catch {
     // Falls through: without a schedule, prices are checked at the usual morning time.
@@ -56,10 +55,21 @@ async function loadStarts(league: LeagueId, now: Date): Promise<string[]> {
   return [];
 }
 
-async function load(league: LeagueId, now: Date, hoursAfterStart = 0): Promise<OddsSnapshot> {
-  const { day } = priceWindow(now.getTime(), await loadStarts(league, now));
+const starts = (schedule: Scheduled[]) => schedule.map((s) => s.startsAt);
+
+interface Loaded extends OddsSnapshot {
+  league: LeagueId;
+  day: string;
+  /** Today's and tomorrow's games that have no price yet. */
+  unpriced: GameDetail[];
+}
+
+async function load(league: LeagueId, now: Date, hoursAfterStart = 0): Promise<Loaded> {
+  const schedule = await loadSchedule(league, now);
+  const { day, next } = priceWindow(now.getTime(), starts(schedule));
   const { games, updatedAt } = await restAfterFailure(`odds ${league}`, () => requestOdds(league, "h2h,spreads,totals", { "x-refresh-window": day }, now, hoursAfterStart));
-  return { games: updatedAt ? games.map((g) => ({ ...g, pricesAt: updatedAt })) : games, updatedAt };
+  const unpriced = unpricedGames(league, schedule, games, now.getTime(), dayStart(sportsDay(now.getTime())) + 2 * DAY_SECONDS * 1_000, next);
+  return { league, day, unpriced, games: updatedAt ? games.map((g) => ({ ...g, pricesAt: updatedAt })) : games, updatedAt };
 }
 
 const MARKET_CODES: Record<MarketKey, string> = { moneyline: "h2h", spread: "spreads", total: "totals" };
@@ -122,7 +132,7 @@ async function propsFor(league: LeagueId) {
     // Only used to link props to game pages, so props still work without it.
     loadMany([league]).catch(() => null),
   ]);
-  return toMarkets(league, snapshot, odds?.snapshots[0].games.map((g) => g.game) ?? [], new Date());
+  return toMarkets(league, snapshot, odds?.snapshots.flatMap((s) => [...s.games, ...s.unpriced]).map((g) => g.game) ?? [], new Date());
 }
 
 const byStart = (x: GameDetail, y: GameDetail) => x.game.startsAt.localeCompare(y.game.startsAt);
@@ -137,14 +147,14 @@ export const liveProvider: SportsDataProvider = {
   },
   async listGames(league) {
     const { snapshots } = await loadMany(league ? [league] : LEAGUE_IDS);
-    return snapshots.flatMap((s) => s.games).sort(byStart);
+    return (await Promise.all(snapshots.map(async (s) => [...await withYesterday(s.league, s.day, s.games), ...s.unpriced]))).flat().sort(byStart);
   },
   async getGame(id) {
     // Ids look like "nfl_abc123", so one game needs only one league's data.
     const league = parseLeague(id.split("_")[0]);
     if (!league) return null;
-    const { snapshots } = await loadMany([league]);
-    return snapshots[0].games.find((g) => g.game.id === id) ?? null;
+    const { snapshots: [{ day, games, unpriced }] } = await loadMany([league]);
+    return [...await withYesterday(league, day, games), ...unpriced].find((g) => g.game.id === id) ?? null;
   },
   async listProps({ league, gameId } = {}) {
     if (!this.info.hasProps) return [];
@@ -166,7 +176,7 @@ export const liveProvider: SportsDataProvider = {
   },
   async nextPriceCheck(league) {
     const now = new Date();
-    return new Date(priceWindow(now.getTime(), await loadStarts(league, now)).next).toISOString();
+    return new Date(priceWindow(now.getTime(), starts(await loadSchedule(league, now))).next).toISOString();
   },
   pregamePrices: async (league) => (await load(league, new Date(), HOURS_AFTER_START)).games,
   closingPrices: loadClosing,

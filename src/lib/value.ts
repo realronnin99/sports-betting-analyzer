@@ -94,9 +94,9 @@ export interface ValueScan {
 }
 
 export function scanValue(games: GameDetail[], now: number, hoursAhead = HOURS_AHEAD): ValueScan {
-  const soon = games.filter(({ game }) => {
+  const soon = games.filter(({ game, odds }) => {
     const wait = Date.parse(game.startsAt) - now;
-    return VALUE_LEAGUES.includes(game.league) && wait > 0 && wait <= hoursAhead * 3_600_000;
+    return odds.length > 0 && VALUE_LEAGUES.includes(game.league) && wait > 0 && wait <= hoursAhead * 3_600_000;
   });
   const isRecent = (d: GameDetail) => !d.pricesAt || now - Date.parse(d.pricesAt) <= MAX_PRICE_AGE_HOURS * 3_600_000;
   const recent = soon.filter(isRecent).map(gamePicks);

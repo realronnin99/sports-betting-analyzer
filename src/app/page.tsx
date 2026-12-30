@@ -38,6 +38,7 @@ async function Slate() {
 
   if (!games.length) return <div className="mt-8"><Empty title="No upcoming games">Check back later.</Empty></div>;
 
+  const priced = games.filter((g) => g.odds.length);
   // An empty list shouldn't be the first thing people see.
   const value = <ValueList scan={scan} nextChecks={nextChecks} isSimulated={isSimulated} />;
   return (
@@ -47,7 +48,7 @@ async function Slate() {
         const side = (t: Team) => ({ league: t.league, abbr: t.abbr, name: t.name, colors: teamColors(t) });
         return { id: game.id, league: game.league, startsAt: game.startsAt, away: side(game.away), home: side(game.home), homeChance: consensus(gameMarket(odds, "moneyline"))?.a ?? null };
       })} />
-      <NextGames games={games.slice(0, 6)} />
+      {priced.length ? <NextGames games={priced.slice(0, 6)} /> : null}
       {scan.picks.length ? null : value}
       {gaps.length ? <Section title="Where the model disagrees" note="Usually the simple model is missing something, so treat these as questions, not picks.">
         <ul className="card overflow-hidden divide-y divide-line">

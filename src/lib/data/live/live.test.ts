@@ -2,11 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LEAGUE_IDS } from "../../types";
 import { mapProps, matchGame, statLabel } from "./props-api";
 import { loadProps, propsWindow, toMarkets } from "./props";
-import { mapOdds } from "./odds-api";
+import { mapOdds, mapSchedule, unpricedGames } from "./odds-api";
 import { canSpare, liveProvider } from "./provider";
 import { forgetFailures, restAfterFailure } from "./rest";
 import { checkTime, priceWindow } from "./schedule";
 import { shortName } from "./teams";
+import { scanValue } from "../../value";
 
 vi.mock("next/cache", () => ({ unstable_cache: <T,>(f: T) => f }));
 
@@ -52,6 +53,15 @@ describe("odds mapping", () => {
     expect(odd.spread).toBeUndefined();
     expect(odd.total).toBeDefined();
     expect(() => mapOdds("nfl", { message: "bad key" }, NOW)).toThrow();
+  });
+  it("lists scheduled games no book had priced, with the next check", () => {
+    const at = (t: string) => Date.parse(t);
+    const e = (id: string, commence_time: string) => ({ id, commence_time, home_team: "Phoenix Suns", away_team: "Philadelphia 76ers" });
+    const schedule = mapSchedule([e("abc", "2026-12-30T01:00:00Z"), e("new", "2026-12-30T02:00:00Z"), e("early", "2026-12-29T20:00:00Z"), e("begun", "2026-12-29T11:00:00Z"), e("far", "2027-01-05T02:00:00Z"), { id: "x", commence_time: "soon" }, null]);
+    const { games } = mapOdds("nfl", [event()], NOW);
+    const found = unpricedGames("nfl", schedule, games, NOW.getTime(), at("2026-12-31T10:00:00Z"), at("2026-12-29T21:00:00Z"));
+    expect(found.map((g) => [g.game.id, g.pricesDue])).toEqual([["nfl_new", "2026-12-29T21:00:00.000Z"], ["nfl_early", undefined]]);
+    expect(() => mapSchedule(null)).toThrow();
   });
   it("shortens team names", () => {
     expect(shortName("mlb", "Chicago White Sox")).toBe("CWS");
@@ -122,6 +132,15 @@ describe("live provider", () => {
       expect(seen.filter((d, i) => d !== seen[i - 1]).length).toBeLessThanOrEqual(9);
       expect([...seen].sort()).toEqual(seen);
     }
+  });
+  it("shows a game the books haven't priced, but never as a value pick or closing price", async () => {
+    vi.stubEnv("ODDS_API_KEY", "test-key");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => Response.json(url.includes("/events") ? [future, { ...future, id: "new" }] : [future])));
+    expect((await liveProvider.listGames("nfl")).map((g) => [g.game.id, g.odds.length])).toEqual([["nfl_abc", 1], ["nfl_new", 0]]);
+    expect((await liveProvider.getGame("nfl_new"))?.odds).toEqual([]);
+    expect(await liveProvider.pregamePrices!("nfl")).toHaveLength(1);
+    const now = Date.now();
+    expect(scanValue(await liveProvider.listGames("nfl"), now)).toEqual(scanValue(await liveProvider.pregamePrices!("nfl"), now));
   });
   it("still loads prices when the schedule can't be read", async () => {
     vi.stubEnv("ODDS_API_KEY", "secret-key");
