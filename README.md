@@ -85,7 +85,7 @@ There are no accounts. The code encrypts the bets before they leave the device, 
 
 ## The shared pick record
 
-With real odds, player props and the database above, the app keeps one record of its "Best value" picks that every visitor sees. `vercel.json` checks for picks three times a day, which Vercel's free plan allows. These checks reuse each league's one daily price check, so they add at most one refresh per league per day.
+With real odds, player props and the database above, the app keeps one record of its "Best value" picks that every visitor sees. `vercel.json` checks for picks at set hours each day, which Vercel's free plan allows. These reuse each league's one daily price check. Shortly before a pick's game, one more small check (1 credit per bet type) finds the closing price, but only when enough credits would be left for the rest of the month.
 
 ## Adding another data source
 

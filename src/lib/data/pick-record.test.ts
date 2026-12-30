@@ -42,6 +42,17 @@ describe("shared pick record", () => {
     expect(await updateRecord(provider({ listGames: async () => [] }), NOW + 48 * HOUR)).toMatchObject([{ result: "won", settledBy: "app" }]);
     expect(JSON.parse(saved.get("nfl_1")!).result).toBe("won");
   });
+  it("checks a pick's price once, just before its game", async () => {
+    await updateRecord(provider(), NOW);
+    const closingPrices = vi.fn(async () => [game(106)]);
+    const later = NOW + 4 * HOUR;
+    expect((await updateRecord(provider({ closingPrices: async () => null }), later))[0].close).toBeUndefined();
+    expect((await updateRecord(provider({ closingPrices }), later))[0].close?.beat).toBe(true);
+    await updateRecord(provider({ closingPrices }), later);
+    expect(closingPrices.mock.calls).toEqual([["nfl", ["moneyline"]]]);
+    // Grading keeps it
+    expect(await updateRecord(provider(), NOW + 48 * HOUR)).toMatchObject([{ result: "won", close: { beat: true } }]);
+  });
   it("keeps the pick when results or saved text can't be read", async () => {
     await updateRecord(provider(), NOW);
     saved.set("bad", "{oops");

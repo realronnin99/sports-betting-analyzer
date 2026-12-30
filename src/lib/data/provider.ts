@@ -1,3 +1,4 @@
+import type { MarketKey } from "../market";
 import type { GameResult } from "../results";
 import type { GameDetail, LeagueId, PlayerGameLog, PropMarket } from "../types";
 
@@ -42,6 +43,8 @@ export interface SportsDataProvider {
   nextPriceCheck?(league: LeagueId): Promise<string>;
   /** The last prices seen before each game, including games that have since started. */
   pregamePrices?(league: LeagueId): Promise<GameDetail[]>;
+  /** Fresh prices for one league just before its games, or null when the allowance has none to spare. */
+  closingPrices?(league: LeagueId, markets: MarketKey[]): Promise<GameDetail[] | null>;
   /** How much of each data plan is used, for the app's owner. */
   usage?(): Promise<Usage[]>;
   /** Finished games on one sports day, for settling tracked bets. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Check, Download, Minus, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
+import { Camera, Check, Download, Minus, Pencil, Plus, Share, Trash2, Upload, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { deleteBet, importBets, parseBets, saveBet, useBets } from "@/lib/bet-store";
@@ -18,6 +18,7 @@ import { BetStats, ClosingCard } from "./bet-stats";
 import { Insights } from "./insights";
 import { LimitCard } from "./limit-card";
 import { ProfitChart } from "./profit-chart";
+import { ShareDialog } from "./share-dialog";
 import { SyncCard } from "./sync-card";
 import { Empty, LeagueTag, Loading, Section } from "./ui";
 
@@ -47,6 +48,7 @@ export function BetTracker({ autoSettle, hasPrices, canSync }: { autoSettle: boo
   const [form, setForm] = useState<{ initial: Bet | null; paste?: boolean } | null>(null);
   const [filter, setFilter] = useState<"all" | BetResult>("all");
   const [message, setMessage] = useState("");
+  const [sharing, setSharing] = useState<{ bet: Bet | null } | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const examples = useMemo(() => (own === null ? [] : sampleBets(new Date()).reverse()), [own]);
   useUpkeep({ settle: autoSettle, prices: hasPrices }, own, setMessage);
@@ -115,7 +117,7 @@ export function BetTracker({ autoSettle, hasPrices, canSync }: { autoSettle: boo
           <ClosingCard bets={bets} />
           {isSample ? null : <LimitCard />}
           {points.length ? (
-            <Section title="Running profit" note={points.length < 100 ? `Only ${points.length} settled ${points.length === 1 ? "bet" : "bets"}, so luck explains most of this.` : undefined}>
+            <Section title="Running profit" action={isSample || !own.some((b) => b.result !== "pending" && !b.fromSampleData) ? undefined : <button type="button" className="btn" onClick={() => setSharing({ bet: null })}><Share className="size-4" aria-hidden="true" />Share</button>} note={points.length < 100 ? `Only ${points.length} settled ${points.length === 1 ? "bet" : "bets"}, so luck explains most of this.` : undefined}>
               <div className="card p-4"><ProfitChart points={points} /></div>
             </Section>
           ) : null}
@@ -135,7 +137,7 @@ export function BetTracker({ autoSettle, hasPrices, canSync }: { autoSettle: boo
           }>
             {shown.length ? (
               <ul className="card divide-y divide-line">
-                {shown.map((b) => <BetRow key={b.id} bet={b} readOnly={isSample} onSettle={settle} onEdit={() => setForm({ initial: b })} onDelete={remove} />)}
+                {shown.map((b) => <BetRow key={b.id} bet={b} readOnly={isSample} onSettle={settle} onEdit={() => setForm({ initial: b })} onShare={() => setSharing({ bet: b })} onDelete={remove} />)}
               </ul>
             ) : <Empty title="No bets with that result" />}
           </Section>
@@ -151,6 +153,7 @@ export function BetTracker({ autoSettle, hasPrices, canSync }: { autoSettle: boo
           <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Backup file" onChange={restore} />
         </div>
       </Section>
+      {sharing ? <ShareDialog bet={sharing.bet} bets={own} onClose={() => setSharing(null)} /> : null}
       {open ? <BetForm key={open.initial && "id" in open.initial ? open.initial.id : "new"} initial={open.initial} paste={open.paste} onSave={save} onClose={closeForm} /> : null}
     </>
   );
@@ -176,8 +179,8 @@ function Breakdown({ title, rows }: { title: string; rows: ReturnType<typeof gro
   );
 }
 
-function BetRow({ bet, readOnly, onSettle, onEdit, onDelete }: {
-  bet: Bet; readOnly: boolean; onSettle: (b: Bet, r: BetResult) => void; onEdit: () => void; onDelete: (b: Bet) => void;
+function BetRow({ bet, readOnly, onSettle, onEdit, onShare, onDelete }: {
+  bet: Bet; readOnly: boolean; onSettle: (b: Bet, r: BetResult) => void; onEdit: () => void; onShare: () => void; onDelete: (b: Bet) => void;
 }) {
   const { label, icon: Icon, style } = RESULT[bet.result];
   const profit = betProfit(bet);
@@ -220,6 +223,7 @@ function BetRow({ bet, readOnly, onSettle, onEdit, onDelete }: {
             <button key={r} type="button" className="btn px-3!" onClick={() => onSettle(bet, r)}>{RESULT[r].label}</button>
           )) : null}
           <span className="ml-auto flex">
+            <button type="button" aria-label={`Share ${bet.selection}`} className="flex size-11 cursor-pointer items-center justify-center text-muted hover:text-ink" onClick={onShare}><Share className="size-4" /></button>
             <button type="button" aria-label={`Edit ${bet.selection}`} className="flex size-11 cursor-pointer items-center justify-center text-muted hover:text-ink" onClick={onEdit}><Pencil className="size-4" /></button>
             <button type="button" aria-label={`Delete ${bet.selection}`} className="flex size-11 cursor-pointer items-center justify-center text-muted hover:text-loss" onClick={() => onDelete(bet)}><Trash2 className="size-4" /></button>
           </span>

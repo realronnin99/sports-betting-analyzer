@@ -3,9 +3,8 @@ import { connection } from "next/server";
 import { betProfit } from "@/lib/bets";
 import { money, pct, signed } from "@/lib/format";
 import { formatAmerican } from "@/lib/odds";
-import type { Bet } from "@/lib/types";
 import { canKeepRecord, loadRecord } from "@/lib/data/pick-record";
-import { isUngraded, RECORD_STAKE, summarizeRecord } from "@/lib/value";
+import { isUngraded, RECORD_STAKE, summarizeClose, summarizeRecord, type RecordedPick } from "@/lib/value";
 import { LocalTime } from "./local-time";
 import { Empty, LeagueTag, MoreLink, Stat } from "./ui";
 
@@ -38,13 +37,14 @@ const RESULT = {
   push: { label: "Push", icon: Minus, style: "text-muted" },
 } as const;
 
-function Row({ pick, now }: { pick: Bet; now: number }) {
+function Row({ pick, now }: { pick: RecordedPick; now: number }) {
   const { label, icon: Icon, style } = pick.result !== "pending" ? RESULT[pick.result] : { label: isUngraded(pick, now) ? "Not graded" : "Waiting", icon: Clock, style: "text-muted" };
   return (
     <li className="flex items-center justify-between gap-4 px-4 py-3">
       <div className="min-w-0">
         <p className="font-medium">{pick.selection}{pick.market === "Moneyline" ? " to win" : ""} <span className="tabular-nums">{formatAmerican(pick.odds)}</span></p>
         <p className="mt-1 text-xs leading-relaxed text-muted"><LeagueTag league={pick.league} /> {pick.event} · {pick.book} · <LocalTime iso={pick.startsAt ?? pick.placedAt} /></p>
+        {pick.close ? <p className="mt-0.5 text-xs text-muted">{pick.close.beat ? "Beat the closing price" : "Didn't beat the closing price"}{pick.close.edge === undefined ? "" : ` (${signed(pick.close.edge * 100, 1, "%")})`}</p> : null}
       </div>
       <div className="shrink-0 text-right">
         <p className={`flex items-center justify-end gap-1 text-sm font-medium ${style}`}><Icon className="size-4" aria-hidden="true" />{label}</p>
@@ -63,6 +63,7 @@ export async function ValueHistory() {
   const since = record.map((b) => b.placedAt).sort()[0];
   const s = summarizeRecord(record, now);
   const decided = s.won + s.lost;
+  const close = summarizeClose(record);
   const shown = [...record].sort((x, y) => (y.startsAt ?? "").localeCompare(x.startsAt ?? ""));
   return (
     <>
@@ -72,7 +73,15 @@ export async function ValueHistory() {
         <Stat label="Return" value={s.roi === null ? "–" : signed(s.roi * 100, 1, "%")} detail="Profit per dollar bet" />
         <Stat label="Win rate" value={s.winRate === null ? "–" : pct(s.winRate, 1)} detail={s.breakEven === null ? "No results yet" : `Needs ${pct(s.breakEven, 1)} to break even`} />
       </div>
-      <p className="mt-3 text-sm text-muted">{decided < 200 ? `With ${decided} ${decided === 1 ? "result" : "results"}, this is mostly luck so far. It takes several hundred picks to tell skill from chance.` : "Past results don't predict the next pick."}</p>
+      <p className="mt-3 text-sm text-muted">{!decided ? "Results follow the day after each game." : decided < 200 ? `With ${decided} ${decided === 1 ? "result" : "results"}, this is mostly luck so far. It takes several hundred picks to tell skill from chance.` : "Past results don't predict the next pick."}</p>
+      <section aria-label="Closing prices" className="card mt-4 p-4">
+        <h2 className="text-sm text-muted">Did the picks hold up?</h2>
+        <p className="mt-1 text-lg font-semibold">{close ? `Beat the closing price on ${close.beat} of ${close.picks} ${close.picks === 1 ? "pick" : "picks"}` : "No closing prices yet"}</p>
+        <p className="mt-1 text-sm text-muted">
+          {close && close.average !== null ? <>Average edge at closing <span className={`font-medium tabular-nums ${tone(close.average)}`}>{signed(close.average * 100, 1, "%")}</span>. </> : null}
+          Prices just before a game are usually the most accurate. Picks that still beat them were likely good prices, win or lose.
+        </p>
+      </section>
       <div className="mt-8 mb-3">
         <h2 className="text-lg font-semibold">Every pick</h2>
         <p className="mt-0.5 text-sm text-muted">Since <LocalTime iso={since} /></p>
