@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import Link from "next/link";
 import { CheckLink } from "@/components/check-link";
 import { FollowedGames } from "@/components/followed-games";
@@ -77,7 +78,7 @@ export default function DashboardPage() {
   const { results, pregamePrices, info } = getProvider();
   return (
     <>
-      <p className="enter mb-4 flex items-center gap-2 text-lg font-bold tracking-tight md:hidden"><Logo className="size-7" />BetOrbit</p>
+      <p className="enter mb-4 flex items-center gap-2 text-lg font-bold tracking-tight md:hidden"><Logo className="size-7" />{APP_NAME}</p>
       <Suspense fallback={null}><Welcome /></Suspense>
       <PageHeader title="Dashboard" action={<ThemeButton />} />
       <CheckLink />

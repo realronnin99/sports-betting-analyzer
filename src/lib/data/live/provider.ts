@@ -6,6 +6,7 @@ import { LEAGUE_IDS, type GameDetail, type LeagueId } from "../../types";
 import type { SportsDataProvider } from "../provider";
 import { loadHistory, toLog } from "./history";
 import { loadProps, toMarkets } from "./props";
+import { once } from "./once";
 import { priceWindow } from "./schedule";
 import { restAfterFailure } from "./rest";
 import { loadResults } from "./scores";
@@ -82,6 +83,11 @@ async function loadClosing(league: LeagueId, markets: MarketKey[]): Promise<Game
 
 /** `headers` are part of the cache key: a new value means a new paid request instead of old odds. */
 async function requestOdds(league: LeagueId, markets: string, headers: Record<string, string>, now: Date, hoursAfterStart = 0): Promise<OddsSnapshot> {
+  const body = await once(`odds ${league} ${markets} ${JSON.stringify(headers)}`, () => downloadOdds(league, markets, headers));
+  return mapOdds(league, body, now, hoursAfterStart);
+}
+
+async function downloadOdds(league: LeagueId, markets: string, headers: Record<string, string>): Promise<unknown> {
   const query = new URLSearchParams({ apiKey: apiKey(), regions: "us", markets, oddsFormat: "american", dateFormat: "iso" });
   let response: Response;
   try {
@@ -96,7 +102,7 @@ async function requestOdds(league: LeagueId, markets: string, headers: Record<st
     throw new Error(`The Odds API could not be reached for ${league} (${cause instanceof Error ? cause.name : "unknown"})`);
   }
   if (!response.ok) throw new Error(`The Odds API answered ${response.status} for ${league}`);
-  return mapOdds(league, await response.json(), now, hoursAfterStart);
+  return response.json();
 }
 
 async function loadMany(leagues: readonly LeagueId[]) {

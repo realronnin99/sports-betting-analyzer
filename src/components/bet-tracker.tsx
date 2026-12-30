@@ -1,5 +1,6 @@
 "use client";
 
+import { FILE_NAME } from "@/lib/brand";
 import { CalendarRange, Camera, Check, Download, FlipHorizontal2, Minus, Pencil, Plus, Share, Trash2, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -152,8 +153,8 @@ export function BetTracker({ autoSettle, hasPrices, canSync, canProve }: { autoS
       {canSync ? <SyncCard /> : null}
       <Section title="Backup" note={canSync ? "A copy you keep yourself, in case a device or sync code is lost." : "Your bets are saved only in this browser. Clearing its data deletes them, so keep a backup."}>
         <div className="flex flex-wrap gap-3">
-          <button type="button" className="btn" disabled={!own.length} onClick={() => download("betorbit-bets.json", JSON.stringify(own, null, 2), "application/json")}><Download className="size-4" aria-hidden="true" />Save backup</button>
-          <button type="button" className="btn" disabled={!own.length} onClick={() => download("betorbit-bets.csv", betsToCsv(own), "text/csv")}><Download className="size-4" aria-hidden="true" />Spreadsheet (CSV)</button>
+          <button type="button" className="btn" disabled={!own.length} onClick={() => download(`${FILE_NAME}-bets.json`, JSON.stringify(own, null, 2), "application/json")}><Download className="size-4" aria-hidden="true" />Save backup</button>
+          <button type="button" className="btn" disabled={!own.length} onClick={() => download(`${FILE_NAME}-bets.csv`, betsToCsv(own), "text/csv")}><Download className="size-4" aria-hidden="true" />Spreadsheet (CSV)</button>
           <button type="button" className="btn" onClick={() => file.current?.click()}><Upload className="size-4" aria-hidden="true" />Restore backup</button>
           <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Backup file" onChange={restore} />
         </div>

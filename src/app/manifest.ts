@@ -1,9 +1,10 @@
+import { APP_NAME } from "@/lib/brand";
 import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "BetOrbit",
-    short_name: "BetOrbit",
+    name: APP_NAME,
+    short_name: APP_NAME,
     description: "Sports odds, projections and bet tracking",
     start_url: "/",
     display: "standalone",

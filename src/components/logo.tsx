@@ -1,4 +1,4 @@
-/** The BetOrbit mark. The same shape is in src/app/icon.svg and apple-icon.tsx. */
+/** The app's mark. The same shape is in src/app/icon.svg and apple-icon.tsx. */
 export function Logo({ className = "size-8" }: { className?: string }) {
   return (
     <svg viewBox="17 14 68 68" className={`shrink-0 ${className}`} fill="none" strokeWidth="7.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

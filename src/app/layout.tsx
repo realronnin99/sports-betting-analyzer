@@ -1,3 +1,5 @@
+import { APP_NAME } from "@/lib/brand";
+import { AgeGate } from "@/components/age-gate";
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { GeistSans } from "geist/font/sans";
@@ -11,9 +13,9 @@ import { THEME_SCRIPT } from "@/lib/themes";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "BetOrbit", template: "%s · BetOrbit" },
+  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
   description: "Sports odds comparison, projections with uncertainty, and bet tracking.",
-  appleWebApp: { capable: true, title: "BetOrbit", statusBarStyle: "black" },
+  appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = { themeColor: "#080e0c", viewportFit: "cover" };
@@ -30,6 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Suspense fallback={null}>
           <SideNav hasProps={info.hasProps} />
         </Suspense>
+        <Suspense fallback={null}><AgeGate /></Suspense>
         <SyncAgent />
         <Suspense fallback={null}><AutoUpdate /></Suspense>
         <div className="md:pl-20 lg:pl-56">
@@ -59,8 +62,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 <a href="tel:18004262537" className="text-ink underline underline-offset-2">1-800-GAMBLER</a>.{" "}
                 <Link href="/methodology" className="text-ink underline underline-offset-2">How the numbers work</Link>{" · "}
                 <Link href="/calculator" className="text-ink underline underline-offset-2">Odds calculator</Link>{" · "}
-                <Link href="/?tour" className="text-ink underline underline-offset-2">Take the tour</Link>
+                <Link href="/?tour" className="text-ink underline underline-offset-2">Take the tour</Link>{" · "}
+                <Link href="/privacy" className="text-ink underline underline-offset-2">Privacy</Link>{" · "}
+                <Link href="/terms" className="text-ink underline underline-offset-2">Terms</Link>
               </p>
+              <p className="mt-2">For adults 21 and over. {APP_NAME} is independent and isn&apos;t connected to any league, team or sportsbook.</p>
             </div>
           </footer>
         </div>

@@ -2,8 +2,10 @@ import { unstable_cache } from "next/cache";
 import { sportsDay } from "../../results";
 import type { LeagueId, PlayerGameLog } from "../../types";
 import { leagueCode, obj, text } from "./props-api";
+import { once } from "./once";
 import { eventsOrThrow, propsKey, requestEvents } from "./sgo";
 import { shortName } from "./teams";
+import { loadUsage } from "./usage";
 
 /**
  * A player's recent games. Each lookup uses up to MAX_GAMES of the monthly
@@ -60,8 +62,22 @@ export function toLog(games: PlayerGame[], stat: string): PlayerGameLog[] {
   });
 }
 
+/** What the daily props and results use on a busy day across all leagues. */
+const GAMES_PER_DAY = 58;
+
+/** Whether a lookup would leave enough of the month's games for every visitor's props and results. */
+export function canSpareLookup(left: number, now: Date): boolean {
+  const daysLeft = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate() - now.getUTCDate() + 1;
+  return left - MAX_GAMES >= daysLeft * GAMES_PER_DAY;
+}
+
+export const PAUSED = "Recent games are paused to save this month's data for prices and results. Try again tomorrow.";
+
 async function download(league: LeagueId, playerId: string): Promise<PlayerGame[]> {
   const now = Date.now();
+  const usage = (await loadUsage())[1];
+  // Only a plan with a known limit needs saving. If usage can't be read, don't risk it.
+  if (usage.used === null || (usage.limit !== null && !canSpareLookup(usage.limit - usage.used, new Date(now)))) throw new Error(PAUSED);
   const query = {
     leagueID: leagueCode(league), playerID: playerId, finalized: "true",
     startsAfter: new Date(now - DAYS_BACK[league] * 86_400_000).toISOString(), startsBefore: new Date(now).toISOString(), limit: String(MAX_GAMES),
@@ -71,4 +87,5 @@ async function download(league: LeagueId, playerId: string): Promise<PlayerGame[
 
 const cached = unstable_cache((league: LeagueId, playerId: string, window: number) => { void window; return download(league, playerId); }, ["player-history-v1"], { revalidate: TWO_DAYS });
 
-export const loadHistory = (league: LeagueId, playerId: string) => cached(league, playerId, Math.floor(Date.now() / 1000 / TWO_DAYS));
+export const loadHistory = (league: LeagueId, playerId: string) =>
+  once(`history ${league} ${playerId}`, () => cached(league, playerId, Math.floor(Date.now() / 1000 / TWO_DAYS)));

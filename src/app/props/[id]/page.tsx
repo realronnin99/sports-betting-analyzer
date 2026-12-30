@@ -1,3 +1,4 @@
+import { PAUSED } from "@/lib/data/live/history";
 import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -35,7 +36,8 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
       if (!log.length) historyNote = "No recent games were found for this statistic.";
     } catch (e) {
       console.error(e);
-      historyNote = `Recent games couldn't be loaded. Details: ${e instanceof Error ? e.message : "Unknown error"}`;
+      const reason = e instanceof Error ? e.message : "Unknown error";
+      historyNote = reason === PAUSED ? reason : `Recent games couldn't be loaded. Details: ${reason}`;
     }
   }
   const quotes = propMarket(prop.odds);

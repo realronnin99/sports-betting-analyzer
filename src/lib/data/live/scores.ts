@@ -1,6 +1,7 @@
 import { unstable_cache } from "next/cache";
 import { dayStart, isDayOver, MAX_DAYS_BACK, RESULT_LEAGUES, sportsDay, type GameResult } from "../../results";
 import type { LeagueId } from "../../types";
+import { once } from "./once";
 import { leagueCode, nameFromId, obj, statLabel, text, type Json } from "./props-api";
 import { eventsOrThrow, propsKey, requestEvents } from "./sgo";
 
@@ -45,5 +46,8 @@ export async function loadResults(league: LeagueId, day: string): Promise<GameRe
   // Bounds what a stranger's requests could use of the monthly allowance.
   const allowed = RESULT_LEAGUES.includes(league) && /^\d{4}-\d{2}-\d{2}$/.test(day) && isDayOver(day, now) && day >= sportsDay(now - MAX_DAYS_BACK * 86_400_000);
   if (!allowed) return [];
-  return cached(league, day, "").then((games) => (games.length ? games : cached(league, day, `hour-${Math.floor(now / 3_600_000)}`)));
+  return once(`results ${league} ${day}`, async () => {
+    const games = await cached(league, day, "");
+    return games.length ? games : cached(league, day, `hour-${Math.floor(now / 3_600_000)}`);
+  });
 }

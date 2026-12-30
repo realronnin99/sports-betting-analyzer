@@ -94,6 +94,14 @@ These need the same setup as the shared pick record below, and turn on by themse
 
 With real odds, player props and the database above, the app keeps one record of its "Best value" picks that every visitor sees. `vercel.json` checks for picks at set hours each day, which Vercel's free plan allows. These reuse each league's one daily price check. Shortly before a pick's game, one more small check (1 credit per bet type) finds the closing price, but only when enough credits would be left for the rest of the month.
 
+## Going public
+
+- **Name:** change `APP_NAME` in `src/lib/brand.ts` to rename the app everywhere.
+- **Contact:** set `CONTACT_EMAIL` in Vercel and redeploy to show it on the Privacy and Terms pages. Use an address made for the app, since everyone can see it.
+- **Privacy:** `src/app/privacy/page.tsx` describes what the code does today. Update it before adding analytics, ads, accounts or payments.
+- **Hosting:** Vercel's free plan is for non-commercial use, so move to a paid plan before earning anything.
+- **Removing a proven record:** delete the key `record:` followed by the id in its address, in the Upstash data browser.
+
 ## Adding another data source
 
 Every page reads through one interface, `SportsDataProvider` in `src/lib/data/provider.ts`.

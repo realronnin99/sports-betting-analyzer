@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/lib/brand";
 import { Check, Lock, Minus, Clock, X } from "lucide-react";
 import { betProfit } from "@/lib/bets";
 import { pct, signed } from "@/lib/format";
@@ -64,7 +65,7 @@ export function ProvenView({ record, now }: { record: ProvenRecord; now: number 
       <section className="card mt-6 p-4 text-sm leading-relaxed">
         <h2 className="font-semibold">Why you can trust it</h2>
         <ul className="mt-2 grid list-disc gap-1.5 pl-5 text-muted">
-          <li>Each pick was locked before its game started, by BetOrbit&apos;s own clock.</li>
+          <li>Each pick was locked before its game started, by {APP_NAME}&apos;s own clock.</li>
           <li>Its odds were checked against real sportsbooks.</li>
           <li>Nobody can edit or remove a single pick, and results come from final scores.</li>
         </ul>
