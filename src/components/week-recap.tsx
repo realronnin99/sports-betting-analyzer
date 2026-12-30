@@ -21,7 +21,7 @@ export const recordText = (s: { won: number; lost: number; push: number }) => `$
 const toneOf = (x: number) => (x > 0 ? "text-gain" : x < 0 ? "text-loss" : "");
 
 function Arrow({ to, label, children }: { to: Date | null; label: string; children: React.ReactNode }) {
-  const style = "flex size-11 items-center justify-center rounded-lg border border-line";
+  const style = "flex size-11 items-center justify-center rounded-xl border border-line";
   return to
     ? <Link href={`/bets/recap?week=${weekParam(to)}`} replace scroll={false} aria-label={label} className={`${style} bg-card hover:border-muted`}>{children}</Link>
     : <span aria-hidden="true" className={`${style} opacity-30`}>{children}</span>;

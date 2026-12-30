@@ -36,9 +36,22 @@ export async function writeCopy(id: string, version: number, data: string, space
 
 export const removeCopy = (id: string, space: Space = "sync") => command("DEL", `${space}:${id}`);
 
+const scramble = (address: string) => createHash("sha256").update(`linescope:${address}`).digest("hex").slice(0, 24);
+
+/** New copies and records per address and day. Phones on one network can share an address, so this is generous. */
+const NEW_PER_DAY = 40;
+
+/** Stops one person filling the shared storage. Forgotten after a day. */
+export async function isTooManyNew(address: string): Promise<boolean> {
+  const key = `new:${scramble(address)}:${Math.floor(Date.now() / 86_400_000)}`;
+  const count = await command("INCR", key);
+  if (count === 1) await command("EXPIRE", key, 86_400);
+  return Number(count) > NEW_PER_DAY;
+}
+
 /** Slows down abuse. Addresses are hashed and forgotten within two minutes. */
 export async function isTooFast(address: string): Promise<boolean> {
-  const who = createHash("sha256").update(`linescope:${address}`).digest("hex").slice(0, 24);
+  const who = scramble(address);
   const key = `rate:${who}:${Math.floor(Date.now() / 60_000)}`;
   const count = await command("INCR", key);
   if (count === 1) await command("EXPIRE", key, 120);

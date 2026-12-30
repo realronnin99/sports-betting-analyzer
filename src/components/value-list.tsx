@@ -46,14 +46,14 @@ export function ValueList({ scan, nextChecks, isSimulated }: {
                   <div className="min-w-0 flex-1">
                     <Link href={`/games/${p.id}`} className="font-medium after:absolute after:inset-0">{name}</Link>
                     <p className="mt-1 text-xs leading-relaxed text-muted"><LeagueTag league={p.league} /> {p.event}<br /><LocalTime iso={p.startsAt} /></p>
+                    <p className="mt-0.5 text-xs text-muted tabular-nums"><span className="font-medium text-accent">{pct(p.edge, 1)} over</span> fair ({formatAmerican(p.fairOdds)})</p>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="text-lg leading-tight font-bold text-accent tabular-nums">{formatAmerican(p.odds)}</p>
+                    <p className="text-xl leading-tight font-bold text-accent tabular-nums">{formatAmerican(p.odds)}</p>
                     <p className="text-xs text-muted">{p.book}</p>
-                    <p className="mt-0.5 text-xs text-muted tabular-nums">{pct(p.edge, 1)} over fair ({formatAmerican(p.fairOdds)})</p>
                   </div>
                   <Link href={trackHref({ league: p.league, event: p.event, market: p.market, selection: p.selection, book: p.book, odds: p.odds, startsAt: p.startsAt, fromSampleData: isSimulated })}
-                    aria-label={`Track ${name} at ${p.book}`} className="relative z-10 -mr-1.5 flex size-11 shrink-0 items-center justify-center rounded-lg border border-line text-muted hover:border-accent hover:text-accent">
+                    aria-label={`Track ${name} at ${p.book}`} className="relative z-10 -mr-1.5 flex size-11 shrink-0 items-center justify-center rounded-xl border border-line text-muted hover:border-accent hover:text-accent">
                     <Plus className="size-5" aria-hidden="true" />
                   </Link>
                 </li>

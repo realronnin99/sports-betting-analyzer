@@ -16,7 +16,7 @@ const OFFLINE = "Records can't be reached right now. Try again in a minute.";
 async function call<T>(method: "GET" | "POST" | "PUT" | "DELETE", mine: Pick<MyRecord, "id" | "key"> | null, body?: unknown): Promise<{ ok: T } | { error: string; status: number }> {
   try {
     const response = await fetch("/api/record", {
-      method, headers: { ...(mine ? { "x-record-id": mine.id, "x-record-key": mine.key } : {}), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined,
+      method, headers: { ...(mine ? { "x-record-id": mine.id, "x-record-key": mine.key } : {}), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(40_000),
     });
     const data = (await response.json()) as T & { error?: string };
     return response.ok ? { ok: data } : { error: data.error ?? OFFLINE, status: response.status };

@@ -9,12 +9,18 @@ import { DataStatus } from "@/components/data-status";
 import { BottomNav, SideNav } from "@/components/nav";
 import { SyncAgent } from "@/components/sync-card";
 import { getProvider } from "@/lib/data";
+import { siteUrl } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/themes";
 import "./globals.css";
 
+const DESCRIPTION = "Compare sportsbook odds, check a bet slip before you place it, and track how your bets really do. Free, with no account.";
+
 export const metadata: Metadata = {
-  title: { default: APP_NAME, template: `%s · ${APP_NAME}` },
-  description: "Sports odds comparison, projections with uncertainty, and bet tracking.",
+  metadataBase: new URL(siteUrl()),
+  title: { default: `${APP_NAME}: compare odds and track bets`, template: `%s · ${APP_NAME}` },
+  description: DESCRIPTION,
+  openGraph: { type: "website", siteName: APP_NAME, title: APP_NAME, description: DESCRIPTION },
+  twitter: { card: "summary_large_image" },
   appleWebApp: { capable: true, title: APP_NAME, statusBarStyle: "black" },
 };
 

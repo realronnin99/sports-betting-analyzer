@@ -21,8 +21,8 @@ export function GameCard({ detail }: { detail: GameDetail }) {
     { team: game.home, colors: homeColors, model: projection?.homeWin, market: ml?.a },
   ];
   const facts = [
-    { label: "Spread", value: spread?.line !== undefined ? `${game.home.abbr} ${formatLine(spread.line)}` : "–" },
-    { label: "Total", value: total?.line !== undefined ? String(total.line) : "–" },
+    ...(spread?.line !== undefined ? [{ label: "Spread", value: `${game.home.abbr} ${formatLine(spread.line)}` }] : []),
+    ...(total?.line !== undefined ? [{ label: "Total", value: String(total.line) }] : []),
     ...(projection ? [{ label: "Projected", value: `${projection.awayScore.toFixed(1)}–${projection.homeScore.toFixed(1)}` }] : []),
   ];
   return (
@@ -45,9 +45,9 @@ export function GameCard({ detail }: { detail: GameDetail }) {
         ))}
       </div>
       {ml ? <div className="mt-3"><WinBar away={{ name: game.away.name, colors: awayColors }} home={{ name: game.home.name, colors: homeColors }} homeChance={ml.a} /></div> : null}
-      <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      {facts.length ? <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         {facts.map((f) => <div key={f.label}><dt className="text-xs text-muted">{f.label}</dt><dd className="mt-0.5 font-medium tabular-nums">{f.value}</dd></div>)}
-      </dl>
+      </dl> : null}
     </Link>
   );
 }

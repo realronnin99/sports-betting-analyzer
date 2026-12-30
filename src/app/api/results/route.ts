@@ -1,8 +1,10 @@
+import { addressOf, isFlooding, tooMany } from "@/lib/data/guard";
 import { getRequestProvider } from "@/lib/data/request";
 import { parseLeague } from "@/lib/leagues";
 
 /** Finished games for settling tracked bets. The bets themselves never leave the browser. */
 export async function GET(request: Request) {
+  if (isFlooding(`results ${addressOf(request)}`, 90)) return tooMany();
   const query = new URL(request.url).searchParams;
   const league = parseLeague(query.get("league"));
   const provider = await getRequestProvider();

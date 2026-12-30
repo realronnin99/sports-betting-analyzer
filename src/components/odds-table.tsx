@@ -56,7 +56,7 @@ export function OddsTable({ quotes, market, betMarket, sides, order = "ab", leag
                     <td key={q.bookId} className="px-0.5 py-2 text-center sm:px-1">
                       <Link
                         href={trackHref({ league, event, market: betMarket, selection: selection(side, line), book: q.bookName, odds: q[side], startsAt, fromSampleData: isSimulated })}
-                        aria-label={`${q.bookName}: ${selection(side, line)} at ${formatAmerican(q[side])}${isBest ? (market === "moneyline" ? ", best price" : ", best line") : ""}. Add to tracker.`}
+                        aria-label={`${q.bookName}: ${selection(side, line)} at ${formatAmerican(q[side])}${isBest ? (market === "moneyline" ? ", best price" : ", best line") : `, breaks even at ${pct(impliedProbability(q[side]))}`}. Add to tracker.`}
                         className={`group relative flex min-h-16 flex-col items-center justify-center rounded-lg border text-sm tabular-nums ${
                           isBest ? "border-accent bg-accent-soft" : "border-line hover:border-muted"
                         }`}

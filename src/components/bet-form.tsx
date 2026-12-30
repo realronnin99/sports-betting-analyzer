@@ -6,6 +6,8 @@ import type { BetDraft } from "@/lib/bet-link";
 import { money, pct } from "@/lib/format";
 import { LEAGUE_LIST } from "@/lib/leagues";
 import { formatAmerican, impliedProbability, profitOnWin } from "@/lib/odds";
+import { absorbDoubleTap } from "@/lib/absorb-tap";
+import { isRepeat } from "@/lib/bets";
 import { useBets, useLimit } from "@/lib/bet-store";
 import { limitLevel, staked } from "@/lib/limits";
 import { parlayResult } from "@/lib/results";
@@ -42,6 +44,8 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
   const bets = useBets();
   const limit = useLimit();
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /** They were told this bet is already saved. */
+  const [warned, setWarned] = useState(false);
   const [pasting, setPasting] = useState(paste);
   const [review, setReview] = useState<SlipResult | null>(null);
   useEffect(() => {
@@ -100,7 +104,7 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
     const games = [...new Set(picks.map((l) => l.event).filter(Boolean))];
     // A decided set of picks decides the parlay, unless the person chose a result.
     const result = hasLegs && f.result === "pending" ? parlayResult(picks) : f.result;
-    const problem = onSave({
+    const bet: Bet = {
       id: existing?.id ?? crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`,
       league: f.league, market: f.market, event: hasLegs ? (games.length === 1 ? games[0] : games.length ? `${games.length} games` : "Several games") : f.event.trim(),
       selection: hasLegs ? `${picks.length}-leg parlay` : f.selection.trim(), legs: hasLegs ? picks : undefined, book: f.book.trim(),
@@ -112,7 +116,13 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
       closingOdds: byApp && !sameBet ? undefined : closing ?? undefined,
       closingBy: byApp && sameBet ? "app" : undefined,
       fromSampleData: initial?.fromSampleData,
-    });
+    };
+    if (!existing && !warned && bets?.some((b) => isRepeat(bet, b))) {
+      setWarned(true);
+      return setErrors({ form: "You already have this exact bet open. If you placed it twice, choose Add bet again." });
+    }
+    const problem = onSave(bet);
+    if (!problem) absorbDoubleTap();
     if (problem) setErrors({ form: problem });
   };
 

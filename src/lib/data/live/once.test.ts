@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { canSpareLookup } from "./history";
+import { canSpareGames } from "./budget";
 import { once } from "./once";
 
 describe("sharing requests", () => {
@@ -15,9 +15,9 @@ describe("sharing requests", () => {
     expect(await once("c", async () => 2)).toBe(2);
   });
   it("pauses player lookups when the month is running short", () => {
-    expect(canSpareLookup(2500, new Date("2026-12-01T12:00:00Z"))).toBe(true);
-    expect(canSpareLookup(1800, new Date("2026-12-01T12:00:00Z"))).toBe(false);
-    expect(canSpareLookup(70, new Date("2026-12-31T12:00:00Z"))).toBe(true);
-    expect(canSpareLookup(69, new Date("2026-12-31T12:00:00Z"))).toBe(false);
+    expect(canSpareGames(2500, 12, new Date("2026-12-01T12:00:00Z"))).toBe(true);
+    expect(canSpareGames(1800, 12, new Date("2026-12-01T12:00:00Z"))).toBe(false);
+    expect(canSpareGames(70, 12, new Date("2026-12-31T12:00:00Z"))).toBe(true);
+    expect(canSpareGames(69, 12, new Date("2026-12-31T12:00:00Z"))).toBe(false);
   });
 });

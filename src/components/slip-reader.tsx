@@ -31,7 +31,7 @@ export function SlipReader({ onRead }: { onRead: (result: SlipResult) => void })
   };
 
   return (
-    <div className="grid gap-3 rounded-lg border border-line p-3">
+    <div className="grid gap-3 rounded-2xl border border-line p-3">
       <button type="button" className="btn btn-primary" disabled={reading !== null} onClick={() => photo.current?.click()}>
         <Camera className="size-4" aria-hidden="true" />{reading === null ? "Choose a photo" : `Reading ${Math.round(reading * 100)}%`}
       </button>

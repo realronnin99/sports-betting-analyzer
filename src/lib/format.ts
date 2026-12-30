@@ -1,5 +1,8 @@
 export const pct = (x: number, digits = 0) => `${(x * 100).toFixed(digits)}%`;
 
+/** An estimated chance. Rounding must never make an estimate look certain. */
+export const chance = (p: number) => (p > 0.99 ? ">99%" : p < 0.01 ? "<1%" : pct(p));
+
 export function signed(x: number, digits = 1, suffix = ""): string {
   const v = Number(x.toFixed(digits));
   return `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(digits)}${suffix}`;

@@ -24,7 +24,7 @@ export default function PrivacyPage() {
       </LegalBlock>
       <LegalBlock title="Visitor information">
         <p>Like any website, our host receives your internet address and basic browser details when you visit, and may keep them in its logs for a time.</p>
-        <p>To stop abuse, sync and proven records count requests using a scrambled form of your internet address. That count is deleted within a few minutes.</p>
+        <p>To stop abuse, sync and proven records count requests using a scrambled form of your internet address. Those counts are deleted within a day.</p>
         <p>We don&apos;t set cookies, run ads, use analytics, or sell or rent anyone&apos;s information.</p>
       </LegalBlock>
       <LegalBlock title="Companies that help run the app">

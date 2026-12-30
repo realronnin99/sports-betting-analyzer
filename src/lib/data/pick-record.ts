@@ -3,6 +3,7 @@ import { settleBets } from "../results";
 import type { MarketKey } from "../market";
 import { judgeClose, needsClose, recordPicks, scanValue, VALUE_LEAGUES, type RecordedPick } from "../value";
 import { getProvider } from "./index";
+import { once } from "./live/once";
 import type { SportsDataProvider } from "./provider";
 import { command, hasStorage } from "./redis";
 
@@ -59,12 +60,19 @@ export async function updateRecord(provider: SportsDataProvider, now: number): P
   return record.map((b) => byId.get(b.id) ?? b);
 }
 
+/** Shared by visitors for a minute, so a busy day doesn't use up the database plan. */
+const FRESH_MS = 60_000;
+let recent: { at: number; record: RecordedPick[] } | null = null;
+
 /** Null when there's no record to show. Needs a real visit, so call `connection()` first. */
 export async function loadRecord(): Promise<RecordedPick[] | null> {
   const provider = getProvider();
   if (!canKeepRecord(provider)) return null;
+  if (recent && Date.now() - recent.at < FRESH_MS) return recent.record;
   try {
-    return await updateRecord(provider, Date.now());
+    const record = await once("pick record", () => updateRecord(provider, Date.now()));
+    recent = { at: Date.now(), record };
+    return record;
   } catch (e) {
     console.error(e instanceof Error ? e.message : "Pick record failed");
     return null;

@@ -11,7 +11,7 @@ import { TeamBadge } from "@/components/team";
 import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components/ui";
 import { PendingLink } from "@/components/pending-link";
 import { getRequestProvider } from "@/lib/data/request";
-import { pct, shortDate } from "@/lib/format";
+import { chance, shortDate } from "@/lib/format";
 import { compare, consensus, propMarket } from "@/lib/market";
 import { hitRates, projectProp } from "@/lib/model/prop";
 import { teamColors } from "@/lib/team-colors";
@@ -35,9 +35,9 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
       log = (await provider.playerLog?.(prop.id)) ?? [];
       if (!log.length) historyNote = "No recent games were found for this statistic.";
     } catch (e) {
-      console.error(e);
-      const reason = e instanceof Error ? e.message : "Unknown error";
-      historyNote = reason === PAUSED ? reason : `Recent games couldn't be loaded. Details: ${reason}`;
+      const reason = e instanceof Error ? e.message : "History request failed";
+      console.error(reason);
+      historyNote = reason === PAUSED ? reason : "Recent games couldn't be loaded right now. Try again in a few minutes.";
     }
   }
   const quotes = propMarket(prop.odds);
@@ -86,7 +86,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
               <div className="card p-4 sm:p-5">
                 <p className="text-sm text-muted">Chance of over {line}</p>
                 <p className="mb-4 mt-0.5 text-3xl font-semibold"><Probability value={gap.model} /></p>
-                <RangeBar label={`Over ${line}`} range={gap.model} point={gap.model.p} min={0} max={1} format={(x) => pct(x)} marker={{ value: gap.market, label: "Market" }} />
+                <RangeBar label={`Over ${line}`} range={gap.model} point={gap.model.p} min={0} max={1} format={chance} marker={{ value: gap.market, label: "Market" }} />
                 <p className="mt-3 text-xs text-muted">{gap.withinUncertainty ? "Market is inside the model's range: no clear disagreement." : "Market is outside the model's range. Check what the model may be missing."}</p>
               </div>
             ) : null}
@@ -113,7 +113,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
                       <th scope="row" className="td text-left font-medium">{h.label}</th>
                       <td className="td text-right tabular-nums">{h.average.toFixed(1)}</td>
                       <td className="td text-right tabular-nums">{h.overs} of {h.games - h.pushes}</td>
-                      <td className="td text-right">{h.rate === null ? "–" : <Probability value={{ p: h.rate, lo: h.lo, hi: h.hi }} />}</td>
+                      <td className="td text-right">{h.rate === null ? "–" : <Probability value={{ p: h.rate, lo: h.lo, hi: h.hi }} counted />}</td>
                     </tr>
                   ))}
                 </tbody>

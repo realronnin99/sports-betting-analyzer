@@ -1,7 +1,7 @@
 import { unstable_cache } from "next/cache";
 import type { Game, LeagueId, PropMarket, Team } from "../../types";
 import { leagueCode, mapProps, matchGame, statKind, statLabel, toBookOdds, type PropsSnapshot } from "./props-api";
-import { once } from "./once";
+import { once, onceEverywhere } from "./once";
 import { restAfterFailure } from "./rest";
 import { eventsOrThrow, propsKey, requestEvents } from "./sgo";
 import { shortName } from "./teams";
@@ -47,9 +47,10 @@ export const loadProps = (league: LeagueId): Promise<PropsSnapshot> => once(`pro
 
 async function loadToday(league: LeagueId): Promise<PropsSnapshot> {
   const now = new Date();
-  const today = await cached(league, propsWindow(now));
+  const load = (window: string) => onceEverywhere(`props ${league} ${window}`, () => cached(league, window));
+  const today = await load(propsWindow(now));
   // An empty response costs nothing, so look again hourly until something is posted.
-  return today.downloaded ? today : cached(league, `hour-${Math.floor(now.getTime() / 3_600_000)}`);
+  return today.downloaded ? today : load(`hour-${Math.floor(now.getTime() / 3_600_000)}`);
 }
 
 /** Upcoming props, tied to the odds feed's games wherever the two agree. */
