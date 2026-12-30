@@ -19,6 +19,13 @@ export interface DataStatus {
   failed: LeagueId[];
 }
 
+/** Null when it couldn't be read. */
+export interface Usage {
+  name: string;
+  used: number | null;
+  limit: number | null;
+}
+
 /** The only contract between the interface and a data source. */
 export interface SportsDataProvider {
   info: ProviderInfo;
@@ -33,6 +40,10 @@ export interface SportsDataProvider {
   playerLog?(propId: string): Promise<PlayerGameLog[]>;
   /** When the next price check for a league is due. */
   nextPriceCheck?(league: LeagueId): Promise<string>;
+  /** The last prices seen before each game, including games that have since started. */
+  pregamePrices?(league: LeagueId): Promise<GameDetail[]>;
+  /** How much of each data plan is used, for the app's owner. */
+  usage?(): Promise<Usage[]>;
   /** Finished games on one sports day, for settling tracked bets. */
   results?(league: LeagueId, day: string): Promise<GameResult[]>;
   /** When a league's player props were last downloaded. */

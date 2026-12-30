@@ -63,16 +63,21 @@ export interface OddsSnapshot {
   updatedAt: string | null;
 }
 
-/** Keeps games that haven't started and have at least one usable price. */
-export function mapOdds(league: LeagueId, data: unknown, now: Date): OddsSnapshot {
+/**
+ * Keeps games that haven't started and have at least one usable price. With
+ * `hoursAfterStart`, also started ones, but only with prices from before the start.
+ */
+export function mapOdds(league: LeagueId, data: unknown, now: Date, hoursAfterStart = 0): OddsSnapshot {
   if (!Array.isArray(data)) throw new Error("The Odds API returned an unexpected response");
   let updatedAt: string | null = null;
   const games = list(data).flatMap((e): GameDetail[] => {
     const { id, commence_time: startsAt, home_team: homeName, away_team: awayName } = e;
     if (typeof id !== "string" || typeof startsAt !== "string" || typeof homeName !== "string" || typeof awayName !== "string") return [];
-    if (!(Date.parse(startsAt) > now.getTime())) return [];
+    const start = Date.parse(startsAt);
+    if (!(start > now.getTime() - hoursAfterStart * 3_600_000)) return [];
     const team = (name: string): Team => ({ id: `${league}-${name}`, league, name, abbr: shortName(league, name) });
     const odds = list(e.bookmakers).flatMap((b) => {
+      if (start <= now.getTime() && !(typeof b.last_update === "string" && Date.parse(b.last_update) <= start)) return [];
       const mapped = mapBook(b, homeName, awayName);
       if (mapped && typeof b.last_update === "string" && (!updatedAt || b.last_update > updatedAt)) updatedAt = b.last_update;
       return mapped ? [mapped] : [];

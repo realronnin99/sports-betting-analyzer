@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { summarize } from "@/lib/bets";
 import { money, pct, signed } from "@/lib/format";
+import { summarizeClosing } from "@/lib/closing";
 import type { Bet } from "@/lib/types";
 import { Stat } from "./ui";
 
@@ -9,9 +11,23 @@ export function BetStats({ bets }: { bets: Bet[] }) {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Stat label="Profit" value={money(s.profit, true)} tone={tone(s.profit)} detail={`${money(s.staked)} settled`} />
-      <Stat label="Return on stakes" value={s.roi === null ? "–" : signed(s.roi * 100, 1, "%")} tone={tone(s.roi)} detail={s.clv === null ? "Add closing odds to see line value" : `${signed(s.clv * 100, 1, " pts")} vs closing odds`} />
+      <Stat label="Return on stakes" value={s.roi === null ? "–" : signed(s.roi * 100, 1, "%")} tone={tone(s.roi)} detail="Profit per dollar bet" />
       <Stat label="Win rate" value={s.winRate === null ? "–" : pct(s.winRate, 1)} detail={s.breakEven === null ? "No settled bets yet" : `80% range ${pct(s.winRateRange.lo)}–${pct(s.winRateRange.hi)}; ${pct(s.breakEven, 1)} breaks even`} />
       <Stat label="Record" value={`${s.won}-${s.lost}${s.push ? `-${s.push}` : ""}`} detail={`${s.pending} open, ${money(s.openStake)} at stake`} />
     </div>
+  );
+}
+
+/** Whether the person tends to get better prices than the market ends on. */
+export function ClosingCard({ bets }: { bets: Bet[] }) {
+  const [now] = useState(() => Date.now());
+  const s = summarizeClosing(bets, now);
+  if (!s) return null;
+  return (
+    <section aria-label="Price against closing" className="card mt-3 p-4">
+      <h2 className="text-sm text-muted">Did you get a good price?</h2>
+      <p className="mt-1 text-lg font-semibold">Better than closing on {s.better} of {s.bets} {s.bets === 1 ? "bet" : "bets"}</p>
+      <p className="mt-1 text-sm text-muted">Average edge <span className={`font-medium tabular-nums ${s.average > 0 ? "text-gain" : s.average < 0 ? "text-loss" : ""}`}>{signed(s.average * 100, 1, " pts")}</span>. {s.bets < 50 ? "Look for a pattern after about 50 bets." : "Staying above zero is a good sign, but it doesn't guarantee profit."}</p>
+    </section>
   );
 }
