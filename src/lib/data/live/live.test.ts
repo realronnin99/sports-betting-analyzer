@@ -5,7 +5,8 @@ import { loadProps, propsWindow, toMarkets } from "./props";
 import { mapOdds, mapSchedule, markPossible, unpricedGames } from "./odds-api";
 import { canSpare, liveProvider } from "./provider";
 import { forgetFailures, restAfterFailure } from "./rest";
-import { checkTime, isCheckDay, priceWindow } from "./schedule";
+import { checkDay, checkTime, isCheckDay, priceWindow } from "./schedule";
+import { dayStart, sportsDay } from "../../results";
 import { shortName, teamsIn } from "./teams";
 import { matchup } from "../../matchup";
 import { pricePick } from "../../slip-check";
@@ -87,7 +88,7 @@ describe("live provider", () => {
     expect(await liveProvider.listGames()).toHaveLength(LEAGUE_IDS.length);
     const paid = () => fetch.mock.calls.filter(([url]) => url.includes("/odds?"));
     expect(paid()).toHaveLength(LEAGUE_IDS.length);
-    for (const [url, init] of fetch.mock.calls) expect(init).toMatchObject({ cache: "force-cache", next: { revalidate: url.includes("/odds?") ? 777_600 : "x-schedule-day" in (init.headers as object) ? 172_800 : 7_200 } });
+    for (const [url, init] of fetch.mock.calls) expect(init).toMatchObject({ cache: "force-cache", next: { revalidate: url.includes("/odds?") ? 777_600 : "x-schedule-day" in (init.headers as object) ? 777_600 : 7_200 } });
     fetch.mockClear();
     expect((await liveProvider.getGame("nfl_abc"))?.game.id).toBe("nfl_abc");
     expect(paid()).toHaveLength(1);
@@ -108,7 +109,7 @@ describe("live provider", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(liveProvider.listGames("nfl")).rejects.toThrow("ODDS_API_KEY is not set");
   });
-  it("checks prices once a day, four hours before a typical start", () => {
+  it("checks prices once a day, four hours before a typical start", async () => {
     const at = (t: string) => Date.parse(t);
     const iso = (t: number) => new Date(t).toISOString();
     // One matinee and three evening games, in US Eastern evening hours
@@ -116,10 +117,10 @@ describe("live provider", () => {
     expect(iso(checkTime("2026-12-29", starts))).toBe("2026-12-29T20:00:00.000Z");
     expect(iso(checkTime("2026-12-28", starts))).toBe("2026-12-28T15:00:00.000Z");
     expect(iso(checkTime("2026-12-29", ["2026-12-29T14:30:00Z"]))).toBe("2026-12-29T14:00:00.000Z");
-    expect(priceWindow(at("2026-12-29T19:59:00Z"), starts)).toEqual({ day: "2026-12-28", next: at("2026-12-29T20:00:00Z") });
-    expect(priceWindow(at("2026-12-29T20:00:00Z"), starts)).toEqual({ day: "2026-12-29", next: at("2026-12-30T21:00:00Z") });
+    expect(await priceWindow(at("2026-12-29T19:59:00Z"), starts)).toEqual({ day: "2026-12-28", next: at("2026-12-29T20:00:00Z") });
+    expect(await priceWindow(at("2026-12-29T20:00:00Z"), starts)).toEqual({ day: "2026-12-29", next: at("2026-12-30T21:00:00Z") });
     // Past midnight, and into the next morning, it's still the same check
-    expect(priceWindow(at("2026-12-30T12:00:00Z"), starts).day).toBe("2026-12-29");
+    expect((await priceWindow(at("2026-12-30T12:00:00Z"), starts)).day).toBe("2026-12-29");
   });
   it("only spends credits the daily checks won't need", () => {
     const at = (d: string) => new Date(`${d}T23:00:00Z`);
@@ -128,10 +129,10 @@ describe("live provider", () => {
     expect(canSpare(17, 1, at("2026-12-31"))).toBe(true);
     expect(canSpare(15, 1, at("2026-12-31"))).toBe(false);
   });
-  it("never needs more than one paid check per league per day", () => {
+  it("never needs more than one paid check per league per day", async () => {
     for (const hour of [15, 18, 24, 30, 33]) {
       const days = Array.from({ length: 10 }, (_, i) => new Date(Date.UTC(2026, 10, 1 + i, hour)).toISOString());
-      const seen = Array.from({ length: 24 * 12 * 8 }, (_, i) => priceWindow(Date.UTC(2026, 10, 2) + i * 300_000, days).day);
+      const seen = await Promise.all(Array.from({ length: 24 * 12 * 8 }, async (_, i) => (await priceWindow(Date.UTC(2026, 10, 2) + i * 300_000, days)).day));
       expect(seen.filter((d, i) => d !== seen[i - 1]).length).toBeLessThanOrEqual(9);
       expect([...seen].sort()).toEqual(seen);
     }
@@ -171,19 +172,47 @@ describe("live provider", () => {
     const day = [...Array(10).fill("2026-12-29T17:00:00Z"), ...Array(30).fill("2026-12-30T00:00:00Z")];
     expect(new Date(checkTime("2026-12-29", day)).toISOString()).toBe("2026-12-29T16:00:00.000Z");
   });
-  it("stays inside the free plan with fights listed all year and next season's games months ahead", () => {
-    const checks = (league: LeagueId, starts: string[]) => {
-      const seen = Array.from({ length: 24 * 31 }, (_, h) => priceWindow(Date.UTC(2026, 11, 1) + h * 3_600_000, starts, (d) => isCheckDay(league, d, starts)));
-      expect(seen.map((w) => w.day)).toEqual(seen.map((w) => w.day).sort());
-      expect(seen.every((w, h) => w.next > Date.UTC(2026, 11, 1) + h * 3_600_000)).toBe(true);
-      return new Set(seen.map((w) => w.day)).size;
+  it("stays inside the free plan every month of the year", async () => {
+    const day = (month: number, date: number) => Date.UTC(2027, month - 1, date);
+    // Rough seasons, playing almost daily, with the next dozen game days listed: the most this could cost.
+    const season = (from: number, to: number, every = 1) => Array.from({ length: Math.ceil((to - from) / (every * 86_400_000)) }, (_, i) => new Date(from + (i * every * 24 + 23) * 3_600_000).toISOString());
+    const winter = (from: number, to: number) => [...season(day(1, 1), to), ...season(from, day(12, 31) + 86_400_000 * 20)];
+    const seasons: Record<LeagueId, string[]> = {
+      nfl: winter(day(9, 9), day(2, 8)), ncaaf: winter(day(8, 28), day(1, 20)), ncaab: winter(day(11, 2), day(4, 6)), nba: winter(day(10, 19), day(6, 20)), nhl: winter(day(10, 5), day(6, 22)),
+      mlb: season(day(3, 25), day(11, 1)), wnba: [...season(day(5, 14), day(9, 20)), ...season(day(9, 20), day(10, 18), 2)], mma: season(day(1, 1), day(12, 31), 3),
     };
-    const fights = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2026, 11, 1 + i, 23)).toISOString());
-    expect(checks("mma", fights)).toBeLessThanOrEqual(15);
-    expect(checks("nfl", ["2027-03-01T18:00:00Z"])).toBeLessThanOrEqual(6);
-    expect(isCheckDay("nba", "2026-12-31", ["2027-01-10T00:00:00Z"])).toBe(true);
+    const spent = new Map<number, number>();
+    for (const league of LEAGUE_IDS) {
+      const listings = new Map<number, string[]>();
+      const listed = (at: number) => listings.get(at) ?? listings.set(at, seasons[league].filter((s) => Date.parse(s) > at).slice(0, 12)).get(at)!;
+      let last = "";
+      for (let now = day(1, 1); now < day(12, 31) + 86_400_000; now += 3 * 3_600_000) {
+        const today = dayStart(sportsDay(now));
+        const window = await priceWindow(now, listed(today), (d) => isCheckDay(league, d, listed(Math.min(dayStart(d), today))));
+        // Never goes back to older prices
+        expect(window.day >= last && window.next > now, `${league} ${new Date(now).toISOString()}`).toBe(true);
+        if (window.day !== last && listed(today).length) spent.set(new Date(now).getUTCMonth(), (spent.get(new Date(now).getUTCMonth()) ?? 0) + (league === "mma" ? 1 : 3));
+        last = window.day;
+      }
+    }
+    expect(spent.size).toBe(12);
+    expect(Math.max(...spent.values())).toBeLessThanOrEqual(495);
     // Not known: check as usual
     expect(isCheckDay("nba", "2026-12-31", [])).toBe(true);
+  });
+  it("compares fights with the check before, not with yesterday", async () => {
+    const isDue = (d: string) => isCheckDay("mma", d, []);
+    expect(await checkDay("2027-01-05", -1, isDue)).toBe("2027-01-02");
+    expect(await checkDay("2026-12-31", -1, isDue)).toBe("2026-12-30");
+    expect((await priceWindow(Date.parse("2027-01-05T20:00:00Z"), [], isDue))).toEqual({ day: "2027-01-02", next: checkTime("2027-01-06", []) });
+  });
+  it("won't guess between two fighters with the same surname", () => {
+    const fight = (id: string, home: string, away: string) => mapOdds("mma", [event({ id, home_team: home, away_team: away, bookmakers: [book("fanduel", [{ key: "h2h", outcomes: [{ name: home, price: 120 }, { name: away, price: -140 }] }])] })], NOW).games[0];
+    const card = [fight("1", "Yair Rodriguez", "Steve Garcia Jr."), fight("2", "Daniel Rodriguez", "Roberto Soldic")];
+    const find = (selection: string, at = "") => pricePick({ league: "mma", event: at, market: "Moneyline", selection }, card, [], NOW.getTime());
+    expect(find("Rodriguez")).toEqual({ found: false, why: "name" });
+    for (const said of ["Daniel Rodriguez", "D. Rodriguez"]) expect(find(said)).toMatchObject({ gameId: "mma_2" });
+    expect(find("Rodriguez", "Soldic vs Rodriguez")).toMatchObject({ gameId: "mma_2" });
   });
   it("reads fights: surnames, one market, and no made-up home side", async () => {
     expect(["Sean Strickland", "Rafael dos Anjos", "Khalil Rountree Jr.", "Benoit Saint Denis", "Joshua Van", "Aoriqileng"].map((n) => shortName("mma", n))).toEqual(["Strickland", "dos Anjos", "Rountree", "Saint Denis", "Van", "Aoriqileng"]);

@@ -7,6 +7,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BarChart } from "@/components/bar-chart";
 import { LocalTime } from "@/components/local-time";
+import { PriceAge } from "@/components/price-age";
 import { PricesDue } from "@/components/prices-due";
 import { MovesNote } from "@/components/price-move";
 import { OddsNote, OddsTable } from "@/components/odds-table";
@@ -89,7 +90,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
           <div className="card mt-4 p-4" style={matchupTint(awayColors, homeColors)}>
             <div className="mb-2 flex items-end justify-between gap-3 text-sm"><span><strong className="block text-2xl font-semibold tabular-nums">{pct(1 - market.moneyline.a)}</strong>{away.abbr}</span><span className="text-xs text-muted">Market win chance</span><span className="text-right"><strong className="block text-2xl font-semibold tabular-nums">{pct(market.moneyline.a)}</strong>{home.abbr}</span></div>
             <WinBar away={{ name: away.name, colors: awayColors }} home={{ name: home.name, colors: homeColors }} homeChance={market.moneyline.a} />
-            {gainer ? <p className="mt-3 text-sm text-muted">Prices moved toward <strong className="text-ink">{gainer.abbr}</strong> since yesterday, from {pct(gainer.was)} to {pct(gainer.now)}.</p> : null}
+            {gainer ? <p className="mt-3 text-sm text-muted">Prices moved toward <strong className="text-ink">{gainer.abbr}</strong> since the last check, from {pct(gainer.was)} to {pct(gainer.now)}.</p> : null}
           </div>
         ) : null}
       </header>
@@ -141,6 +142,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
 
       <Section title="Sportsbook odds">
         {previous ? <MovesNote /> : null}
+        {odds.length ? <PriceAge at={detail.pricesAt} className="mb-3" /> : null}
         {odds.length ? null : <p className="card p-5 text-sm text-muted"><PricesDue at={detail.pricesDue} /></p>}
         <div className="grid gap-4">
           {(!odds.length ? [] : fight ? (["moneyline"] as const) : MARKET_KEYS).map((key) => {

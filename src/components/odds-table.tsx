@@ -30,14 +30,15 @@ export function OddsTable({ quotes, before = [], market, betMarket, sides, order
   const sideLine = (side: "a" | "b", line?: number) => (line === undefined ? undefined : side === "b" && market === "spread" ? -line : line);
   const lineText = (line: number) => (market === "total" ? String(line) : formatLine(line));
   // Keeps prices legible with many books; the table scrolls and the side stays put.
-  const isLong = Math.max(sides.a.length, sides.b.length) > 8;
-  const minWidth = quotes.length > 4 ? 64 + quotes.length * 74 : quotes.length === 4 ? (isLong ? 84 : 72) + 4 * 66 : undefined;
+  const longest = Math.max(...[sides.a, sides.b].flatMap((s) => s.split(/[\s-]/)).map((w) => w.length));
+  const [isLong, isVeryLong] = [longest > 8, longest > 11];
+  const minWidth = quotes.length > 4 ? 64 + quotes.length * 74 : quotes.length === 4 ? (isVeryLong ? 104 : isLong ? 84 : 72) + 4 * 66 : undefined;
   return (
     <div className="overflow-x-auto">
       <table className="w-full table-fixed" style={{ minWidth }}>
         <thead>
           <tr className="border-b border-line">
-            <th scope="col" className={`th sticky left-0 z-10 bg-card sm:w-24 ${isLong ? "w-[5.25rem]" : "w-18"}`}>Side</th>
+            <th scope="col" className={`th sticky left-0 z-10 bg-card sm:w-24 ${isVeryLong ? "w-[6.5rem]" : isLong ? "w-[5.25rem]" : "w-18"}`}>Side</th>
             {quotes.map((q) => <th key={q.bookId} scope="col" className="th px-0.5! text-center">{q.bookName}</th>)}
             <th scope="col" className="th hidden w-28 text-right sm:table-cell">Fair price</th>
           </tr>

@@ -31,7 +31,7 @@ export type PickPrice =
       pricesAt?: string;
     }
   /** `line` is where most books are now, when they've moved. */
-  | { found: false; why: "wording" | "game" | "price" | "line"; line?: number };
+  | { found: false; why: "wording" | "name" | "game" | "price" | "line"; line?: number };
 
 export const MAX_CHECK_PICKS = 20;
 
@@ -84,7 +84,10 @@ export function pricePick(pick: CheckPick, games: GameDetail[], props: PropMarke
   // A team is enough to find its game, but "Over 47.5" isn't.
   if (!hasGame(pick.event) && pick.market === "Total") return { found: false, why: "game" };
   const listed = games.filter((d) => isNext(d.game)).sort((x, y) => byStart(x.game, y.game));
-  const detail = listed.find((d) => marketSide(pick, d.game));
+  const named = listed.filter((d) => marketSide(pick, d.game));
+  // A team's next game is the one meant, but two fighters can share a surname.
+  if (pick.league === "mma" && named.length > 1) return { found: false, why: "name" };
+  const detail = named[0];
   if (!detail) return { found: false, why: listed.length && hasGame(pick.event) ? "wording" : "game" };
   const place = marketSide(pick, detail.game)!;
   return price(gameMarket(detail.odds, place.key), place.side, place.line, detail.game, detail.pricesAt, place.key === "spread");

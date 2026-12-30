@@ -16,7 +16,7 @@ export function PriceMove({ move, was }: { move: Move; was: string }) {
 export function MovesNote() {
   return (
     <p className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-      <span>Since yesterday&apos;s check:</span>
+      <span>Since the last check:</span>
       <span className="flex items-center gap-1"><ArrowUp className="size-3.5 text-gain" aria-hidden="true" />better</span>
       <span className="flex items-center gap-1"><ArrowDown className="size-3.5 text-loss" aria-hidden="true" />worse</span>
     </p>
