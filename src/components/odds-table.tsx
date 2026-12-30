@@ -45,7 +45,7 @@ export function OddsTable({ quotes, market, betMarket, sides, order = "ab", leag
               <tr key={side} className="border-b border-line last:border-0">
                 <th scope="row" className={`sticky left-0 z-10 bg-card py-2 pl-3 pr-1 text-left font-medium break-words ${sides[side].length > 5 ? "text-xs sm:text-sm" : "text-sm"}`}>
                   {sides[side]}
-                  <span className="block text-[11px] font-normal tabular-nums text-muted sm:hidden">Fair {pct(p)}</span>
+                  <span className="block text-[11px] font-normal tabular-nums text-muted sm:hidden">Fair {pct(p)}{fairLine !== undefined ? <span className="block">at {lineText(fairLine)}</span> : null}</span>
                 </th>
                 {quotes.map((q) => {
                   // When every book ties, no single one is worth pointing out.
@@ -86,8 +86,7 @@ export function OddsTable({ quotes, market, betMarket, sides, order = "ab", leag
 export function OddsNote() {
   return (
     <p className="mt-3 max-w-3xl text-xs leading-relaxed text-muted">
-      Percentages under a price are its implied probability: the win rate needed to break even. Fair price averages the
-      books after removing their margin. On spreads, totals and props, &ldquo;best line&rdquo; is the
+      Percentages under a price are its implied probability: the win rate needed to break even. Fair price averages the books at the most common line, or the middle one when they all differ, after removing their margin. On spreads, totals and props, &ldquo;best line&rdquo; is the
       most favorable number, even when its price is worse, so check both. Select a
       price to add it to your tracker.
     </p>
