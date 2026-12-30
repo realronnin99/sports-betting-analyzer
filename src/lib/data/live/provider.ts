@@ -12,7 +12,7 @@ import { restAfterFailure } from "./rest";
 import { loadResults } from "./scores";
 import { loadUsage } from "./usage";
 import { withYesterday } from "./yesterday";
-import { mapOdds, mapSchedule, SPORT_KEYS, unpricedGames, type OddsSnapshot, type Scheduled } from "./odds-api";
+import { mapOdds, mapSchedule, markPossible, SPORT_KEYS, unpricedGames, type OddsSnapshot, type Scheduled } from "./odds-api";
 
 /**
  * Real games and odds from The Odds API.
@@ -35,15 +35,20 @@ function apiKey(): string {
   return key;
 }
 
-/** A league's upcoming games, looked up once per sports day. */
-async function loadSchedule(league: LeagueId, now: Date): Promise<Scheduled[]> {
+/**
+ * A league's upcoming games, which are free to look up. The "day" copy stays
+ * the same all day, because it decides when prices are paid for. Books add games
+ * through the day, so the "hour" copy decides which games are shown.
+ */
+async function loadSchedule(league: LeagueId, now: Date, every: "day" | "hour" = "day"): Promise<Scheduled[]> {
   const key = apiKey();
+  const stamp = every === "day" ? sportsDay(now.getTime()) : now.toISOString().slice(0, 13);
   try {
-    return await once(`schedule ${league} ${sportsDay(now.getTime())}`, () => restAfterFailure(`schedule ${league}`, async () => {
+    return await once(`schedule ${league} ${stamp}`, () => restAfterFailure(`schedule ${league} ${every}`, async () => {
       const response = await fetch(`https://api.the-odds-api.com/v4/sports/${SPORT_KEYS[league]}/events?${new URLSearchParams({ apiKey: key, dateFormat: "iso" })}`, {
-        headers: { "x-schedule-day": sportsDay(now.getTime()) },
+        headers: { [`x-schedule-${every}`]: stamp },
         cache: "force-cache",
-        next: { revalidate: KEEP_SECONDS },
+        next: { revalidate: every === "day" ? KEEP_SECONDS : 7_200 },
         signal: AbortSignal.timeout(5_000),
       });
       return mapSchedule(response.ok ? await response.json() : null);
@@ -62,14 +67,25 @@ interface Loaded extends OddsSnapshot {
   day: string;
   /** Today's and tomorrow's games that have no price yet. */
   unpriced: GameDetail[];
+  /** Why there are no prices, when they couldn't be loaded. */
+  error?: unknown;
 }
 
 async function load(league: LeagueId, now: Date, hoursAfterStart = 0): Promise<Loaded> {
-  const schedule = await loadSchedule(league, now);
-  const { day, next } = priceWindow(now.getTime(), starts(schedule));
-  const { games, updatedAt } = await restAfterFailure(`odds ${league}`, () => requestOdds(league, "h2h,spreads,totals", { "x-refresh-window": day }, now, hoursAfterStart));
-  const unpriced = unpricedGames(league, schedule, games, now.getTime(), dayStart(sportsDay(now.getTime())) + 2 * DAY_SECONDS * 1_000, next);
-  return { league, day, unpriced, games: updatedAt ? games.map((g) => ({ ...g, pricesAt: updatedAt })) : games, updatedAt };
+  const [daily, hourly] = await Promise.all([loadSchedule(league, now), loadSchedule(league, now, "hour")]);
+  const { day, next } = priceWindow(now.getTime(), starts(daily));
+  const schedule = hourly.length ? hourly : daily;
+  let error: unknown;
+  const { games: found, updatedAt } = await restAfterFailure(`odds ${league}`, () => requestOdds(league, "h2h,spreads,totals", { "x-refresh-window": day }, now, hoursAfterStart)).catch((e: unknown): OddsSnapshot => {
+    // The games themselves are still worth showing.
+    if (!schedule.length) throw e;
+    error = e;
+    return { games: [], updatedAt: null };
+  });
+  const unpriced = unpricedGames(league, schedule, found, now.getTime(), dayStart(sportsDay(now.getTime())) + 2 * DAY_SECONDS * 1_000, next);
+  const all = markPossible([...found, ...unpriced]);
+  const games = all.slice(0, found.length);
+  return { league, day, error, unpriced: all.slice(found.length), games: updatedAt ? games.map((g) => ({ ...g, pricesAt: updatedAt })) : games, updatedAt };
 }
 
 const MARKET_CODES: Record<MarketKey, string> = { moneyline: "h2h", spread: "spreads", total: "totals" };
@@ -118,11 +134,12 @@ async function downloadOdds(league: LeagueId, markets: string, headers: Record<s
 async function loadMany(leagues: readonly LeagueId[]) {
   const now = new Date();
   const results = await Promise.allSettled(leagues.map((l) => load(l, now)));
-  const failed = leagues.filter((_, i) => results[i].status === "rejected");
-  const errors = results.flatMap((r) => (r.status === "rejected" ? [r.reason] : []));
+  const errorOf = (r: PromiseSettledResult<Loaded>): unknown => (r.status === "rejected" ? r.reason : r.value.error);
+  const failed = leagues.filter((_, i) => errorOf(results[i]));
+  const errors = results.map(errorOf).filter(Boolean);
   for (const e of errors) console.error(e instanceof Error ? e.message : "Odds request failed");
   // One broken league shouldn't hide the rest, but total failure must not look like "no games".
-  if (failed.length === leagues.length) throw errors[0];
+  if (results.every((r) => r.status === "rejected")) throw errors[0];
   return { snapshots: results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])), failed };
 }
 
@@ -178,7 +195,11 @@ export const liveProvider: SportsDataProvider = {
     const now = new Date();
     return new Date(priceWindow(now.getTime(), starts(await loadSchedule(league, now))).next).toISOString();
   },
-  pregamePrices: async (league) => (await load(league, new Date(), HOURS_AFTER_START)).games,
+  async pregamePrices(league) {
+    const { games, error } = await load(league, new Date(), HOURS_AFTER_START);
+    if (error) throw error;
+    return games;
+  },
   closingPrices: loadClosing,
   usage: () => loadUsage(),
   results: loadResults,

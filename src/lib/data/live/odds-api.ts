@@ -82,6 +82,17 @@ export function unpricedGames(league: LeagueId, schedule: Scheduled[], priced: G
   });
 }
 
+/**
+ * Books list every pairing a playoff round could produce, so a team can have
+ * several opponents at one time. At most one of those games will be played.
+ */
+export function markPossible(games: GameDetail[]): GameDetail[] {
+  const opponents = new Map<string, Set<string>>();
+  const sides = ({ game: g }: GameDetail) => [[`${g.home.id} ${g.startsAt}`, g.away.id], [`${g.away.id} ${g.startsAt}`, g.home.id]];
+  for (const [team, opponent] of games.flatMap(sides)) opponents.set(team, (opponents.get(team) ?? new Set()).add(opponent));
+  return games.map((g) => (sides(g).some(([team]) => opponents.get(team)!.size > 1) ? { ...g, isPossible: true } : g));
+}
+
 export interface OddsSnapshot {
   games: GameDetail[];
   /** Most recent time any listed book's prices were checked. */

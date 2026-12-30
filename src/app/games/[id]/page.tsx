@@ -81,6 +81,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><LeagueTag league={league} /><LocalTime iso={game.startsAt} /></div>
         <div className="mt-4 flex gap-2"><TeamBadge abbr={away.abbr} colors={awayColors} large /><TeamBadge abbr={home.abbr} colors={homeColors} large /></div>
         <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{away.name} <span className="font-normal text-muted">at</span> {home.name}</h1>
+        {detail.isPossible ? <p className="mt-2 text-sm text-warn">Only happens if both teams advance.</p> : null}
         <div className="mt-3 flex flex-wrap gap-2"><FollowButton team={teamRef(away)} name={away.name} label={away.abbr} /><FollowButton team={teamRef(home)} name={home.name} label={home.abbr} /></div>
         {market.moneyline ? (
           <div className="card mt-4 p-4" style={matchupTint(awayColors, homeColors)}>

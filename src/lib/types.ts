@@ -50,6 +50,8 @@ export interface GameDetail {
   awayLog: TeamGameLog[];
   /** For a game without prices: when they're checked next, if that's before it starts. */
   pricesDue?: string;
+  /** One of several pairings that depend on earlier results, so it may never be played. */
+  isPossible?: boolean;
   /** When real prices were last checked; simulated sources leave this out. */
   pricesAt?: string;
 }
