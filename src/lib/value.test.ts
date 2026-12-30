@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { sampleProvider } from "./data/sample/provider";
+import { settleBets, type GameResult } from "./results";
+import type { BookOdds, GameDetail, LeagueId } from "./types";
+import { findValue, recordPicks, SAMPLE_HOURS_AHEAD, summarizeRecord } from "./value";
+
+const NOW = Date.parse("2027-01-02T15:00:00Z");
+const HOUR = 3_600_000;
+const book = (n: number, home: number, away: number): BookOdds => ({ bookId: `b${n}`, bookName: `Book ${n}`, moneyline: { home, away } });
+const detail = (odds: BookOdds[], { league = "nfl", hours = 5, id = "nfl_1" }: { league?: LeagueId; hours?: number; id?: string } = {}): GameDetail => ({
+  game: { id, league, startsAt: new Date(NOW + hours * HOUR).toISOString(), home: { id: "h", league, name: "Cincinnati Bengals", abbr: "CIN" }, away: { id: "a", league, name: "Baltimore Ravens", abbr: "BAL" } },
+  odds, homeLog: [], awayLog: [],
+});
+/** Three books at even -110s, so fair is exactly 50%. */
+const even = [book(1, -110, -110), book(2, -110, -110), book(3, -110, -110)];
+
+describe("findValue", () => {
+  it("compares the best price with the other books' average", () => {
+    const [pick, ...rest] = findValue([detail([...even, book(4, 106, -126)])], NOW);
+    expect(rest).toEqual([]);
+    expect(pick).toMatchObject({ id: "nfl_1", market: "Moneyline", selection: "CIN", event: "BAL @ CIN", book: "Book 4", odds: 106, fairOdds: 100, otherBooks: 3 });
+    expect(pick.edge).toBeCloseTo(0.03);
+  });
+  it("skips small edges, likely mistakes, and markets with too few books", () => {
+    expect(findValue([detail([...even, book(4, 102, -122)])], NOW)).toEqual([]);
+    expect(findValue([detail([...even, book(4, 130, -150)])], NOW)).toEqual([]);
+    expect(findValue([detail([...even.slice(1), book(4, 106, -126)])], NOW)).toEqual([]);
+  });
+  it("only uses games it can grade that start within a day", () => {
+    const odds = [...even, book(4, 106, -126)];
+    expect(findValue([detail(odds, { hours: 25 }), detail(odds, { hours: -1 }), detail(odds, { league: "ncaab" })], NOW)).toEqual([]);
+  });
+  it("never compares prices at different lines", () => {
+    const spread = (n: number, homeLine: number, home: number, away: number): BookOdds => ({ bookId: `b${n}`, bookName: `Book ${n}`, spread: { homeLine, home, away } });
+    const same = [1, 2, 3].map((n) => spread(n, -3, -110, -110));
+    expect(findValue([detail([...same, spread(4, -3.5, 106, -126)])], NOW)).toEqual([]);
+    expect(findValue([detail([...same, spread(4, -3, -126, 106)])], NOW)[0]).toMatchObject({ market: "Spread", selection: "BAL +3", odds: 106 });
+  });
+  it("has examples to show with sample data", async () => {
+    const picks = findValue(await sampleProvider.listGames(), Date.now(), SAMPLE_HOURS_AHEAD);
+    expect(picks.length).toBeGreaterThan(0);
+    expect(new Set(picks.map((p) => p.id)).size).toBe(picks.length);
+  });
+});
+
+describe("the record", () => {
+  const [pick] = findValue([detail([...even, book(4, 106, -126)])], NOW);
+  it("keeps the first price and ignores later ones", () => {
+    const first = recordPicks([], [pick], NOW);
+    expect(first).toHaveLength(1);
+    expect(recordPicks(first, [{ ...pick, odds: 150, selection: "BAL" }], NOW + HOUR)).toBe(first);
+    expect(recordPicks([], [pick], NOW + 6 * HOUR)).toEqual([]);
+  });
+  it("counts losses, and never hides a pick it couldn't grade", async () => {
+    const other = { ...pick, id: "nfl_2", selection: "BAL" };
+    const record = recordPicks([], [pick, other], NOW);
+    const game: GameResult = { startsAt: pick.startsAt, home: "Cincinnati Bengals", away: "Baltimore Ravens", homeScore: 27, awayScore: 24, players: {} };
+    const later = NOW + 48 * HOUR;
+    const graded = await settleBets(record, later, async () => [game]);
+    expect(graded.map((b) => b.result)).toEqual(["won", "lost"]);
+    expect(summarizeRecord(graded, later)).toMatchObject({ won: 1, lost: 1, profit: 0.6, waiting: 0, ungraded: 0 });
+    expect(summarizeRecord(record, later)).toMatchObject({ waiting: 2, ungraded: 0 });
+    expect(summarizeRecord(record, NOW + 20 * 24 * HOUR)).toMatchObject({ waiting: 0, ungraded: 2 });
+  });
+});
