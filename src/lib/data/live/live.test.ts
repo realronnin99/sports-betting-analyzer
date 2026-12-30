@@ -224,7 +224,8 @@ describe("live provider", () => {
     const games = await liveProvider.listGames("mma");
     expect(games.map((g) => matchup(g.game))).toEqual(["Imavov vs Strickland", "Antonio Silva vs Bruno Silva"]);
     expect(fetch.mock.calls.filter(([url]) => url.includes("/odds?")).map(([url]) => new URL(url).searchParams.get("markets"))).toEqual(["h2h"]);
-    expect(await liveProvider.listProps({ league: "mma" })).toEqual([]);
+    for (const league of ["mma", "wnba"] as const) expect(await liveProvider.listProps({ league })).toEqual([]);
+    expect(fetch.mock.calls.some(([url]) => url.includes("sportsgameodds"))).toBe(false);
     const price = (selection: string, event = "Imavov vs Strickland") => pricePick({ league: "mma", event, market: "Moneyline", selection }, games, [], Date.now());
     for (const said of ["Strickland", "Sean Strickland", "S. Strickland ML"]) expect(price(said)).toMatchObject({ found: true, gameId: "mma_f1" });
     expect(price("Silva", "Antonio Silva vs Bruno Silva").found).toBe(false);

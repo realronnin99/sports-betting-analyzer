@@ -119,7 +119,7 @@ export function ProvenCard({ bets }: { bets: Bet[] }) {
                   </li>
                 ))}
               </ul>
-            ) : <p className="text-sm text-muted">Add a bet before its game starts and it appears here, ready to lock. Parlays, fights and college basketball can&apos;t be locked.</p>}
+            ) : <p className="text-sm text-muted">Add a bet before its game starts and it appears here, ready to lock. Parlays, fights, college basketball and the WNBA can&apos;t be locked.</p>}
             <button type="button" className="btn justify-self-start text-loss!" disabled={busy !== ""} onClick={remove}>Delete record</button>
           </>
         ) : error ? null : <p role="status" className="text-sm text-muted">Loading your record…</p>}

@@ -69,10 +69,7 @@ export const ROSTER: Record<LeagueId, { position: string; props: PropSpec[] }[]>
     { position: "G", props: [{ stat: "Points", kind: "count", avg: [11, 20] }, { stat: "Assists", kind: "count", avg: [2.5, 6] }] },
     { position: "F", props: [{ stat: "Rebounds", kind: "count", avg: [5, 9.5] }] },
   ],
-  wnba: [
-    { position: "G", props: [{ stat: "Points", kind: "count", avg: [12, 23] }, { stat: "Assists", kind: "count", avg: [3, 8] }] },
-    { position: "F", props: [{ stat: "Points", kind: "count", avg: [11, 22] }, { stat: "Rebounds", kind: "count", avg: [5, 10] }] },
-  ],
+  wnba: [],
   mma: [],
 };
 
