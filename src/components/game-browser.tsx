@@ -35,7 +35,7 @@ export function GameBrowser({ items, now, wide = false }: { items: BrowseItem[];
   ].filter((g) => g.list.length);
   return (
     <>
-      <input type="search" aria-label="Search teams" placeholder="Search teams" className="field mb-5" value={query} autoComplete="off" autoCorrect="off" spellCheck={false}
+      <input type="search" aria-label="Search teams or fighters" placeholder="Search teams or fighters" className="field mb-5" value={query} autoComplete="off" autoCorrect="off" spellCheck={false}
         onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} />
       <p role="status" className="sr-only">{q ? `${total} ${total === 1 ? "game" : "games"} found` : ""}</p>
       {groups.map(({ title, list }) => (
@@ -44,7 +44,7 @@ export function GameBrowser({ items, now, wide = false }: { items: BrowseItem[];
           <div className={`enter grid gap-4 ${wide ? "" : "md:grid-cols-2"}`}>{list.map((i) => <div key={i.id} className="grid min-w-0">{i.card}</div>)}</div>
         </section>
       ))}
-      {total ? null : <Empty title="No games match">Try another team or league.</Empty>}
+      {total ? null : <Empty title="No games match">Try another name or league.</Empty>}
       {total > limit ? <button type="button" className="btn mt-5 w-full" onClick={() => setLimit(limit + PAGE)}>Show more ({total - limit} left)</button> : null}
     </>
   );

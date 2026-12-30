@@ -17,6 +17,7 @@ import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components
 import { getRequestProvider } from "@/lib/data/request";
 import { chance, pct, shortDate, signed } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
+import { isFight, matchup, matchupName } from "@/lib/matchup";
 import { compare, consensus, gameMarket, MARKET_KEYS } from "@/lib/market";
 import { homeCover, overTotal, projectDetail, teamForm } from "@/lib/model/game";
 import { chanceMove } from "@/lib/moves";
@@ -27,7 +28,7 @@ import type { BetMarket, TeamGameLog } from "@/lib/types";
 
 export async function generateMetadata({ params }: PageProps<"/games/[id]">): Promise<Metadata> {
   const detail = await (await getRequestProvider()).getGame((await params).id);
-  return { title: detail ? `${detail.game.away.name} at ${detail.game.home.name}` : "Game not found" };
+  return { title: detail ? matchupName(detail.game) : "Game not found" };
 }
 
 const marginBars = (log: TeamGameLog[]) =>
@@ -60,7 +61,8 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
   const moved = chanceMove(odds, previous);
   // Told from the side of the team that gained.
   const gainer = moved && (moved.now > moved.was ? { abbr: home.abbr, ...moved } : { abbr: away.abbr, was: 1 - moved.was, now: 1 - moved.now });
-  const event = `${away.abbr} @ ${home.abbr}`;
+  const event = matchup(game);
+  const fight = isFight(game);
   const forms = [{ team: away, form: teamForm(awayLog), log: awayLog }, { team: home, form: teamForm(homeLog), log: homeLog }];
 
   const comparisons = projection
@@ -80,9 +82,9 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
       <header className="enter">
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><LeagueTag league={league} /><LocalTime iso={game.startsAt} /></div>
         <div className="mt-4 flex gap-2"><TeamBadge abbr={away.abbr} colors={awayColors} large /><TeamBadge abbr={home.abbr} colors={homeColors} large /></div>
-        <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{away.name} <span className="font-normal text-muted">at</span> {home.name}</h1>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{away.name} <span className="font-normal text-muted">{fight ? "vs" : "at"}</span> {home.name}</h1>
         {detail.isPossible ? <p className="mt-2 text-sm text-warn">Only happens if both teams advance.</p> : null}
-        <div className="mt-3 flex flex-wrap gap-2"><FollowButton team={teamRef(away)} name={away.name} label={away.abbr} /><FollowButton team={teamRef(home)} name={home.name} label={home.abbr} /></div>
+        {fight ? null : <div className="mt-3 flex flex-wrap gap-2"><FollowButton team={teamRef(away)} name={away.name} label={away.abbr} /><FollowButton team={teamRef(home)} name={home.name} label={home.abbr} /></div>}
         {market.moneyline ? (
           <div className="card mt-4 p-4" style={matchupTint(awayColors, homeColors)}>
             <div className="mb-2 flex items-end justify-between gap-3 text-sm"><span><strong className="block text-2xl font-semibold tabular-nums">{pct(1 - market.moneyline.a)}</strong>{away.abbr}</span><span className="text-xs text-muted">Market win chance</span><span className="text-right"><strong className="block text-2xl font-semibold tabular-nums">{pct(market.moneyline.a)}</strong>{home.abbr}</span></div>
@@ -94,7 +96,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
   );
   const gamePanel = (
     <>
-      <Section title="Projection" note={projection ? `Based on each team's last ${projection.sampleSize} games. It doesn't know about injuries, weather, rest or opponent strength.` : undefined}>
+      {fight ? null : <Section title="Projection" note={projection ? `Based on each team's last ${projection.sampleSize} games. It doesn't know about injuries, weather, rest or opponent strength.` : undefined}>
         {projection ? (
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="card grid content-start gap-6 p-4 sm:p-5">
@@ -135,13 +137,13 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
         ) : (
           <p className="card p-5 text-sm text-muted">No projection yet: this needs at least 3 recent results for each team.</p>
         )}
-      </Section>
+      </Section>}
 
       <Section title="Sportsbook odds">
         {previous ? <MovesNote /> : null}
         {odds.length ? null : <p className="card p-5 text-sm text-muted"><PricesDue at={detail.pricesDue} /></p>}
         <div className="grid gap-4">
-          {(odds.length ? MARKET_KEYS : []).map((key) => {
+          {(!odds.length ? [] : fight ? (["moneyline"] as const) : MARKET_KEYS).map((key) => {
             const title: BetMarket = key === "moneyline" ? "Moneyline" : key === "spread" ? "Spread" : "Total";
             return (
               <div key={key} className="card overflow-hidden">

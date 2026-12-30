@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/ui";
 import { getProvider } from "@/lib/data";
-import { LEAGUE_LIST } from "@/lib/leagues";
+import { TEAM_LEAGUES } from "@/lib/leagues";
 
 export const metadata: Metadata = { title: "How the numbers work" };
 
@@ -35,7 +35,7 @@ export default function MethodologyPage() {
       </Block>
       <Block title="Price arrows">
         <p>Each sportsbook&apos;s price is compared with the same book&apos;s price at the previous day&apos;s check. An up arrow means the bet is better for you than it was: it pays more, or the spread or total is more favorable. A down arrow means it&apos;s worse. Two-way arrows mean a better line came with a lower payout, or the reverse.</p>
-        <p>Prices are checked about once a day, so moves in between aren&apos;t shown. An arrow says what changed. It doesn&apos;t say who will win.</p>
+        <p>Prices are checked about once a day, so moves in between aren&apos;t shown. Fights are checked on Wednesdays, Fridays and Saturdays, and a sport with no games for two weeks once a week. An arrow says what changed. It doesn&apos;t say who will win.</p>
       </Block>
       <Block title="Slip Check">
         <p>Each pick is compared with every listed sportsbook at the same line. A bet&apos;s average cost is the gap between its odds and the fair price. &ldquo;Normal&rdquo; means it costs no more than about 6.5% per pick, close to a standard −110 bet.</p>
@@ -47,7 +47,7 @@ export default function MethodologyPage() {
         <div className="card overflow-x-auto">
           <table className="w-full">
             <thead><tr className="border-b border-line"><th scope="col" className="th">Assumptions</th><th scope="col" className="th text-right">Avg score</th><th scope="col" className="th text-right">Margin spread</th><th scope="col" className="th text-right">Home edge</th></tr></thead>
-            <tbody>{LEAGUE_LIST.map((l) => (
+            <tbody>{TEAM_LEAGUES.map((l) => (
               <tr key={l.id} className="border-b border-line last:border-0"><th scope="row" className="td text-left font-medium text-ink">{l.label}</th><td className="td text-right tabular-nums">{l.avgScore}</td><td className="td text-right tabular-nums">±{l.marginSd}</td><td className="td text-right tabular-nums">{l.homeAdvantage}</td></tr>
             ))}</tbody>
           </table>

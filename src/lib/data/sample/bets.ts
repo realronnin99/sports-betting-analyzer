@@ -1,7 +1,9 @@
 import { impliedProbability } from "../../odds";
-import { LEAGUE_IDS, type Bet, type BetMarket } from "../../types";
+import type { Bet, BetMarket } from "../../types";
 import { BOOKS, TEAMS } from "./config";
 import { seeded } from "./random";
+
+const LEAGUES = ["nfl", "nba", "mlb", "nhl", "ncaaf", "ncaab"] as const;
 
 /**
  * An invented betting history for demonstrating the tracker. Results are drawn
@@ -11,7 +13,7 @@ export function sampleBets(now: Date): Bet[] {
   const r = seeded("sample-bets-1");
   const markets: BetMarket[] = ["Moneyline", "Spread", "Total"];
   return Array.from({ length: 42 }, (_, i): Bet => {
-    const league = LEAGUE_IDS[i % LEAGUE_IDS.length];
+    const league = LEAGUES[i % LEAGUES.length];
     const pair = r.int(0, 3) * 2;
     const [away, home] = [TEAMS[league][pair][0], TEAMS[league][pair + 1][0]];
     const market = r.pick(markets);

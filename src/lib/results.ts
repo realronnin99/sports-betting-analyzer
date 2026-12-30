@@ -11,8 +11,8 @@ export interface GameResult {
   players: Record<string, Record<string, number>>;
 }
 
-/** College basketball plays 100+ games a day, more than the free plan can cover. */
-export const RESULT_LEAGUES: readonly LeagueId[] = ["nfl", "nba", "mlb", "nhl", "ncaaf"];
+/** College basketball plays 100+ games a day, more than the free plan can cover. Fights have no scores to grade from. */
+export const RESULT_LEAGUES: readonly LeagueId[] = ["nfl", "nba", "mlb", "nhl", "ncaaf", "wnba"];
 export const MAX_DAYS_BACK = 9;
 
 const HOUR = 3_600_000;

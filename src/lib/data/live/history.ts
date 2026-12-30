@@ -14,7 +14,7 @@ import { sharedCopy } from "./shared-copy";
  */
 const MAX_GAMES = 12;
 /** Long enough for about 10 games, since the vendor may list oldest first. */
-const DAYS_BACK: Record<LeagueId, number> = { nfl: 84, nba: 24, mlb: 13, nhl: 24, ncaaf: 84, ncaab: 38 };
+const DAYS_BACK: Record<LeagueId, number> = { nfl: 84, nba: 24, mlb: 13, nhl: 24, ncaaf: 84, ncaab: 38, wnba: 28, mma: 0 };
 const TWO_DAYS = 2 * 86_400;
 
 export interface PlayerGame {

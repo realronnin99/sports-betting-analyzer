@@ -20,7 +20,7 @@ describe("followed teams", () => {
     expect(split()).toEqual([[], ["BAL", "CIN", "KC", "BUF"]]);
   });
   it("lists every pro team with colors", () => {
-    expect(proTeams().map((l) => l.teams.length)).toEqual([32, 30, 30, 32]);
+    expect(proTeams().map((l) => l.teams.length)).toEqual([32, 30, 30, 32, 15]);
     for (const { league, teams } of proTeams()) for (const t of teams) expect(teamColors({ league, ...t })).not.toBeNull();
   });
   it("rejects junk", () => {

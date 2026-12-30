@@ -26,7 +26,7 @@ describe("team colors", () => {
   const known = (league: LeagueId, name: string) => teamColors({ league, name, abbr: shortName(league, name) });
   it("has two real colors and readable text for every pro team", () => {
     const lists = [...source.slice(0, source.indexOf("const LOOKUP")).matchAll(/^ {2}(\w+): "([^"]+)"/gm)];
-    expect(lists).toHaveLength(4);
+    expect(lists).toHaveLength(5);
     for (const [, league, list] of lists) for (const team of list.split(",")) {
       const abbr = team.slice(team.lastIndexOf(" ") + 1);
       const colors = teamColors({ league: league as LeagueId, abbr, name: "" })!;

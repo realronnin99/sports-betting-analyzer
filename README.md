@@ -1,6 +1,6 @@
 # OddsOrbit: sports betting analytics
 
-A mobile-friendly dashboard for comparing odds, studying matchups and player props, and tracking bets across the NFL, NBA, MLB, NHL, and college football and basketball.
+A mobile-friendly dashboard for comparing odds, studying matchups and player props, and tracking bets across the NFL, NBA, WNBA, MLB, NHL, UFC/MMA, and college football and basketball.
 
 > **Sports data is simulated unless you turn on real odds (below).** In sample mode, team names are real, but scores, statistics, schedules and prices are randomly generated. The players and sportsbooks are fictional. Nothing here is betting advice, and no outcome is guaranteed.
 
@@ -71,7 +71,7 @@ Each league refreshes at most once a day, when someone first visits from about f
 
 Props come from [SportsGameOdds](https://sportsgameodds.com), which also has a free plan. Add `SPORTSGAMEODDS_API_KEY` in the same place, then redeploy. Without it, the Props page is hidden. Each league is downloaded at most once a day, after 17:00 UTC, and only for games starting soon, to fit 2,500 games a month. College basketball is limited to 15 games a day.
 
-The same key settles tracked bets from final scores, the morning after each game. Only days with open bets are downloaded. College basketball is settled by hand.
+The same key settles tracked bets from final scores, the morning after each game. Only days with open bets are downloaded. College basketball and fights are settled by hand.
 
 A player's recent games load only when someone chooses "Show recent games". Each lookup uses up to 12 of the monthly allowance and is kept for two days.
 

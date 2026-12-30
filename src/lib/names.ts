@@ -6,6 +6,10 @@ const plain = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").
 
 /** Whether text such as "BUF", "BUF Bills" or "Georgia" means the team with this full name. */
 export function isTeam(league: LeagueId, text: string, fullName: string): boolean {
+  if (league === "mma") {
+    const [said, full, last] = [text, fullName, shortName(league, fullName)].map(plain);
+    return said === full || said === last || said === `${full[0]} ${last}`;
+  }
   if (league !== "ncaaf" && league !== "ncaab") {
     const team = proTeam(league, fullName);
     return team !== null && proTeam(league, text) === team;

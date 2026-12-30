@@ -7,7 +7,7 @@ import type { SportsDataProvider } from "../provider";
 import { loadHistory, toLog } from "./history";
 import { loadProps, toMarkets } from "./props";
 import { once, onceEverywhere } from "./once";
-import { priceWindow } from "./schedule";
+import { isCheckDay, priceWindow } from "./schedule";
 import { restAfterFailure } from "./rest";
 import { loadResults } from "./scores";
 import { loadUsage } from "./usage";
@@ -19,15 +19,15 @@ import { mapOdds, mapSchedule, markPossible, SPORT_KEYS, unpricedGames, type Odd
  *
  * Credit budget: one league refresh costs 3 credits (3 markets x 1 region), and
  * leagues with no games cost nothing. Each league is fetched at most once per
- * sports day, on the first visit after its check is due. Schedules, which decide
- * when that is, don't use credits. All six leagues every day
- * for 31 days would be 558 credits, but they are never all in season for a
- * full month; five leagues cost 465 of the free plan's 500.
+ * sports day, on the first visit after its check is due, and less often when
+ * `isCheckDay` says so. Schedules, which decide when that is, don't use credits.
+ * The busiest months have five leagues playing: 465 credits in 31 days, plus
+ * about 14 for fights (1 credit, 3 days a week), of the free plan's 500.
  * What's left over pays for closing prices on recorded picks (see `canSpare`).
  */
 const DAY_SECONDS = 86_400;
-/** Checks can be up to 33 hours apart, and an early expiry would cost an extra one. */
-const KEEP_SECONDS = 2 * DAY_SECONDS;
+/** Checks can be a week apart, and an early expiry would cost an extra one. */
+const KEEP_SECONDS = 9 * DAY_SECONDS;
 
 function apiKey(): string {
   const key = process.env.ODDS_API_KEY;
@@ -48,7 +48,7 @@ async function loadSchedule(league: LeagueId, now: Date, every: "day" | "hour" =
       const response = await fetch(`https://api.the-odds-api.com/v4/sports/${SPORT_KEYS[league]}/events?${new URLSearchParams({ apiKey: key, dateFormat: "iso" })}`, {
         headers: { [`x-schedule-${every}`]: stamp },
         cache: "force-cache",
-        next: { revalidate: every === "day" ? KEEP_SECONDS : 7_200 },
+        next: { revalidate: every === "day" ? 2 * DAY_SECONDS : 7_200 },
         signal: AbortSignal.timeout(5_000),
       });
       return mapSchedule(response.ok ? await response.json() : null);
@@ -62,6 +62,8 @@ async function loadSchedule(league: LeagueId, now: Date, every: "day" | "hour" =
 
 const starts = (schedule: Scheduled[]) => schedule.map((s) => s.startsAt);
 
+const windowFor = (league: LeagueId, now: Date, schedule: Scheduled[]) => priceWindow(now.getTime(), starts(schedule), (day) => isCheckDay(league, day, starts(schedule)));
+
 interface Loaded extends OddsSnapshot {
   league: LeagueId;
   day: string;
@@ -73,24 +75,24 @@ interface Loaded extends OddsSnapshot {
 
 async function load(league: LeagueId, now: Date, hoursAfterStart = 0): Promise<Loaded> {
   const [daily, hourly] = await Promise.all([loadSchedule(league, now), loadSchedule(league, now, "hour")]);
-  const { day, next } = priceWindow(now.getTime(), starts(daily));
+  const { day, next } = windowFor(league, now, daily);
   const schedule = hourly.length ? hourly : daily;
   let error: unknown;
-  const { games: found, updatedAt } = await restAfterFailure(`odds ${league}`, () => requestOdds(league, "h2h,spreads,totals", { "x-refresh-window": day }, now, hoursAfterStart)).catch((e: unknown): OddsSnapshot => {
+  const { games: found, updatedAt } = await restAfterFailure(`odds ${league}`, () => requestOdds(league, league === "mma" ? "h2h" : "h2h,spreads,totals", { "x-refresh-window": day }, now, hoursAfterStart)).catch((e: unknown): OddsSnapshot => {
     // The games themselves are still worth showing.
     if (!schedule.length) throw e;
     error = e;
     return { games: [], updatedAt: null };
   });
   const unpriced = unpricedGames(league, schedule, found, now.getTime(), dayStart(sportsDay(now.getTime())) + 2 * DAY_SECONDS * 1_000, next);
-  const all = markPossible([...found, ...unpriced]);
+  const all = league === "mma" ? [...found, ...unpriced] : markPossible([...found, ...unpriced]);
   const games = all.slice(0, found.length);
   return { league, day, error, unpriced: all.slice(found.length), games: updatedAt ? games.map((g) => ({ ...g, pricesAt: updatedAt })) : games, updatedAt };
 }
 
 const MARKET_CODES: Record<MarketKey, string> = { moneyline: "h2h", spread: "spreads", total: "totals" };
-/** Five leagues, 3 credits each. */
-const CREDITS_PER_DAY = 15;
+/** Five leagues at 3 credits each, and room for fights. */
+const CREDITS_PER_DAY = 15.5;
 
 /** Whether credits would be left over after every daily check until the month ends. */
 export function canSpare(left: number, cost: number, now: Date): boolean {
@@ -193,7 +195,7 @@ export const liveProvider: SportsDataProvider = {
   },
   async nextPriceCheck(league) {
     const now = new Date();
-    return new Date(priceWindow(now.getTime(), starts(await loadSchedule(league, now))).next).toISOString();
+    return new Date(windowFor(league, now, await loadSchedule(league, now)).next).toISOString();
   },
   async pregamePrices(league) {
     const { games, error } = await load(league, new Date(), HOURS_AFTER_START);

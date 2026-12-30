@@ -11,6 +11,8 @@ export const SPORT_KEYS: Record<LeagueId, string> = {
   nhl: "icehockey_nhl",
   ncaaf: "americanfootball_ncaaf",
   ncaab: "basketball_ncaab",
+  wnba: "basketball_wnba",
+  mma: "mma_mixed_martial_arts",
 };
 
 /** Books licensed in US states. The feed also lists offshore books, which are left out. */
@@ -66,7 +68,12 @@ export function mapSchedule(data: unknown): Scheduled[] {
     typeof id === "string" && typeof startsAt === "string" && !Number.isNaN(Date.parse(startsAt)) && typeof home === "string" && typeof away === "string" ? [{ id, startsAt, home, away }] : []);
 }
 
-const mapTeam = (league: LeagueId, name: string): Team => ({ id: `${league}-${name}`, league, name, abbr: shortName(league, name) });
+const mapTeam = (league: LeagueId, name: string, abbr = shortName(league, name)): Team => ({ id: `${league}-${name}`, league, name, abbr });
+function mapSides(league: LeagueId, homeName: string, awayName: string): { home: Team; away: Team } {
+  const [home, away] = [mapTeam(league, homeName), mapTeam(league, awayName)];
+  // Two fighters can share a surname.
+  return home.abbr === away.abbr ? { home: mapTeam(league, homeName, homeName), away: mapTeam(league, awayName, awayName) } : { home, away };
+}
 
 /** Scheduled games between `now` and `until` that no listed book had a price for, so they don't look missing. */
 export function unpricedGames(league: LeagueId, schedule: Scheduled[], priced: GameDetail[], now: number, until: number, nextCheck: number): GameDetail[] {
@@ -76,7 +83,7 @@ export function unpricedGames(league: LeagueId, schedule: Scheduled[], priced: G
     const start = Date.parse(s.startsAt);
     if (known.has(id) || !(start > now && start < until)) return [];
     return [{
-      game: { id, league, startsAt: s.startsAt, home: mapTeam(league, s.home), away: mapTeam(league, s.away) }, odds: [], homeLog: [], awayLog: [],
+      game: { id, league, startsAt: s.startsAt, ...mapSides(league, s.home, s.away) }, odds: [], homeLog: [], awayLog: [],
       ...(nextCheck < start ? { pricesDue: new Date(nextCheck).toISOString() } : {}),
     }];
   });
@@ -119,7 +126,7 @@ export function mapOdds(league: LeagueId, data: unknown, now: Date, hoursAfterSt
     });
     if (!odds.length) return [];
     odds.sort((x, y) => x.bookName.localeCompare(y.bookName));
-    return [{ game: { id: `${league}_${id}`, league, startsAt, home: mapTeam(league, homeName), away: mapTeam(league, awayName) }, odds, homeLog: [], awayLog: [] }];
+    return [{ game: { id: `${league}_${id}`, league, startsAt, ...mapSides(league, homeName, awayName) }, odds, homeLog: [], awayLog: [] }];
   });
   return { games: games.sort((x, y) => x.game.startsAt.localeCompare(y.game.startsAt)), updatedAt };
 }

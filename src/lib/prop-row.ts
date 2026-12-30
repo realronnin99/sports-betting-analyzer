@@ -1,3 +1,4 @@
+import { matchup } from "./matchup";
 import type { TeamColors } from "./color";
 import { bestBooks, consensus, propMarket } from "./market";
 import { hitRate, projectProp } from "./model/prop";
@@ -46,7 +47,7 @@ export function toPropRow(p: PropMarket): PropRow {
     position: p.player.position,
     team: p.player.team?.abbr ?? "",
     colors: p.player.team ? teamColors(p.player.team) : null,
-    matchup: `${p.game.away.abbr} @ ${p.game.home.abbr}`,
+    matchup: matchup(p.game),
     league: p.game.league,
     stat: p.stat,
     line,
