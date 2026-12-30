@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { GeistSans } from "geist/font/sans";
 import { Suspense } from "react";
+import { AutoUpdate } from "@/components/auto-update";
 import { DataStatus } from "@/components/data-status";
 import { BottomNav, SideNav } from "@/components/nav";
 import { SyncAgent } from "@/components/sync-card";
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <SideNav hasProps={info.hasProps} />
         </Suspense>
         <SyncAgent />
+        <Suspense fallback={null}><AutoUpdate /></Suspense>
         <div className="md:pl-20 lg:pl-56">
           {info.isSimulated ? (
             <div className="sticky top-0 z-20 border-b border-[#57471c] bg-warn-soft px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-xs text-warn sm:text-sm">
