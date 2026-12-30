@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { DashboardPerformance } from "@/components/dashboard-performance";
 import { GameCard } from "@/components/game-card";
 import { LocalTime } from "@/components/local-time";
+import { TeamBadge } from "@/components/team";
+import { ThemeButton } from "@/components/theme-button";
 import { Empty, LeagueTag, Loading, MoreLink, PageHeader, Probability, Section } from "@/components/ui";
 import { getRequestProvider } from "@/lib/data/request";
 import { pct, signed } from "@/lib/format";
@@ -47,11 +49,12 @@ async function Slate() {
       </Section>
       <div className="grid gap-x-6 lg:grid-cols-2">
         <Section title="Where prices differ most" note="Moneylines with the widest payout difference between books.">
-          <ul className="card divide-y divide-line">
+          <ul className="card overflow-hidden divide-y divide-line">
             {shopping.map((s) => (
               <li key={`${s.game.id}-${s.side}`}>
                 <Link href={`/games/${s.game.id}`} className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-raised">
-                  <span className="min-w-0">
+                  <TeamBadge league={s.team.league} abbr={s.team.abbr} />
+                  <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{s.team.name}</span>
                     <span className="mt-1 block text-xs text-muted"><LeagueTag league={s.game.league} /> {s.best.bookName} vs {s.worst.bookName}</span>
                   </span>
@@ -65,11 +68,12 @@ async function Slate() {
           </ul>
         </Section>
         {gaps.length ? <Section title="Where the model disagrees" note="Usually the simple model is missing something, so treat these as questions, not picks.">
-          <ul className="card divide-y divide-line">
+          <ul className="card overflow-hidden divide-y divide-line">
             {gaps.map(({ game, gap }) => (
               <li key={game.id}>
                 <Link href={`/games/${game.id}`} className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-raised">
-                  <span className="min-w-0">
+                  <TeamBadge league={game.league} abbr={game.home.abbr} />
+                  <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{game.home.name} to win</span>
                     <span className="mt-1 block text-xs text-muted"><LeagueTag league={game.league} /> <LocalTime iso={game.startsAt} /></span>
                   </span>
@@ -90,7 +94,7 @@ async function Slate() {
 export default function DashboardPage() {
   return (
     <>
-      <PageHeader title="Dashboard" />
+      <PageHeader title="Dashboard" action={<ThemeButton />} />
       <DashboardPerformance />
       <Suspense fallback={<div className="mt-8"><Loading /></div>}>
         <Slate />

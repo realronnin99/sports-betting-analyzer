@@ -7,6 +7,7 @@ import { DataStatus } from "@/components/data-status";
 import { BottomNav, SideNav } from "@/components/nav";
 import { SyncAgent } from "@/components/sync-card";
 import { getProvider } from "@/lib/data";
+import { THEME_SCRIPT } from "@/lib/themes";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -15,12 +16,13 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "LineScope", statusBarStyle: "black" },
 };
 
-export const viewport: Viewport = { themeColor: "#0a100e", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#080e0c", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const { info } = getProvider();
   return (
-    <html lang="en" className={GeistSans.variable}>
+    <html lang="en" className={GeistSans.variable} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body className="min-h-dvh antialiased">
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-card focus:p-3">
           Skip to content
@@ -39,7 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </Link>
             </div>
           ) : (
-            <div className="sticky top-0 z-20 border-b border-line bg-card px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-xs text-muted sm:text-sm">
+            <div className="sticky top-0 z-20 border-b border-line bg-card/85 px-4 pb-2 backdrop-blur-lg pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-xs text-muted sm:text-sm">
               <Suspense fallback="Checking odds…"><DataStatus /></Suspense>
             </div>
           )}
@@ -49,7 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <footer className="mx-auto max-w-6xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-xs leading-relaxed text-muted sm:px-6 md:pb-8 lg:px-8">
             <div className="border-t border-line pt-4">
               <p>
-                For information only, not betting advice. Projections are estimates and can be wrong; no outcome is
+                For information only, not betting advice. Odds change often, so confirm them with the sportsbook. Projections are estimates and can be wrong; no outcome is
                 guaranteed. Bet only where it&apos;s legal and only what you can afford to lose.
               </p>
               <p className="mt-2">

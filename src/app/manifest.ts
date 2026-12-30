@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Sports odds, projections and bet tracking",
     start_url: "/",
     display: "standalone",
-    background_color: "#0a100e",
-    theme_color: "#0a100e",
+    background_color: "#080e0c",
+    theme_color: "#080e0c",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml" },
       { src: "/apple-icon", sizes: "180x180", type: "image/png" },

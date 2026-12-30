@@ -5,7 +5,7 @@
 }
 
 @theme {
-  --color-page: #0a100e;
+  --color-page: #080e0c;
   --color-card: #111916;
   --color-raised: #1a2521;
   --color-line: #26332e;
@@ -14,6 +14,8 @@
   --color-accent: #3ddc97;
   --color-accent-soft: #12332a;
   --color-on-accent: #04130d;
+  /* Winning and losing keep their colors in every theme */
+  --color-gain: #3ddc97;
   --color-loss: #ff8f8a;
   --color-warn: #f5c563;
   --color-warn-soft: #33290f;
@@ -22,6 +24,52 @@
   --color-mark-2: #338ced;
   --color-mark-loss: #dc3c3d;
   --color-mark-off: #54655d;
+}
+
+/* Same names as src/lib/themes.ts */
+html[data-theme="ocean"] {
+  --color-page: #070c14;
+  --color-card: #0f1721;
+  --color-raised: #182331;
+  --color-line: #263444;
+  --color-ink: #ecf2f8;
+  --color-muted: #9aabbc;
+  --color-accent: #5cb8ff;
+  --color-accent-soft: #10304a;
+  --color-on-accent: #03121f;
+}
+html[data-theme="violet"] {
+  --color-page: #0b0914;
+  --color-card: #151221;
+  --color-raised: #211c33;
+  --color-line: #322b47;
+  --color-ink: #f1eef8;
+  --color-muted: #aca5bf;
+  --color-accent: #b79bff;
+  --color-accent-soft: #2c2352;
+  --color-on-accent: #120a26;
+}
+html[data-theme="magenta"] {
+  --color-page: #100911;
+  --color-card: #1b121d;
+  --color-raised: #2a1b2c;
+  --color-line: #40293f;
+  --color-ink: #f8eef6;
+  --color-muted: #bda5b9;
+  --color-accent: #f58bea;
+  --color-accent-soft: #42194a;
+  --color-on-accent: #210822;
+}
+html[data-theme="midnight"] {
+  --color-page: #000000;
+  --color-card: #0e0f10;
+  --color-raised: #1b1d1f;
+  --color-line: #2c2f32;
+  --color-ink: #f4f5f6;
+  --color-muted: #a3a9ae;
+  --color-accent: #f2f4f5;
+  --color-accent-soft: #2b2e31;
+  --color-on-accent: #0b0c0d;
 }
 
 :root {
@@ -33,7 +81,8 @@ html {
 }
 
 body {
-  background: var(--color-page);
+  background: radial-gradient(70rem 28rem at 50% -12rem, color-mix(in oklab, var(--color-accent) 13%, transparent), transparent) no-repeat var(--color-page);
+  -webkit-tap-highlight-color: transparent;
   color: var(--color-ink);
   font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
@@ -45,17 +94,31 @@ body {
 
 @layer components {
   .card {
-    @apply rounded-xl border border-line bg-card;
+    @apply rounded-2xl border border-line bg-card;
+    background-image: linear-gradient(180deg, color-mix(in oklab, var(--color-raised) 45%, transparent), transparent 9rem);
+  }
+  .card-link {
+    @apply transition duration-150 hover:border-muted active:scale-[0.985];
+  }
+  /* Fades content in as it arrives */
+  .enter {
+    animation: enter 260ms ease-out both;
+  }
+  .link-hint {
+    @apply pointer-events-none absolute inset-0 rounded-[inherit] bg-accent opacity-0;
+  }
+  .link-hint.is-pending {
+    animation: hint 900ms 80ms ease-in-out infinite;
   }
   .btn {
-    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-raised px-4 text-sm font-medium text-ink transition-colors hover:border-muted;
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-line bg-raised px-4 text-sm font-medium text-ink transition duration-150 hover:border-muted active:scale-[0.97] disabled:opacity-60;
   }
   .btn-primary {
-    @apply border-accent bg-accent text-on-accent hover:border-accent hover:bg-[#62e6ae];
+    @apply border-accent bg-accent text-on-accent hover:border-accent hover:bg-[color-mix(in_oklab,var(--color-accent)_85%,white)];
   }
   /* 16px text stops iOS Safari zooming the page when a field is focused. */
   .field {
-    @apply min-h-11 w-full rounded-lg border border-line bg-page px-3 text-base text-ink placeholder:text-muted;
+    @apply min-h-11 w-full rounded-xl border border-line bg-page px-3 text-base text-ink placeholder:text-muted;
   }
   .field[aria-invalid="true"] {
     @apply border-loss;
@@ -66,6 +129,22 @@ body {
   .td {
     @apply px-3 py-3 text-sm;
   }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes hint {
+  50% {
+    opacity: 0.16;
+  }
+}
+
+dialog[open] {
+  animation: enter 200ms ease-out;
 }
 
 dialog::backdrop {

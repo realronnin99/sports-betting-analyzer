@@ -14,7 +14,7 @@ async function Games({ searchParams }: { searchParams: PageProps<"/games">["sear
     <>
       <LeagueTabs base="/games" current={league} />
       {games.length ? (
-        <div className="grid gap-4 md:grid-cols-2">{games.map((d) => <GameCard key={d.game.id} detail={d} />)}</div>
+        <div className="enter grid gap-4 md:grid-cols-2">{games.map((d) => <GameCard key={d.game.id} detail={d} />)}</div>
       ) : (
         <Empty title="No upcoming games">Try another league.</Empty>
       )}

@@ -9,7 +9,7 @@ export async function DataStatus() {
   if (!status) return <>Odds are unavailable right now.</>;
   return (
     <>
-      {status.updatedAt ? <>Odds as of <LocalTime iso={status.updatedAt} />. Updated about once a day, so confirm with the sportsbook.</> : <>No upcoming odds right now.</>}
+      {status.updatedAt ? <>Odds from <LocalTime iso={status.updatedAt} />. Updated daily.</> : <>No upcoming odds right now.</>}
       {status.failed.length ? <span className="text-warn"> Couldn&apos;t load {status.failed.map((l) => LEAGUES[l].label).join(", ")}.</span> : null}
     </>
   );

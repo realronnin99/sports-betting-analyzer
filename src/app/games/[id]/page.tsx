@@ -7,6 +7,7 @@ import { BarChart } from "@/components/bar-chart";
 import { LocalTime } from "@/components/local-time";
 import { OddsNote, OddsTable } from "@/components/odds-table";
 import { PropList } from "@/components/prop-list";
+import { TeamBadge, WinBar } from "@/components/team";
 import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components/ui";
 import { getRequestProvider } from "@/lib/data/request";
 import { pct, shortDate, signed } from "@/lib/format";
@@ -66,9 +67,16 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
 
   return (
     <>
-      <header>
+      <header className="enter">
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><LeagueTag league={league} /><LocalTime iso={game.startsAt} /></div>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{away.name} <span className="font-normal text-muted">at</span> {home.name}</h1>
+        <div className="mt-4 flex gap-2"><TeamBadge league={league} abbr={away.abbr} large /><TeamBadge league={league} abbr={home.abbr} large /></div>
+        <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{away.name} <span className="font-normal text-muted">at</span> {home.name}</h1>
+        {market.moneyline ? (
+          <div className="card mt-4 p-4">
+            <div className="mb-2 flex items-end justify-between gap-3 text-sm"><span><strong className="block text-2xl font-semibold tabular-nums">{pct(1 - market.moneyline.a)}</strong>{away.abbr}</span><span className="text-xs text-muted">Market win chance</span><span className="text-right"><strong className="block text-2xl font-semibold tabular-nums">{pct(market.moneyline.a)}</strong>{home.abbr}</span></div>
+            <WinBar away={away} home={home} homeChance={market.moneyline.a} />
+          </div>
+        ) : null}
       </header>
 
       <Section title="Projection" note={projection ? `Based on each team's last ${projection.sampleSize} games. It doesn't know about injuries, weather, rest or opponent strength.` : undefined}>

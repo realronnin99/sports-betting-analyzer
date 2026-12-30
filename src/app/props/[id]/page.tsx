@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { BarChart } from "@/components/bar-chart";
 import { LocalTime } from "@/components/local-time";
 import { OddsNote, OddsTable } from "@/components/odds-table";
+import { TeamBadge } from "@/components/team";
 import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components/ui";
 import { PendingLink } from "@/components/pending-link";
 import { getRequestProvider } from "@/lib/data/request";
@@ -48,10 +49,10 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
 
   return (
     <>
-      <header>
+      <header className="enter">
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><LeagueTag league={game.league} /><LocalTime iso={game.startsAt} /></div>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{player.name} <span className="font-normal text-muted">{stat.toLowerCase()}</span></h1>
-        <p className="mt-1 text-sm text-muted">
+        <div className="mt-3 flex items-center gap-3">{player.team ? <TeamBadge league={game.league} abbr={player.team.abbr} large /> : null}<h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{player.name} <span className="font-normal text-muted">{stat.toLowerCase()}</span></h1></div>
+        <p className="mt-3 text-sm text-muted">
           {[player.position, player.team?.name].filter(Boolean).join(", ")}{provider.info.isSimulated ? " (fictional player)" : ""}{player.team ? " · " : ""}
           {hasGamePage ? <Link href={`/games/${game.id}`} className="text-accent hover:underline">{matchup}</Link> : matchup}
         </p>

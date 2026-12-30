@@ -5,6 +5,7 @@ import { flip, projectDetail } from "@/lib/model/game";
 import { formatLine } from "@/lib/odds";
 import type { GameDetail } from "@/lib/types";
 import { LocalTime } from "./local-time";
+import { TeamBadge, WinBar } from "./team";
 import { LeagueTag, Probability } from "./ui";
 
 export function GameCard({ detail }: { detail: GameDetail }) {
@@ -14,42 +15,37 @@ export function GameCard({ detail }: { detail: GameDetail }) {
   const spread = consensus(gameMarket(odds, "spread"));
   const total = consensus(gameMarket(odds, "total"));
   const rows = [
-    { team: game.away, model: projection && flip(projection.homeWin), market: ml && 1 - ml.a, score: projection?.awayScore },
-    { team: game.home, model: projection?.homeWin, market: ml?.a, score: projection?.homeScore },
+    { team: game.away, model: projection && flip(projection.homeWin), market: ml && 1 - ml.a },
+    { team: game.home, model: projection?.homeWin, market: ml?.a },
+  ];
+  const facts = [
+    { label: "Spread", value: spread?.line !== undefined ? `${game.home.abbr} ${formatLine(spread.line)}` : "–" },
+    { label: "Total", value: total?.line !== undefined ? String(total.line) : "–" },
+    ...(projection ? [{ label: "Projected", value: `${projection.awayScore.toFixed(1)}–${projection.homeScore.toFixed(1)}` }] : []),
   ];
   return (
-    <Link href={`/games/${game.id}`} className="card block p-4 transition-colors hover:border-muted">
+    <Link href={`/games/${game.id}`} className="card card-link block p-4">
       <div className="flex items-center justify-between gap-3 text-xs text-muted">
         <LeagueTag league={game.league} />
         <LocalTime iso={game.startsAt} />
       </div>
-      <table className="mt-3 w-full text-sm">
-        <thead>
-          <tr className="text-xs text-muted">
-            <th scope="col" className="pb-1 text-left font-normal">Win chance</th>
-            {projection ? <th scope="col" className="pb-1 text-right font-normal">Model (80% range)</th> : null}
-            <th scope="col" className="w-16 pb-1 text-right font-normal">Market</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(({ team, model, market }) => (
-            <tr key={team.id}>
-              <th scope="row" className="py-1.5 pr-2 text-left font-medium">
-                {team.name}
-                {team.id === game.home.id ? <span className="ml-1.5 text-xs font-normal text-muted">home</span> : null}
-              </th>
-              {model ? <td className="whitespace-nowrap py-1.5 text-right"><Probability value={model} /></td> : null}
-              <td className="py-1.5 text-right tabular-nums text-muted">{market != null ? pct(market) : "–"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="mt-3 border-t border-line pt-3 text-xs text-muted">
-        {spread?.line !== undefined ? <>Spread {game.home.abbr} {formatLine(spread.line)}</> : "No spread"}
-        <span className="mx-2">·</span>
-        {total?.line !== undefined ? <>Total {total.line}</> : "No total"}
-        {projection ? <><span className="mx-2">·</span>Projected {rows.map((r) => r.score!.toFixed(1)).join("–")}</> : null}
-      </p>
+      <p className="mt-3 text-right text-xs text-muted">Market win chance</p>
+      <div className="mt-1 grid gap-3">
+        {rows.map(({ team, model, market }) => (
+          <div key={team.id} className="flex items-center gap-3">
+            <TeamBadge league={game.league} abbr={team.abbr} />
+            <div className="min-w-0 flex-1">
+              <p className="font-medium leading-snug">{team.name}</p>
+              <p className="mt-0.5 text-xs text-muted">{team.id === game.home.id ? "Home" : "Away"}{model ? <> · Model <Probability value={model} /></> : null}</p>
+            </div>
+            <p className={`text-xl font-semibold tabular-nums ${market != null && market < 0.5 ? "text-muted" : ""}`}>{market != null ? pct(market) : "–"}</p>
+          </div>
+        ))}
+      </div>
+      {ml ? <div className="mt-3"><WinBar away={game.away} home={game.home} homeChance={ml.a} /></div> : null}
+      <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        {facts.map((f) => <div key={f.label}><dt className="text-xs text-muted">{f.label}</dt><dd className="mt-0.5 font-medium tabular-nums">{f.value}</dd></div>)}
+      </dl>
     </Link>
   );
 }
