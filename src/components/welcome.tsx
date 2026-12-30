@@ -79,7 +79,7 @@ function WelcomeDialog({ onDone }: { onDone: (leaving: boolean) => void }) {
       </div>
       <div key={step} className="enter mt-3 flex min-h-80 flex-col" aria-live="polite">
         <p className="text-xs text-muted">{step + 1} of {STEPS.length}</p>
-        <h2 ref={heading} tabIndex={-1} id="welcome-title" className="mt-1 outline-none text-2xl font-bold tracking-tight">{title}</h2>
+        <h2 ref={heading} tabIndex={-1} id="welcome-title" className="mt-1 outline-none! text-2xl font-bold tracking-tight">{title}</h2>
         <p className="mt-2 mb-5 text-sm leading-relaxed text-muted">{text}</p>
         {picture}
       </div>
