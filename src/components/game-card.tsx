@@ -32,6 +32,7 @@ export function GameCard({ detail }: { detail: GameDetail }) {
         <LeagueTag league={game.league} />
         <LocalTime iso={game.startsAt} />
       </div>
+      {detail.isPossible ? <p className="mt-3 text-sm text-warn">Only happens if both teams advance.</p> : null}
       <p className="mt-3 text-right text-xs text-muted">{odds.length ? "Market win chance" : <PricesDue at={detail.pricesDue} />}</p>
       <div className="mt-1 grid gap-3">
         {rows.map(({ team, colors, model, market }) => (

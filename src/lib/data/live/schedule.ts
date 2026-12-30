@@ -8,12 +8,14 @@ const HOURS_BEFORE = 4;
 const EARLIEST = 4 * HOUR;
 const NO_GAMES = 5 * HOUR;
 
-/** When to check a league's prices on one sports day: ahead of its typical start, not a lone early game. */
+/** When to check a league's prices on one sports day: ahead of its typical start, and before a busy day's first wave, but not for a lone early game. */
 export function checkTime(day: string, starts: readonly string[]): number {
   const open = dayStart(day);
   const today = starts.map((s) => Date.parse(s)).filter((t) => t >= open && t < open + DAY).sort((x, y) => x - y);
   if (!today.length) return open + NO_GAMES;
-  return Math.max(open + EARLIEST, today[Math.floor((today.length - 1) / 2)] - HOURS_BEFORE * HOUR);
+  const typical = today[Math.floor((today.length - 1) / 2)] - HOURS_BEFORE * HOUR;
+  const firstWave = today[Math.min(today.length - 1, Math.max(1, Math.floor(today.length / 5)))] - HOUR;
+  return Math.max(open + EARLIEST, Math.min(typical, firstWave));
 }
 
 /**

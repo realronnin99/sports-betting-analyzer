@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { LEAGUE_IDS } from "../../types";
 import { mapProps, matchGame, statLabel } from "./props-api";
 import { loadProps, propsWindow, toMarkets } from "./props";
-import { mapOdds, mapSchedule, unpricedGames } from "./odds-api";
+import { mapOdds, mapSchedule, markPossible, unpricedGames } from "./odds-api";
 import { canSpare, liveProvider } from "./provider";
 import { forgetFailures, restAfterFailure } from "./rest";
 import { checkTime, priceWindow } from "./schedule";
@@ -84,7 +84,7 @@ describe("live provider", () => {
     expect(await liveProvider.listGames()).toHaveLength(LEAGUE_IDS.length);
     const paid = () => fetch.mock.calls.filter(([url]) => url.includes("/odds?"));
     expect(paid()).toHaveLength(LEAGUE_IDS.length);
-    for (const [, init] of fetch.mock.calls) expect(init).toMatchObject({ cache: "force-cache", next: { revalidate: 172_800 } });
+    for (const [url, init] of fetch.mock.calls) expect(init).toMatchObject({ cache: "force-cache", next: { revalidate: url.includes("/odds?") || "x-schedule-day" in (init.headers as object) ? 172_800 : 7_200 } });
     fetch.mockClear();
     expect((await liveProvider.getGame("nfl_abc"))?.game.id).toBe("nfl_abc");
     expect(paid()).toHaveLength(1);
@@ -141,6 +141,32 @@ describe("live provider", () => {
     expect(await liveProvider.pregamePrices!("nfl")).toHaveLength(1);
     const now = Date.now();
     expect(scanValue(await liveProvider.listGames("nfl"), now)).toEqual(scanValue(await liveProvider.pregamePrices!("nfl"), now));
+  });
+  it("keeps showing a league's games when its prices fail, and reports the league", async () => {
+    vi.stubEnv("ODDS_API_KEY", "test-key");
+    forgetFailures();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("/events") ? Response.json([future]) : new Response("{}", { status: 500 }))));
+    expect((await liveProvider.listGames("nfl")).map((g) => g.odds)).toEqual([[]]);
+    await expect(liveProvider.pregamePrices!("nfl")).rejects.toThrow("500");
+    expect((await liveProvider.status!()).failed).toContain("nfl");
+    forgetFailures();
+  });
+  it("shows games added after the morning's schedule", async () => {
+    vi.stubEnv("ODDS_API_KEY", "test-key");
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init: { headers: Record<string, string> }) => Response.json(init.headers["x-schedule-hour"] ? [future, { ...future, id: "late" }] : [future])));
+    expect((await liveProvider.listGames("nfl")).map((g) => g.game.id)).toEqual(["nfl_abc", "nfl_late"]);
+  });
+  it("marks playoff pairings that depend on earlier results", () => {
+    const { games } = mapOdds("nfl", [event(), event({ id: "b", home_team: "New York Jets", bookmakers: [book("fanduel", [{ key: "h2h", outcomes: [{ name: "Buffalo Bills", price: 100 }, { name: "New York Jets", price: -120 }] }])] })], NOW);
+    expect(markPossible(games).map((g) => g.isPossible)).toEqual([true, true]);
+    expect(markPossible(games.slice(1))[0].isPossible).toBeUndefined();
+    // A doubleheader is the same two teams twice.
+    expect(markPossible([games[1], games[1]]).some((g) => g.isPossible)).toBe(false);
+  });
+  it("checks a busy day's prices before its first wave of games", () => {
+    const day = [...Array(10).fill("2026-12-29T17:00:00Z"), ...Array(30).fill("2026-12-30T00:00:00Z")];
+    expect(new Date(checkTime("2026-12-29", day)).toISOString()).toBe("2026-12-29T16:00:00.000Z");
   });
   it("still loads prices when the schedule can't be read", async () => {
     vi.stubEnv("ODDS_API_KEY", "secret-key");
