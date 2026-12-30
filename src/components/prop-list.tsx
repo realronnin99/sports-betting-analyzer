@@ -27,7 +27,7 @@ export function PropList({ rows, searchable = false }: { rows: PropRow[]; search
   return (
     <>
       {searchable ? (
-        <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
+        <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_16rem]">
           <input type="search" aria-label="Search players or teams" placeholder="Search players or teams" className="field" value={query}
             onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} />
           <select aria-label="Filter by statistic" className="field" value={stat} onChange={(e) => { setStat(e.target.value); setLimit(PAGE); }}>
