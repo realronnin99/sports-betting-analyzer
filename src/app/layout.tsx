@@ -58,7 +58,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 Gambling problem? In the US, call{" "}
                 <a href="tel:18004262537" className="text-ink underline underline-offset-2">1-800-GAMBLER</a>.{" "}
                 <Link href="/methodology" className="text-ink underline underline-offset-2">How the numbers work</Link>{" · "}
-                <Link href="/calculator" className="text-ink underline underline-offset-2">Odds calculator</Link>
+                <Link href="/calculator" className="text-ink underline underline-offset-2">Odds calculator</Link>{" · "}
+                <Link href="/?tour" className="text-ink underline underline-offset-2">Take the tour</Link>
               </p>
             </div>
           </footer>

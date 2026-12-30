@@ -1,5 +1,6 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
 import { trackHref } from "@/lib/bet-link";
 import { pct } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
@@ -25,11 +26,10 @@ function emptyReason({ checked, thin, waiting }: ValueScan): { title: string; te
 }
 
 /** Today's prices that beat the other books. The record is only kept for real prices. */
-export function ValueList({ scan, nextChecks, isSimulated, canGrade }: {
+export function ValueList({ scan, nextChecks, isSimulated }: {
   scan: ValueScan;
   nextChecks: { league: LeagueId; at?: string }[];
   isSimulated: boolean;
-  canGrade: boolean;
 }) {
   const { picks } = scan;
   const empty = emptyReason(scan);
@@ -72,7 +72,7 @@ export function ValueList({ scan, nextChecks, isSimulated, canGrade }: {
             {nextChecks.map(({ league, at }) => <li key={league}>{LEAGUES[league].label}: {at ? <>new prices from <LocalTime iso={at} /></> : "new prices later today"}</li>)}
           </ul>
         ) : null}
-        {isSimulated ? null : <ValueRecordStrip picks={picks} canGrade={canGrade} />}
+        {isSimulated ? null : <Suspense fallback={<div className="min-h-14 border-t border-line bg-raised/40" />}><ValueRecordStrip /></Suspense>}
       </div>
     </Section>
   );

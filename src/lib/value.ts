@@ -22,7 +22,6 @@ const HOURS_AHEAD = 24;
 export const MAX_PRICE_AGE_HOURS = 8;
 /** Sample games never start sooner than tomorrow. */
 export const SAMPLE_HOURS_AHEAD = 48;
-const MAX_RECORD = 1000;
 
 const MARKET: Record<MarketKey, BetMarket> = { moneyline: "Moneyline", spread: "Spread", total: "Total" };
 
@@ -119,7 +118,7 @@ export function recordPicks(record: Bet[], picks: ValuePick[], now: number): Bet
     id: p.id, league: p.league, event: p.event, market: p.market, selection: p.selection, book: p.book, odds: p.odds,
     stake: RECORD_STAKE, result: "pending", placedAt: new Date(now).toISOString(), startsAt: p.startsAt,
   }));
-  return added.length ? [...added, ...record].slice(0, MAX_RECORD) : record;
+  return added.length ? [...added, ...record] : record;
 }
 
 /** Results are only looked up for so long; after that a pick stays ungraded. */
