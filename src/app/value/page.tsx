@@ -23,6 +23,7 @@ export default function ValuePage() {
         <h2 className="mt-8 mb-2 text-lg font-semibold">How the record is kept</h2>
         <div className="grid gap-3 text-sm leading-relaxed text-muted">
           <p>The app looks for picks several times a day, whether or not anyone is using it, and saves each one with its price the first time it appears. It&apos;s never removed or swapped for a better one. Final scores grade it the next day.</p>
+          <p>Shortly before a pick&apos;s game, the app checks prices once more and compares the pick with the other books&apos; average. If the line has moved, it only notes whether it moved in the pick&apos;s favor. Some picks miss this check, because it&apos;s skipped when the month&apos;s data allowance is running low.</p>
           <p>Postponed games, and any not graded within about nine days, stay marked &ldquo;Not graded&rdquo; and count in neither column.</p>
         </div>
       </section>

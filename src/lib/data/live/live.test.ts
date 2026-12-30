@@ -3,7 +3,7 @@ import { LEAGUE_IDS } from "../../types";
 import { mapProps, matchGame, statLabel } from "./props-api";
 import { loadProps, propsWindow, toMarkets } from "./props";
 import { mapOdds } from "./odds-api";
-import { liveProvider } from "./provider";
+import { canSpare, liveProvider } from "./provider";
 import { checkTime, priceWindow } from "./schedule";
 import { shortName } from "./teams";
 
@@ -91,6 +91,13 @@ describe("live provider", () => {
     expect(priceWindow(at("2026-12-29T20:00:00Z"), starts)).toEqual({ day: "2026-12-29", next: at("2026-12-30T21:00:00Z") });
     // Past midnight, and into the next morning, it's still the same check
     expect(priceWindow(at("2026-12-30T12:00:00Z"), starts).day).toBe("2026-12-29");
+  });
+  it("only spends credits the daily checks won't need", () => {
+    const at = (d: string) => new Date(`${d}T23:00:00Z`);
+    expect(canSpare(500, 1, at("2026-12-01"))).toBe(true);
+    expect(canSpare(465, 1, at("2026-12-01"))).toBe(false);
+    expect(canSpare(16, 1, at("2026-12-31"))).toBe(true);
+    expect(canSpare(15, 1, at("2026-12-31"))).toBe(false);
   });
   it("never needs more than one paid check per league per day", () => {
     for (const hour of [15, 18, 24, 30, 33]) {

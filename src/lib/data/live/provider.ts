@@ -1,5 +1,6 @@
 import { HOURS_AFTER_START } from "../../closing";
 import { parseLeague } from "../../leagues";
+import type { MarketKey } from "../../market";
 import { sportsDay } from "../../results";
 import { LEAGUE_IDS, type GameDetail, type LeagueId } from "../../types";
 import type { SportsDataProvider } from "../provider";
@@ -19,6 +20,7 @@ import { mapOdds, SPORT_KEYS, type OddsSnapshot } from "./odds-api";
  * when that is, don't use credits. All six leagues every day
  * for 31 days would be 558 credits, but they are never all in season for a
  * full month; five leagues cost 465 of the free plan's 500.
+ * What's left over pays for closing prices on recorded picks (see `canSpare`).
  */
 const DAY_SECONDS = 86_400;
 /** Checks can be up to 33 hours apart, and an early expiry would cost an extra one. */
@@ -50,14 +52,37 @@ async function loadStarts(league: LeagueId, now: Date): Promise<string[]> {
 }
 
 async function load(league: LeagueId, now: Date, hoursAfterStart = 0): Promise<OddsSnapshot> {
-  const key = apiKey();
   const { day } = priceWindow(now.getTime(), await loadStarts(league, now));
-  const query = new URLSearchParams({ apiKey: key, regions: "us", markets: "h2h,spreads,totals", oddsFormat: "american", dateFormat: "iso" });
+  const { games, updatedAt } = await requestOdds(league, "h2h,spreads,totals", { "x-refresh-window": day }, now, hoursAfterStart);
+  return { games: updatedAt ? games.map((g) => ({ ...g, pricesAt: updatedAt })) : games, updatedAt };
+}
+
+const MARKET_CODES: Record<MarketKey, string> = { moneyline: "h2h", spread: "spreads", total: "totals" };
+/** Five leagues, 3 credits each. */
+const CREDITS_PER_DAY = 15;
+
+/** Whether credits would be left over after every daily check until the month ends. */
+export function canSpare(left: number, cost: number, now: Date): boolean {
+  const daysLeft = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate() - now.getUTCDate() + 1;
+  return left - cost >= daysLeft * CREDITS_PER_DAY;
+}
+
+/** Costs 1 credit per market, at most once per league and hour. */
+async function loadClosing(league: LeagueId, markets: MarketKey[]): Promise<GameDetail[] | null> {
+  const now = new Date();
+  const odds = (await loadUsage())[0];
+  if (odds.used === null || odds.limit === null || !canSpare(odds.limit - odds.used, markets.length, now)) return null;
+  const codes = markets.map((m) => MARKET_CODES[m]).sort().join(",");
+  return (await requestOdds(league, codes, { "x-closing-hour": now.toISOString().slice(0, 13) }, now)).games;
+}
+
+/** `headers` are part of the cache key: a new value means a new paid request instead of old odds. */
+async function requestOdds(league: LeagueId, markets: string, headers: Record<string, string>, now: Date, hoursAfterStart = 0): Promise<OddsSnapshot> {
+  const query = new URLSearchParams({ apiKey: apiKey(), regions: "us", markets, oddsFormat: "american", dateFormat: "iso" });
   let response: Response;
   try {
     response = await fetch(`https://api.the-odds-api.com/v4/sports/${SPORT_KEYS[league]}/odds?${query}`, {
-      // Part of the cache key: a new window means a new request instead of old odds.
-      headers: { "x-refresh-window": day },
+      headers,
       cache: "force-cache",
       next: { revalidate: KEEP_SECONDS },
       signal: AbortSignal.timeout(10_000),
@@ -67,8 +92,7 @@ async function load(league: LeagueId, now: Date, hoursAfterStart = 0): Promise<O
     throw new Error(`The Odds API could not be reached for ${league} (${cause instanceof Error ? cause.name : "unknown"})`);
   }
   if (!response.ok) throw new Error(`The Odds API answered ${response.status} for ${league}`);
-  const { games, updatedAt } = mapOdds(league, await response.json(), now, hoursAfterStart);
-  return { games: updatedAt ? games.map((g) => ({ ...g, pricesAt: updatedAt })) : games, updatedAt };
+  return mapOdds(league, await response.json(), now, hoursAfterStart);
 }
 
 async function loadMany(leagues: readonly LeagueId[]) {
@@ -135,6 +159,7 @@ export const liveProvider: SportsDataProvider = {
     return new Date(priceWindow(now.getTime(), await loadStarts(league, now)).next).toISOString();
   },
   pregamePrices: async (league) => (await load(league, new Date(), HOURS_AFTER_START)).games,
+  closingPrices: loadClosing,
   usage: () => loadUsage(),
   results: loadResults,
   propsUpdatedAt: async (league) => (await loadProps(league)).fetchedAt,

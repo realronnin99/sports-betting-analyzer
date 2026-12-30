@@ -1,4 +1,5 @@
 import { summarize, type BetSummary } from "./bets";
+import { marketSide } from "./closing";
 import type { TeamColors } from "./color";
 import { gameMarket, MARKET_KEYS, type MarketKey, type TwoWay } from "./market";
 import { americanToDecimal, decimalToAmerican, expectedValue, formatLine, removeVig } from "./odds";
@@ -112,7 +113,50 @@ export function scanValue(games: GameDetail[], now: number, hoursAhead = HOURS_A
  * never replaced, so a later, better price can't improve the record. Returns the
  * same array when nothing is new.
  */
-export function recordPicks(record: Bet[], picks: ValuePick[], now: number): Bet[] {
+/** How a pick compared with the other books shortly before its game. */
+export interface PickClose {
+  /** The pick was still better than their average price or line. */
+  beat: boolean;
+  /** By how much, per 1 staked. Left out when the line had moved. */
+  edge?: number;
+}
+
+export type RecordedPick = Bet & { close?: PickClose };
+
+/** Judges a pick against prices from just before the game, or null when too few books list it. */
+export function judgeClose(pick: Bet, { game, odds }: GameDetail): PickClose | null {
+  const place = marketSide(pick, game);
+  if (!place) return null;
+  const { key, side, line } = place;
+  const others = gameMarket(odds, key).filter((q) => q.bookName !== pick.book);
+  const same = others.filter((q) => (q.line ?? 0) === line);
+  if (same.length >= MIN_OTHER_BOOKS) {
+    const edge = expectedValue(mean(same.map((q) => removeVig(q.a, q.b)[side])), pick.odds);
+    return { beat: edge > 0, edge };
+  }
+  if (key === "moneyline" || others.length < MIN_OTHER_BOOKS) return null;
+  const lines = others.map((q) => q.line ?? 0).sort((x, y) => x - y);
+  const middle = lines[Math.floor((lines.length - 1) / 2)];
+  if (middle === line) return null;
+  // A favorite's spread falls and a total rises as that side gets more likely.
+  const towardA = key === "total" ? middle > line : middle < line;
+  return { beat: towardA === (side === "a") };
+}
+
+/** Picks starting soon enough that prices are nearly final. */
+const CLOSE_MINUTES = 100;
+export const needsClose = (pick: RecordedPick, now: number): boolean => {
+  const wait = Date.parse(pick.startsAt ?? "") - now;
+  return pick.result === "pending" && !pick.close && wait > 0 && wait <= CLOSE_MINUTES * 60_000;
+};
+
+export function summarizeClose(record: RecordedPick[]) {
+  const closes = record.flatMap((p) => (p.close ? [p.close] : []));
+  const edges = closes.flatMap((c) => (c.edge === undefined ? [] : [c.edge]));
+  return closes.length ? { picks: closes.length, beat: closes.filter((c) => c.beat).length, average: edges.length ? mean(edges) : null } : null;
+}
+
+export function recordPicks(record: RecordedPick[], picks: ValuePick[], now: number): RecordedPick[] {
   const known = new Set(record.map((b) => b.id));
   const added = picks.filter((p) => !known.has(p.id) && Date.parse(p.startsAt) > now).map((p): Bet => ({
     id: p.id, league: p.league, event: p.event, market: p.market, selection: p.selection, book: p.book, odds: p.odds,

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sampleProvider } from "./data/sample/provider";
 import { settleBets, type GameResult } from "./results";
 import type { BookOdds, GameDetail, LeagueId } from "./types";
-import { recordPicks, SAMPLE_HOURS_AHEAD, scanValue, summarizeRecord } from "./value";
+import { judgeClose, needsClose, recordPicks, SAMPLE_HOURS_AHEAD, scanValue, summarizeClose, summarizeRecord } from "./value";
 
 const findValue = (...args: Parameters<typeof scanValue>) => scanValue(...args).picks;
 const NOW = Date.parse("2027-01-02T15:00:00Z");
@@ -74,5 +74,32 @@ describe("the record", () => {
     expect(summarizeRecord(graded, later)).toMatchObject({ won: 1, lost: 1, profit: 0.6, waiting: 0, ungraded: 0 });
     expect(summarizeRecord(record, later)).toMatchObject({ waiting: 2, ungraded: 0 });
     expect(summarizeRecord(record, NOW + 20 * 24 * HOUR)).toMatchObject({ waiting: 0, ungraded: 2 });
+  });
+});
+
+describe("closing prices for picks", () => {
+  const line = (n: number, homeLine: number, home = -110, away = -110): BookOdds => ({ bookId: `b${n}`, bookName: `Book ${n}`, spread: { homeLine, home, away }, total: { line: 47.5 - homeLine, over: -110, under: -110 } });
+  const pick = (market: "Moneyline" | "Spread" | "Total", selection: string, odds = 106) =>
+    ({ id: "nfl_1", league: "nfl" as const, event: "BAL @ CIN", market, selection, book: "Book 4", odds, stake: 10, result: "pending" as const, placedAt: new Date(NOW).toISOString(), startsAt: new Date(NOW + HOUR).toISOString() });
+  it("compares with the other books, not the pick's own", () => {
+    const close = judgeClose(pick("Moneyline", "CIN"), detail([...even, book(4, 300, -400)]));
+    expect(close).toMatchObject({ beat: true });
+    expect(close?.edge).toBeCloseTo(0.03, 5);
+    expect(judgeClose(pick("Moneyline", "CIN"), detail([1, 2, 3].map((n) => book(n, 130, -150))))?.beat).toBe(false);
+    expect(judgeClose(pick("Moneyline", "CIN"), detail(even.slice(1)))).toBeNull();
+  });
+  it("credits a line that moved the pick's way", () => {
+    const moved = detail([line(1, -4), line(2, -4), line(3, -4.5)]);
+    expect(judgeClose(pick("Spread", "CIN −3"), moved)).toEqual({ beat: true });
+    expect(judgeClose(pick("Spread", "BAL +3"), moved)).toEqual({ beat: false });
+    expect(judgeClose(pick("Total", "Over 50"), moved)).toEqual({ beat: true });
+    expect(judgeClose(pick("Total", "Under 50"), moved)).toEqual({ beat: false });
+    expect(judgeClose(pick("Spread", "BAL +4"), detail([line(1, -4), line(2, -4), line(3, -4)]))?.edge).toBeCloseTo(0.03, 5);
+  });
+  it("waits until just before the game and sums up", () => {
+    const p = pick("Moneyline", "CIN");
+    expect([NOW - HOUR, NOW, NOW + HOUR].map((t) => needsClose(p, t))).toEqual([false, true, false]);
+    expect(summarizeClose([p])).toBeNull();
+    expect(summarizeClose([p, { ...p, close: { beat: true, edge: 0.04 } }, { ...p, close: { beat: false } }])).toEqual({ picks: 2, beat: 1, average: 0.04 });
   });
 });

@@ -1,5 +1,5 @@
 import { closingPrice } from "./bets";
-import { gameMarket } from "./market";
+import { gameMarket, type MarketKey } from "./market";
 import { americanToDecimal, impliedProbability } from "./odds";
 import { isPickedGame, parseGamePick } from "./results";
 import type { Bet, GameDetail, LeagueId } from "./types";
@@ -23,14 +23,21 @@ function needsPrices(bet: Bet, now: number): boolean {
 
 export const leaguesNeeded = (bets: Bet[], now: number): LeagueId[] => [...new Set(bets.filter((b) => needsPrices(b, now)).map((b) => b.league))];
 
-/** The current price of the same bet: at its own book when listed, else the middle of all books. */
-export function currentPrice(bet: Bet, { game, odds }: GameDetail): number | null {
+/** Where a bet sits in its market: side A is home or over, and lines are side A's. */
+export function marketSide(bet: Bet, game: GameDetail["game"]): { key: MarketKey; side: "a" | "b"; line: number } | null {
   const pick = parseGamePick(bet, { home: game.home.name, away: game.away.name });
   if (!pick) return null;
-  const [side, line] = pick.key === "total" ? [pick.over ? "a" : "b", pick.line] as const
-    : [pick.home ? "a" : "b", pick.key === "spread" ? (pick.home ? pick.line : -pick.line) : undefined] as const;
+  if (pick.key === "total") return { key: pick.key, side: pick.over ? "a" : "b", line: pick.line };
   // `|| 0` turns -0 into 0
-  const same = gameMarket(odds, pick.key).filter((q) => (q.line ?? 0) === (line || 0));
+  return { key: pick.key, side: pick.home ? "a" : "b", line: pick.key === "spread" ? (pick.home ? pick.line : -pick.line) || 0 : 0 };
+}
+
+/** The current price of the same bet: at its own book when listed, else the middle of all books. */
+export function currentPrice(bet: Bet, { game, odds }: GameDetail): number | null {
+  const place = marketSide(bet, game);
+  if (!place) return null;
+  const { key, side, line } = place;
+  const same = gameMarket(odds, key).filter((q) => (q.line ?? 0) === line);
   if (!same.length) return null;
   const own = bet.book.toLowerCase().replace(/[^a-z]/g, "");
   const listed = own && same.find((q) => own.includes(q.bookName.toLowerCase().replace(/[^a-z]/g, "")));

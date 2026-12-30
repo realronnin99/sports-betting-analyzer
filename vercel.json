@@ -1,8 +1,41 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "crons": [
-    { "path": "/api/picks", "schedule": "0 16 * * *" },
-    { "path": "/api/picks", "schedule": "0 21 * * *" },
-    { "path": "/api/picks", "schedule": "0 23 * * *" }
+    {
+      "path": "/api/picks",
+      "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/picks",
+      "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/picks",
+      "schedule": "0 19 * * *"
+    },
+    {
+      "path": "/api/picks",
+      "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/picks",
+      "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/api/picks",
+      "schedule": "0 23 * * *"
+    },
+    {
+      "path": "/api/picks",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/picks",
+      "schedule": "0 1 * * *"
+    },
+    {
+      "path": "/api/picks",
+      "schedule": "0 2 * * *"
+    }
   ]
 }
