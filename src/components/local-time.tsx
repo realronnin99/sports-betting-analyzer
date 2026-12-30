@@ -4,12 +4,13 @@ import { useSyncExternalStore } from "react";
 
 const subscribe = () => () => {};
 
-/** Eastern time in the server HTML, then the visitor's own time zone. */
+/** Eastern time in the server HTML, then undefined, which means the visitor's own time zone. */
+export const useTimeZone = () => useSyncExternalStore(subscribe, () => undefined, () => "America/New_York");
+
 export function LocalTime({ iso }: { iso: string }) {
-  const mounted = useSyncExternalStore(subscribe, () => true, () => false);
+  const timeZone = useTimeZone();
   const text = new Date(iso).toLocaleString("en-US", {
-    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short",
-    timeZone: mounted ? undefined : "America/New_York",
+    weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short", timeZone,
   });
   return <time dateTime={iso}>{text}</time>;
 }

@@ -22,6 +22,16 @@ const EXTRA = [
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
 
+/** Slides the next page in from the side its tab is on. Cleared so later changes on the page don't slide too. */
+let clearing: ReturnType<typeof setTimeout> | undefined;
+function slide(path: string, href: string) {
+  const [from, to] = [path, href].map((p) => [...MAIN, ...EXTRA].findIndex((i) => isActive(p, i.href)));
+  if (from === to) return;
+  document.documentElement.dataset.slide = from < 0 || from < to ? "right" : "left";
+  clearTimeout(clearing);
+  clearing = setTimeout(() => { delete document.documentElement.dataset.slide; }, 1200);
+}
+
 type NavProps = { hasProps: boolean };
 const visible = (items: typeof MAIN, hasProps: boolean) => items.filter((i) => hasProps || i.href !== "/props");
 
@@ -39,6 +49,7 @@ export function SideNav({ hasProps }: NavProps) {
           <Link
             key={href}
             href={href}
+            onClick={() => slide(path, href)}
             aria-current={active ? "page" : undefined}
             className={`relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-medium whitespace-nowrap lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-sm ${
               active ? "bg-accent-soft text-accent" : "text-muted hover:bg-raised hover:text-ink"
@@ -64,6 +75,7 @@ export function BottomNav({ hasProps }: NavProps) {
           <Link
             key={href}
             href={href}
+            onClick={() => slide(path, href)}
             aria-current={active ? "page" : undefined}
             className={`relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium ${active ? "text-accent" : "text-muted"}`}
           >

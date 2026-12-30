@@ -6,8 +6,12 @@ import { GeistSans } from "geist/font/sans";
 import { Suspense } from "react";
 import { AutoUpdate } from "@/components/auto-update";
 import { DataStatus } from "@/components/data-status";
+import { FeedbackLink } from "@/components/feedback-link";
+import { Logo } from "@/components/logo";
 import { BottomNav, SideNav } from "@/components/nav";
+import { Splash, SPLASH_SCRIPT } from "@/components/splash";
 import { SyncAgent } from "@/components/sync-card";
+import { WinToast } from "@/components/win-toast";
 import { getProvider } from "@/lib/data";
 import { siteUrl } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/themes";
@@ -28,10 +32,12 @@ export const viewport: Viewport = { themeColor: "#080e0c", viewportFit: "cover" 
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const { info } = getProvider();
+  const email = process.env.CONTACT_EMAIL;
   return (
     <html lang="en" className={GeistSans.variable} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${SPLASH_SCRIPT}` }} /></head>
       <body className="min-h-dvh antialiased">
+        <Splash />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-card focus:p-3">
           Skip to content
         </a>
@@ -40,25 +46,24 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Suspense>
         <Suspense fallback={null}><AgeGate /></Suspense>
         <SyncAgent />
+        <WinToast />
         <Suspense fallback={null}><AutoUpdate /></Suspense>
         <div className="md:pl-20 lg:pl-56">
-          {info.isSimulated ? (
-            <div role="region" aria-label="Data status" className="sticky top-0 z-20 border-b border-[#57471c] bg-warn-soft px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-xs text-warn sm:text-sm">
-              <strong className="font-semibold">Sample data.</strong> Games, odds and stats are simulated, not real.{" "}
-              <Link href="/methodology#data" className="whitespace-nowrap underline underline-offset-2">
-                Learn more
-              </Link>
-            </div>
-          ) : (
-            <div role="region" aria-label="Data status" className="sticky top-0 z-20 border-b border-line bg-card/85 px-4 pb-2 backdrop-blur-lg pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-xs text-muted sm:text-sm">
-              <Suspense fallback="Checking odds…"><DataStatus /></Suspense>
-            </div>
-          )}
+          <div role="region" aria-label="Data status" className={`sticky top-0 z-20 flex min-h-12 items-center justify-between gap-3 border-b px-4 pt-[calc(0.375rem+env(safe-area-inset-top))] pb-1.5 text-right text-[11px] leading-tight md:min-h-0 md:justify-center md:text-center md:text-sm ${info.isSimulated ? "border-[#57471c] bg-warn-soft text-warn" : "border-line bg-card/85 text-muted backdrop-blur-lg"}`}>
+            <Link href="/" className="-my-1.5 flex min-h-11 shrink-0 items-center gap-2 text-base font-bold tracking-tight text-ink md:hidden"><Logo className="size-6" />{APP_NAME}</Link>
+            <p className="text-balance">
+              {info.isSimulated ? (
+                <><strong className="font-semibold">Sample data.</strong> Games, odds and stats are simulated, not real.{" "}
+                  <Link href="/methodology#data" className="whitespace-nowrap underline underline-offset-2">Learn more</Link></>
+              ) : <Suspense fallback="Checking odds…"><DataStatus /></Suspense>}
+            </p>
+          </div>
           <main id="main" className="mx-auto max-w-6xl px-4 pb-8 pt-6 sm:px-6 lg:px-8">
             {children}
           </main>
           <footer className="mx-auto max-w-6xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] text-xs leading-relaxed text-muted sm:px-6 md:pb-8 lg:px-8">
             <div className="border-t border-line pt-4">
+              {email ? <FeedbackLink email={email} /> : null}
               <p>
                 For information only, not betting advice. Odds change often, so confirm them with the sportsbook. Projections are estimates and can be wrong; no outcome is
                 guaranteed. Bet only where it&apos;s legal and only what you can afford to lose.

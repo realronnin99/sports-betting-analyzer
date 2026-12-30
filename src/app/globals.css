@@ -141,7 +141,76 @@ body {
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translate(var(--from-x, 0), var(--from-y, 8px));
+  }
+}
+html[data-slide] {
+  --from-y: 0;
+  --from-x: 28px;
+}
+html[data-slide="left"] {
+  --from-x: -28px;
+}
+
+/* The logo drawing itself */
+.draw {
+  stroke-dasharray: 1;
+  animation: draw 520ms cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+.draw-late {
+  animation: draw 380ms 430ms cubic-bezier(0.5, 0, 0.1, 1) both;
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  1% {
+    opacity: 1;
+  }
+}
+.splash {
+  display: none;
+}
+html[data-opening] .splash {
+  @apply fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 bg-page;
+  animation: splash-out 260ms 1050ms ease-in both;
+}
+.splash-name {
+  animation: enter 300ms 560ms ease-out both;
+}
+@keyframes splash-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* A bet that just won */
+.win {
+  animation: win 4200ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.win-ring {
+  animation: win-ring 900ms 220ms ease-out both;
+}
+@keyframes win {
+  0%, 100% {
+    opacity: 0;
+    transform: translateY(-1.5rem) scale(0.94);
+  }
+  9%, 91% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes win-ring {
+  from {
+    opacity: 0.9;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.1);
   }
 }
 @keyframes hint {
@@ -162,5 +231,8 @@ dialog::backdrop {
   * {
     animation: none !important;
     transition: none !important;
+  }
+  html[data-opening] .splash {
+    display: none;
   }
 }

@@ -1,0 +1,43 @@
+import Link from "next/link";
+import { bestBooks, gameMarket } from "@/lib/market";
+import { formatAmerican } from "@/lib/odds";
+import { teamColors } from "@/lib/team-colors";
+import type { GameDetail } from "@/lib/types";
+import { LocalTime } from "./local-time";
+import { TeamBadge } from "./team";
+import { LeagueTag, MoreLink, Section } from "./ui";
+
+/** The next few games, with the best price to win on each team. */
+export function NextGames({ games }: { games: GameDetail[] }) {
+  return (
+    <Section title="Next games" note="The best price on each team to win." action={<MoreLink href="/games">All games</MoreLink>}>
+      <ul className="grid gap-3 md:grid-cols-2">
+        {games.map(({ game, odds }) => {
+          const quotes = gameMarket(odds, "moneyline");
+          return (
+            <li key={game.id} className="grid">
+              <Link href={`/games/${game.id}`} className="card card-link block px-4 py-3">
+                <span className="flex items-center justify-between gap-3 text-xs text-muted"><LeagueTag league={game.league} /><LocalTime iso={game.startsAt} /></span>
+                {([["b", game.away], ["a", game.home]] as const).map(([side, team]) => {
+                  const best = quotes.filter((q) => bestBooks(quotes, side, "moneyline").has(q.bookId));
+                  return (
+                    <span key={side} className="mt-2.5 flex items-center gap-3">
+                      <TeamBadge abbr={team.abbr} colors={teamColors(team)} />
+                      <span className="min-w-0 flex-1 text-sm leading-snug font-medium">{team.name}</span>
+                      {best.length ? (
+                        <span className="shrink-0 text-right leading-tight">
+                          <span className="block font-semibold text-accent tabular-nums">{formatAmerican(best[0][side])}</span>
+                          <span className="block text-xs text-muted">{best.length === 1 ? best[0].bookName : `${best.length} books`}</span>
+                        </span>
+                      ) : <span className="text-xs text-muted">No price yet</span>}
+                    </span>
+                  );
+                })}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </Section>
+  );
+}
