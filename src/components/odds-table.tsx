@@ -4,11 +4,15 @@ import { trackHref } from "@/lib/bet-link";
 import { pct } from "@/lib/format";
 import { bestBooks, consensus, type MarketKey, type TwoWay } from "@/lib/market";
 import { formatAmerican, formatLine, impliedProbability } from "@/lib/odds";
+import { priceMove } from "@/lib/moves";
 import type { BetMarket, LeagueId } from "@/lib/types";
+import { PriceMove } from "./price-move";
 
 /** Every book's price for a two-way market, best number highlighted. */
-export function OddsTable({ quotes, market, betMarket, sides, order = "ab", league, event, startsAt, selection, isSimulated }: {
+export function OddsTable({ quotes, before = [], market, betMarket, sides, order = "ab", league, event, startsAt, selection, isSimulated }: {
   quotes: TwoWay[];
+  /** The same prices at the previous daily check. */
+  before?: TwoWay[];
   market: MarketKey;
   betMarket: BetMarket;
   /** Short row labels for side A and side B. */
@@ -52,6 +56,8 @@ export function OddsTable({ quotes, market, betMarket, sides, order = "ab", leag
                   // When every book ties, no single one is worth pointing out.
                   const isBest = best.has(q.bookId) && best.size < quotes.length;
                   const line = sideLine(side, q.line);
+                  const move = priceMove(q, before.find((x) => x.bookId === q.bookId), side, market);
+                  const oldLine = sideLine(side, move?.was.line);
                   return (
                     <td key={q.bookId} className="px-0.5 py-2 text-center sm:px-1">
                       <Link
@@ -66,6 +72,7 @@ export function OddsTable({ quotes, market, betMarket, sides, order = "ab", leag
                           {formatAmerican(q[side])}
                         </span>
                         <span className="text-[11px] text-muted">{isBest ? (market === "moneyline" ? "Best" : "Best line") : pct(impliedProbability(q[side]))}</span>
+                        {move ? <PriceMove move={move} was={oldLine !== undefined && oldLine !== line ? lineText(oldLine) : formatAmerican(move.was.price)} /> : null}
                         <span className="sr-only">. Add to tracker</span>
                         <Plus aria-hidden="true" className="absolute right-0.5 top-0.5 hidden size-3 text-muted group-hover:block" />
                       </Link>

@@ -44,8 +44,12 @@ export interface BookOdds {
 export interface GameDetail {
   game: Game;
   odds: BookOdds[];
+  /** The same game's prices at the previous daily check, when known. */
+  previous?: BookOdds[];
   homeLog: TeamGameLog[];
   awayLog: TeamGameLog[];
+  /** For a game without prices: when they're checked next, if that's before it starts. */
+  pricesDue?: string;
   /** When real prices were last checked; simulated sources leave this out. */
   pricesAt?: string;
 }

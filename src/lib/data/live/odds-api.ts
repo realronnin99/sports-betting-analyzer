@@ -57,6 +57,31 @@ function mapBook(book: Json, home: string, away: string): BookOdds | null {
   return odds.moneyline || odds.spread || odds.total ? odds : null;
 }
 
+/** One entry of the free schedule. */
+export interface Scheduled { id: string; startsAt: string; home: string; away: string }
+
+export function mapSchedule(data: unknown): Scheduled[] {
+  if (!Array.isArray(data)) throw new Error("No schedule");
+  return list(data).flatMap(({ id, commence_time: startsAt, home_team: home, away_team: away }) =>
+    typeof id === "string" && typeof startsAt === "string" && !Number.isNaN(Date.parse(startsAt)) && typeof home === "string" && typeof away === "string" ? [{ id, startsAt, home, away }] : []);
+}
+
+const mapTeam = (league: LeagueId, name: string): Team => ({ id: `${league}-${name}`, league, name, abbr: shortName(league, name) });
+
+/** Scheduled games between `now` and `until` that no listed book had a price for, so they don't look missing. */
+export function unpricedGames(league: LeagueId, schedule: Scheduled[], priced: GameDetail[], now: number, until: number, nextCheck: number): GameDetail[] {
+  const known = new Set(priced.map((g) => g.game.id));
+  return schedule.flatMap((s): GameDetail[] => {
+    const id = `${league}_${s.id}`;
+    const start = Date.parse(s.startsAt);
+    if (known.has(id) || !(start > now && start < until)) return [];
+    return [{
+      game: { id, league, startsAt: s.startsAt, home: mapTeam(league, s.home), away: mapTeam(league, s.away) }, odds: [], homeLog: [], awayLog: [],
+      ...(nextCheck < start ? { pricesDue: new Date(nextCheck).toISOString() } : {}),
+    }];
+  });
+}
+
 export interface OddsSnapshot {
   games: GameDetail[];
   /** Most recent time any listed book's prices were checked. */
@@ -75,7 +100,6 @@ export function mapOdds(league: LeagueId, data: unknown, now: Date, hoursAfterSt
     if (typeof id !== "string" || typeof startsAt !== "string" || typeof homeName !== "string" || typeof awayName !== "string") return [];
     const start = Date.parse(startsAt);
     if (!(start > now.getTime() - hoursAfterStart * 3_600_000)) return [];
-    const team = (name: string): Team => ({ id: `${league}-${name}`, league, name, abbr: shortName(league, name) });
     const odds = list(e.bookmakers).flatMap((b) => {
       if (start <= now.getTime() && !(typeof b.last_update === "string" && Date.parse(b.last_update) <= start)) return [];
       const mapped = mapBook(b, homeName, awayName);
@@ -84,7 +108,7 @@ export function mapOdds(league: LeagueId, data: unknown, now: Date, hoursAfterSt
     });
     if (!odds.length) return [];
     odds.sort((x, y) => x.bookName.localeCompare(y.bookName));
-    return [{ game: { id: `${league}_${id}`, league, startsAt, home: team(homeName), away: team(awayName) }, odds, homeLog: [], awayLog: [] }];
+    return [{ game: { id: `${league}_${id}`, league, startsAt, home: mapTeam(league, homeName), away: mapTeam(league, awayName) }, odds, homeLog: [], awayLog: [] }];
   });
   return { games: games.sort((x, y) => x.game.startsAt.localeCompare(y.game.startsAt)), updatedAt };
 }

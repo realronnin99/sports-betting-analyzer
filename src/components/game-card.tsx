@@ -6,6 +6,7 @@ import { formatLine } from "@/lib/odds";
 import { teamColors } from "@/lib/team-colors";
 import type { GameDetail } from "@/lib/types";
 import { LocalTime } from "./local-time";
+import { PricesDue } from "./prices-due";
 import { matchupTint, TeamBadge, WinBar } from "./team";
 import { LeagueTag, Probability } from "./ui";
 
@@ -31,7 +32,7 @@ export function GameCard({ detail }: { detail: GameDetail }) {
         <LeagueTag league={game.league} />
         <LocalTime iso={game.startsAt} />
       </div>
-      <p className="mt-3 text-right text-xs text-muted">Market win chance</p>
+      <p className="mt-3 text-right text-xs text-muted">{odds.length ? "Market win chance" : <PricesDue at={detail.pricesDue} />}</p>
       <div className="mt-1 grid gap-3">
         {rows.map(({ team, colors, model, market }) => (
           <div key={team.id} className="flex items-center gap-3">

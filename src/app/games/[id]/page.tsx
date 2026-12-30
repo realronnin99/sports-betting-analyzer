@@ -7,6 +7,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BarChart } from "@/components/bar-chart";
 import { LocalTime } from "@/components/local-time";
+import { PricesDue } from "@/components/prices-due";
+import { MovesNote } from "@/components/price-move";
 import { OddsNote, OddsTable } from "@/components/odds-table";
 import { PropList } from "@/components/prop-list";
 import { matchupTint, TeamBadge, WinBar } from "@/components/team";
@@ -16,6 +18,7 @@ import { chance, pct, shortDate, signed } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
 import { compare, consensus, gameMarket, MARKET_KEYS } from "@/lib/market";
 import { homeCover, overTotal, projectDetail, teamForm } from "@/lib/model/game";
+import { chanceMove } from "@/lib/moves";
 import { formatLine } from "@/lib/odds";
 import { toPropRow } from "@/lib/prop-row";
 import { teamColors } from "@/lib/team-colors";
@@ -38,7 +41,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
   const { id } = await params;
   const detail = await provider.getGame(id);
   if (!detail) notFound();
-  const { game, odds, homeLog, awayLog } = detail;
+  const { game, odds, previous, homeLog, awayLog } = detail;
   const { home, away, league } = game;
   const info = LEAGUES[league];
   const [awayColors, homeColors] = [teamColors(away), teamColors(home)];
@@ -53,6 +56,9 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
     spread: consensus(gameMarket(odds, "spread")),
     total: consensus(gameMarket(odds, "total")),
   };
+  const moved = chanceMove(odds, previous);
+  // Told from the side of the team that gained.
+  const gainer = moved && (moved.now > moved.was ? { abbr: home.abbr, ...moved } : { abbr: away.abbr, was: 1 - moved.was, now: 1 - moved.now });
   const event = `${away.abbr} @ ${home.abbr}`;
   const forms = [{ team: away, form: teamForm(awayLog), log: awayLog }, { team: home, form: teamForm(homeLog), log: homeLog }];
 
@@ -80,6 +86,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
           <div className="card mt-4 p-4" style={matchupTint(awayColors, homeColors)}>
             <div className="mb-2 flex items-end justify-between gap-3 text-sm"><span><strong className="block text-2xl font-semibold tabular-nums">{pct(1 - market.moneyline.a)}</strong>{away.abbr}</span><span className="text-xs text-muted">Market win chance</span><span className="text-right"><strong className="block text-2xl font-semibold tabular-nums">{pct(market.moneyline.a)}</strong>{home.abbr}</span></div>
             <WinBar away={{ name: away.name, colors: awayColors }} home={{ name: home.name, colors: homeColors }} homeChance={market.moneyline.a} />
+            {gainer ? <p className="mt-3 text-sm text-muted">Prices moved toward <strong className="text-ink">{gainer.abbr}</strong> since yesterday, from {pct(gainer.was)} to {pct(gainer.now)}.</p> : null}
           </div>
         ) : null}
       </header>
@@ -128,13 +135,15 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
       </Section>
 
       <Section title="Sportsbook odds">
+        {previous ? <MovesNote /> : null}
+        {odds.length ? null : <p className="card p-5 text-sm text-muted"><PricesDue at={detail.pricesDue} /></p>}
         <div className="grid gap-4">
-          {MARKET_KEYS.map((key) => {
+          {(odds.length ? MARKET_KEYS : []).map((key) => {
             const title: BetMarket = key === "moneyline" ? "Moneyline" : key === "spread" ? "Spread" : "Total";
             return (
               <div key={key} className="card overflow-hidden">
                 <h3 className="px-3 pt-3 text-sm font-medium">{key === "spread" ? info.spreadLabel : title}</h3>
-                <OddsTable quotes={gameMarket(odds, key)} market={key} betMarket={title} league={league} event={event} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
+                <OddsTable quotes={gameMarket(odds, key)} before={gameMarket(previous ?? [], key)} market={key} betMarket={title} league={league} event={event} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
                   order={key === "total" ? "ab" : "ba"}
                   sides={key === "total" ? { a: "Over", b: "Under" } : { a: home.abbr, b: away.abbr }}
                   selection={(side, line) => key === "total" ? `${side === "a" ? "Over" : "Under"} ${line}` : `${side === "a" ? home.abbr : away.abbr}${line !== undefined ? ` ${formatLine(line)}` : ""}`} />
@@ -142,7 +151,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
             );
           })}
         </div>
-        <OddsNote />
+        {odds.length ? <OddsNote /> : null}
       </Section>
 
       {homeLog.length && awayLog.length ? <Section title="Recent form" note="Past results against the spread or total describe what happened. They rarely predict what comes next.">
