@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarRange, Camera, Check, Download, Minus, Pencil, Plus, Share, Trash2, Upload, X } from "lucide-react";
+import { CalendarRange, Camera, Check, Download, FlipHorizontal2, Minus, Pencil, Plus, Share, Trash2, Upload, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
@@ -18,6 +18,7 @@ import { BetForm } from "./bet-form";
 import { BetStats, Breakdown, ClosingCard } from "./bet-stats";
 import { Insights } from "./insights";
 import { LimitCard } from "./limit-card";
+import { ProvenCard } from "./proven-card";
 import { ProfitChart } from "./profit-chart";
 import { ShareDialog } from "./share-dialog";
 import { SyncCard } from "./sync-card";
@@ -41,7 +42,7 @@ function download(name: string, text: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function BetTracker({ autoSettle, hasPrices, canSync }: { autoSettle: boolean; hasPrices: boolean; canSync: boolean }) {
+export function BetTracker({ autoSettle, hasPrices, canSync, canProve }: { autoSettle: boolean; hasPrices: boolean; canSync: boolean; canProve: boolean }) {
   const own = useBets();
   const router = useRouter();
   const draft = parseDraft(useSearchParams());
@@ -118,6 +119,7 @@ export function BetTracker({ autoSettle, hasPrices, canSync }: { autoSettle: boo
           <ClosingCard bets={bets} />
           {isSample ? null : <LimitCard />}
           {!isSample && points.length ? <p className="mt-3"><Link href="/bets/recap" className="btn w-full"><CalendarRange className="size-4" aria-hidden="true" />Weekly recap</Link></p> : null}
+          {isSample ? null : <p className="mt-3"><Link href="/bets/mirror" className="btn w-full"><FlipHorizontal2 className="size-4" aria-hidden="true" />Honest Mirror</Link></p>}
           {points.length ? (
             <Section title="Running profit" action={isSample || !own.some((b) => b.result !== "pending" && !b.fromSampleData) ? undefined : <button type="button" className="btn" onClick={() => setSharing({ bet: null })}><Share className="size-4" aria-hidden="true" />Share</button>} note={points.length < 100 ? `Only ${points.length} settled ${points.length === 1 ? "bet" : "bets"}, so luck explains most of this.` : undefined}>
               <div className="card p-4"><ProfitChart points={points} /></div>
@@ -146,6 +148,7 @@ export function BetTracker({ autoSettle, hasPrices, canSync }: { autoSettle: boo
         </>
       )}
 
+      {canProve ? <ProvenCard bets={own} /> : null}
       {canSync ? <SyncCard /> : null}
       <Section title="Backup" note={canSync ? "A copy you keep yourself, in case a device or sync code is lost." : "Your bets are saved only in this browser. Clearing its data deletes them, so keep a backup."}>
         <div className="flex flex-wrap gap-3">

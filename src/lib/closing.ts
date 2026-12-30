@@ -24,7 +24,7 @@ function needsPrices(bet: Bet, now: number): boolean {
 export const leaguesNeeded = (bets: Bet[], now: number): LeagueId[] => [...new Set(bets.filter((b) => needsPrices(b, now)).map((b) => b.league))];
 
 /** Where a bet sits in its market: side A is home or over, and lines are side A's. */
-export function marketSide(bet: Bet, game: GameDetail["game"]): { key: MarketKey; side: "a" | "b"; line: number } | null {
+export function marketSide(bet: Pick<Bet, "league" | "market" | "selection">, game: GameDetail["game"]): { key: MarketKey; side: "a" | "b"; line: number } | null {
   const pick = parseGamePick(bet, { home: game.home.name, away: game.away.name });
   if (!pick) return null;
   if (pick.key === "total") return { key: pick.key, side: pick.over ? "a" : "b", line: pick.line };

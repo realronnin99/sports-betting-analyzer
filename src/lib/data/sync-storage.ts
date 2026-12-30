@@ -4,6 +4,9 @@ import { command, hasStorage } from "./redis";
 /** Locked copies of people's bets. */
 export const isSyncAvailable = hasStorage;
 
+/** Synced bets, and proven records, which use the same safe way of writing. */
+type Space = "sync" | "record";
+
 /** Unused copies are dropped after this long; every sync restarts the clock. */
 const KEEP_SECONDS = 400 * 86_400;
 const REQUESTS_PER_MINUTE = 40;
@@ -13,8 +16,8 @@ export interface StoredCopy {
   data: string | null;
 }
 
-export async function readCopy(id: string): Promise<StoredCopy> {
-  const raw = await command("GETEX", `sync:${id}`, "EX", KEEP_SECONDS);
+export async function readCopy(id: string, space: Space = "sync"): Promise<StoredCopy> {
+  const raw = await command("GETEX", `${space}:${id}`, "EX", KEEP_SECONDS);
   return typeof raw === "string" ? (JSON.parse(raw) as StoredCopy) : { version: 0, data: null };
 }
 
@@ -26,12 +29,12 @@ if v ~= tonumber(ARGV[1]) then return 0 end
 redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
 return 1`;
 
-export async function writeCopy(id: string, version: number, data: string): Promise<boolean> {
+export async function writeCopy(id: string, version: number, data: string, space: Space = "sync"): Promise<boolean> {
   const next: StoredCopy = { version: version + 1, data };
-  return (await command("EVAL", SWAP, 1, `sync:${id}`, version, JSON.stringify(next), KEEP_SECONDS)) === 1;
+  return (await command("EVAL", SWAP, 1, `${space}:${id}`, version, JSON.stringify(next), KEEP_SECONDS)) === 1;
 }
 
-export const removeCopy = (id: string) => command("DEL", `sync:${id}`);
+export const removeCopy = (id: string, space: Space = "sync") => command("DEL", `${space}:${id}`);
 
 /** Slows down abuse. Addresses are hashed and forgotten within two minutes. */
 export async function isTooFast(address: string): Promise<boolean> {

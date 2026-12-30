@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { CheckLink } from "@/components/check-link";
 import { FollowedGames } from "@/components/followed-games";
 import type { Team } from "@/lib/types";
 import { Suspense } from "react";
@@ -79,6 +80,7 @@ export default function DashboardPage() {
       <p className="enter mb-4 flex items-center gap-2 text-lg font-bold tracking-tight md:hidden"><Logo className="size-7" />BetOrbit</p>
       <Suspense fallback={null}><Welcome /></Suspense>
       <PageHeader title="Dashboard" action={<ThemeButton />} />
+      <CheckLink />
       <DashboardPerformance settle={Boolean(results) && info.hasProps} prices={Boolean(pregamePrices)} />
       <Suspense fallback={<div className="mt-8"><Loading /></div>}>
         <Slate />

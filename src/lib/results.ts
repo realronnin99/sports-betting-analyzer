@@ -53,6 +53,16 @@ export function parseGamePick(bet: Pick<Bet, "league" | "market" | "selection">,
   return null;
 }
 
+/** Reads "Josh Allen Over 249.5, Passing Yards" or "Josh Allen 250+, Passing Yards". `line` is whole for "250+". */
+export function parsePropPick(selection: string): { player: string; stat: string; over: boolean; line: number; atLeast: boolean } | null {
+  const text = clean(selection);
+  if (PART_OF_GAME.test(text)) return null;
+  const line = /^(.+?),? (over|under) (\d{1,3}(?:\.5)?),? (.+)$/i.exec(text);
+  if (line) return { player: line[1], stat: line[4], over: /^o/i.test(line[2]), line: Number(line[3]), atLeast: false };
+  const atLeast = /^(.+?),? (\d{1,3})\+,? (.+)$/.exec(text);
+  return atLeast && { player: atLeast[1], stat: atLeast[3], over: true, line: Number(atLeast[2]), atLeast: true };
+}
+
 /** Decides a bet from a final score, or null whenever the wording leaves doubt. */
 export function gradeBet(bet: Pick<Bet, "league" | "market" | "selection">, game: GameResult): Exclude<BetResult, "pending"> | null {
   const text = clean(bet.selection);
@@ -65,21 +75,18 @@ export function gradeBet(bet: Pick<Bet, "league" | "market" | "selection">, game
     return from((pick.home ? margin : -margin) + (pick.key === "spread" ? pick.line : 0));
   }
   if (bet.market === "Player prop") {
-    const line = /^(.+?),? (over|under) (\d{1,3}(?:\.5)?),? (.+)$/i.exec(text);
-    const atLeast = /^(.+?),? (\d{1,3})\+,? (.+)$/.exec(text);
-    if (!line && !atLeast) return null;
-    const name = (line ?? atLeast)![1];
-    const players = Object.keys(game.players).filter((p) => samePlayer(p, name));
+    const prop = parsePropPick(text);
+    if (!prop) return null;
+    const players = Object.keys(game.players).filter((p) => samePlayer(p, prop.player));
     if (players.length !== 1) return null;
     const stats = game.players[players[0]];
-    const labels = Object.keys(stats).filter((s) => sameStat(s, line ? line[4] : atLeast![3]));
+    const labels = Object.keys(stats).filter((s) => sameStat(s, prop.stat));
     if (labels.length !== 1) return null;
     const value = stats[labels[0]];
     // A zero can also mean the player sat out, which books usually void.
     if (value === 0) return null;
-    if (atLeast && !line) return value >= Number(atLeast[2]) ? "won" : "lost";
-    const over = value - Number(line![3]);
-    return from(/^o/i.test(line![2]) ? over : -over);
+    if (prop.atLeast) return value >= prop.line ? "won" : "lost";
+    return from(prop.over ? value - prop.line : prop.line - value);
   }
   return null;
 }
@@ -87,7 +94,7 @@ export function gradeBet(bet: Pick<Bet, "league" | "market" | "selection">, game
 type Selection = Pick<Bet, "league" | "market" | "selection" | "event" | "placedAt" | "startsAt">;
 
 /** Whether the pick's game, such as "BUF @ KC", is this one. */
-function isGame(pick: Selection, game: Pick<GameResult, "home" | "away">): boolean {
+export function isGame(pick: Pick<Bet, "league" | "event">, game: Pick<GameResult, "home" | "away">): boolean {
   const sides = pick.event.split(/ (?:@|at|vs?\.?) /i);
   if (sides.length !== 2) return false;
   const pair = (x: string, y: string) => isTeam(pick.league, x, game.away) && isTeam(pick.league, y, game.home);
