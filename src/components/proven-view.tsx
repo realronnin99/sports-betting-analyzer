@@ -6,6 +6,9 @@ import { formatAmerican } from "@/lib/odds";
 import type { ProvenRecord } from "@/lib/proven";
 import type { Bet } from "@/lib/types";
 import { isUngraded, summarizeRecord } from "@/lib/value";
+import { isOpen } from "@/lib/friends";
+import { FollowFriend } from "./follow-friend";
+import { TailButton } from "./tail-button";
 import { LocalTime } from "./local-time";
 import { Empty, LeagueTag, MoreLink, Stat } from "./ui";
 
@@ -21,7 +24,7 @@ function early(pick: Bet): string {
   return `${n} ${unit}${n === 1 ? "" : "s"} before the start`;
 }
 
-export function ProvenView({ record, now }: { record: ProvenRecord; now: number }) {
+export function ProvenView({ id, record, now }: { id: string; record: ProvenRecord; now: number }) {
   const s = summarizeRecord(record.picks, now);
   const decided = s.won + s.lost;
   const picks = [...record.picks].sort((x, y) => (y.startsAt ?? "").localeCompare(x.startsAt ?? ""));
@@ -31,6 +34,7 @@ export function ProvenView({ record, now }: { record: ProvenRecord; now: number 
         <p className="flex items-center gap-1.5 text-sm font-medium text-accent"><Lock className="size-4" aria-hidden="true" />Proven record</p>
         <h1 className="mt-1 text-3xl font-bold tracking-tight break-words">{record.name}</h1>
         <p className="mt-1.5 text-sm text-muted">Since <LocalTime iso={record.createdAt} /></p>
+        <FollowFriend friend={{ id, name: record.name }} />
       </header>
       {picks.length ? (
         <>
@@ -46,7 +50,8 @@ export function ProvenView({ record, now }: { record: ProvenRecord; now: number 
             {picks.map((p) => {
               const { label, icon: Icon, style } = p.result !== "pending" ? RESULT[p.result] : { label: isUngraded(p, now) ? "Not graded" : "Waiting", icon: Clock, style: "text-muted" };
               return (
-                <li key={p.id} className="flex items-start justify-between gap-4 px-4 py-3">
+                <li key={p.id} className="px-4 py-3">
+                  <div className="flex items-start justify-between gap-4">
                   <div className="min-w-0">
                     <p className="font-medium break-words">{p.selection}{p.market === "Moneyline" ? " to win" : ""} <span className="tabular-nums">{formatAmerican(p.odds)}</span></p>
                     <p className="mt-1 text-xs leading-relaxed text-muted"><LeagueTag league={p.league} /> {p.event} · <LocalTime iso={p.startsAt!} /></p>
@@ -56,6 +61,8 @@ export function ProvenView({ record, now }: { record: ProvenRecord; now: number 
                     <p className={`flex items-center justify-end gap-1 text-sm font-medium ${style}`}><Icon className="size-4" aria-hidden="true" />{label}</p>
                     {p.result === "pending" ? null : <p className="mt-0.5 text-sm text-muted tabular-nums">{signed(betProfit(p), 2)}</p>}
                   </div>
+                  </div>
+                  {isOpen(p, now) ? <div className="mt-3 flex justify-end"><TailButton pick={p} /></div> : null}
                 </li>
               );
             })}

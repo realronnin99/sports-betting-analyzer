@@ -4,6 +4,7 @@ import { FollowedGames } from "@/components/followed-games";
 import type { Team } from "@/lib/types";
 import { Suspense } from "react";
 import { DashboardPerformance } from "@/components/dashboard-performance";
+import { FriendsLink } from "@/components/friends-link";
 import { InstallCard } from "@/components/install-card";
 import { LocalTime } from "@/components/local-time";
 import { NextGames } from "@/components/next-games";
@@ -13,6 +14,7 @@ import { ValueList } from "@/components/value-list";
 import { Welcome } from "@/components/welcome";
 import { Empty, LeagueTag, Loading, PageHeader, Probability, Section } from "@/components/ui";
 import { getProvider } from "@/lib/data";
+import { canProve } from "@/lib/data/proven";
 import { getRequestProvider } from "@/lib/data/request";
 import { pct, signed } from "@/lib/format";
 import { compare, consensus, gameMarket } from "@/lib/market";
@@ -81,6 +83,7 @@ export default function DashboardPage() {
       <PageHeader title="Dashboard" action={<ThemeButton />} />
       <CheckLink />
       <DashboardPerformance settle={Boolean(results) && info.hasProps} prices={Boolean(pregamePrices)} />
+      {canProve() ? <FriendsLink /> : null}
       <InstallCard />
       <Suspense fallback={<div className="mt-8"><Loading /></div>}>
         <Slate />

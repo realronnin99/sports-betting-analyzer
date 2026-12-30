@@ -57,7 +57,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
         <div className="mt-3 flex items-center gap-3">{player.team ? <TeamBadge abbr={player.team.abbr} colors={teamColors(player.team)} large /> : null}<h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{player.name} <span className="font-normal text-muted">{stat.toLowerCase()}</span></h1></div>
         <p className="mt-3 text-sm text-muted">
           {[player.position, player.team?.name].filter(Boolean).join(", ")}{provider.info.isSimulated ? " (fictional player)" : ""}{player.team ? " · " : ""}
-          {hasGamePage ? <Link href={`/games/${game.id}`} className="text-accent hover:underline">{matchup}</Link> : matchup}
+          {hasGamePage ? <Link href={`/games/${game.id}?tab=players`} className="text-accent hover:underline">{matchup}</Link> : matchup}
         </p>
       </header>
 

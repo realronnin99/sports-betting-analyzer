@@ -16,20 +16,26 @@ const PAGE = 24;
 export function PropList({ rows, searchable = false }: { rows: PropRow[]; searchable?: boolean }) {
   const [query, setQuery] = useState("");
   const [stat, setStat] = useState("");
+  const [game, setGame] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const stats = [...new Set(rows.map((r) => r.stat))].sort();
+  const games = [...new Set(rows.map((r) => r.matchup))];
   const q = query.trim().toLowerCase();
   const follows = useFollows();
   // Players on followed teams first; their team isn't always known, so then the matchup decides.
   const ordered = useMemo(() => splitByFollowed(rows, new Set(follows?.map(teamKey)), (r) => (r.team ? [r.team] : r.matchup.split(" @ ")).map((abbr) => ({ league: r.league, abbr }))).flat(), [rows, follows]);
-  const matches = ordered.filter((r) => (!stat || r.stat === stat) && (!q || `${r.player} ${r.team} ${r.matchup}`.toLowerCase().includes(q)));
+  const matches = ordered.filter((r) => (!stat || r.stat === stat) && (!game || r.matchup === game) && (!q || `${r.player} ${r.team} ${r.matchup}`.toLowerCase().includes(q)));
 
   return (
     <>
       {searchable ? (
-        <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_16rem]">
+        <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_12rem_14rem]">
           <input type="search" aria-label="Search players or teams" placeholder="Search players or teams" className="field" value={query}
             onChange={(e) => { setQuery(e.target.value); setLimit(PAGE); }} />
+          <select aria-label="Filter by game" className="field" value={game} onChange={(e) => { setGame(e.target.value); setLimit(PAGE); }}>
+            <option value="">All games</option>
+            {games.map((g) => <option key={g}>{g}</option>)}
+          </select>
           <select aria-label="Filter by statistic" className="field" value={stat} onChange={(e) => { setStat(e.target.value); setLimit(PAGE); }}>
             <option value="">All statistics</option>
             {stats.map((s) => <option key={s}>{s}</option>)}

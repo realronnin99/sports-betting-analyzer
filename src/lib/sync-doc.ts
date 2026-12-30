@@ -1,5 +1,6 @@
 import { isBet } from "./bets";
 import { isFollows, type Follows } from "./follows";
+import { isFriends, type Friends } from "./friends";
 import { isLimit, type SpendingLimit } from "./limits";
 import { isMyRecord, type MyRecord } from "./proven";
 import type { Bet } from "./types";
@@ -12,6 +13,7 @@ export interface SyncDoc {
   limit: SpendingLimit | null;
   follows: Follows | null;
   record: MyRecord | null;
+  friends: Friends | null;
 }
 
 /** Validates data from storage, another device or a server. */
@@ -23,6 +25,7 @@ export function readDoc(x: unknown): SyncDoc {
     limit: isLimit(d.limit) ? d.limit : null,
     follows: isFollows(d.follows) ? d.follows : null,
     record: isMyRecord(d.record) ? d.record : null,
+    friends: isFriends(d.friends) ? d.friends : null,
   };
 }
 
@@ -69,5 +72,6 @@ export function mergeDocs(a: SyncDoc, b: SyncDoc): SyncDoc {
     limit: newest(a.limit, b.limit),
     follows: newest(a.follows, b.follows),
     record: newest(a.record, b.record),
+    friends: newest(a.friends, b.friends),
   };
 }

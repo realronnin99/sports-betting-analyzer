@@ -1,6 +1,6 @@
-import { unstable_cache } from "next/cache";
 import type { Usage } from "../provider";
 import { obj } from "./props-api";
+import { sharedCopy } from "./shared-copy";
 
 /** Both lookups are free. Only the numbers are kept: the second reply also holds account details. */
 async function oddsUsage(): Promise<Usage> {
@@ -24,11 +24,11 @@ async function propsUsage(): Promise<Usage> {
 }
 
 /** Saved for five minutes, so reloading the page can't flood either service. */
-export const loadUsage = unstable_cache(async (): Promise<Usage[]> => {
+export const loadUsage = sharedCopy("usage-v1", 300, async (): Promise<Usage[]> => {
   const [odds, props] = await Promise.allSettled([oddsUsage(), propsUsage()]);
   // Never log the errors themselves: one address contains a key.
   return [
     odds.status === "fulfilled" ? odds.value : { name: "Odds", used: null, limit: null },
     props.status === "fulfilled" ? props.value : { name: "Player props and results", used: null, limit: null },
   ];
-}, ["usage-v1"], { revalidate: 300 });
+});
