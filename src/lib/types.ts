@@ -1,6 +1,6 @@
 /** Domain types shared by every data source. Adapters must map vendor payloads into these. */
 
-export const LEAGUE_IDS = ["nfl", "nba", "mlb", "nhl", "ncaaf", "ncaab"] as const;
+export const LEAGUE_IDS = ["nfl", "nba", "mlb", "nhl", "ncaaf", "ncaab", "wnba", "mma"] as const;
 export type LeagueId = (typeof LEAGUE_IDS)[number];
 
 export interface Team {

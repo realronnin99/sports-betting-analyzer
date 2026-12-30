@@ -22,9 +22,15 @@ export const LEAGUES: Record<LeagueId, LeagueInfo> = {
   nhl: { id: "nhl", label: "NHL", scoreUnit: "goals", spreadLabel: "Puck line", avgScore: 3.1, marginSd: 2.5, totalSd: 2.4, homeAdvantage: 0.2 },
   ncaaf: { id: "ncaaf", label: "NCAA Football", scoreUnit: "points", spreadLabel: "Spread", avgScore: 27, marginSd: 16, totalSd: 17, homeAdvantage: 2.5 },
   ncaab: { id: "ncaab", label: "NCAA Basketball", scoreUnit: "points", spreadLabel: "Spread", avgScore: 73, marginSd: 11.5, totalSd: 16, homeAdvantage: 3 },
+  wnba: { id: "wnba", label: "WNBA", scoreUnit: "points", spreadLabel: "Spread", avgScore: 82, marginSd: 12, totalSd: 15, homeAdvantage: 2 },
+  // Fights have no scores to model.
+  mma: { id: "mma", label: "UFC/MMA", scoreUnit: "rounds", spreadLabel: "Spread", avgScore: 0, marginSd: 1, totalSd: 1, homeAdvantage: 0 },
 };
 
-export const LEAGUE_LIST = LEAGUE_IDS.map((id) => LEAGUES[id]);
+/** In the order they're shown. */
+export const LEAGUE_LIST = (["nfl", "nba", "mlb", "nhl", "mma", "ncaaf", "ncaab", "wnba"] as const).map((id) => LEAGUES[id]);
+/** Leagues played in games by teams, which have scores and player props. */
+export const TEAM_LEAGUES = LEAGUE_LIST.filter((l) => l.id !== "mma");
 
 export function parseLeague(value: unknown): LeagueId | undefined {
   return LEAGUE_IDS.find((id) => id === value);

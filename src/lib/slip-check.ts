@@ -1,3 +1,4 @@
+import { matchup } from "./matchup";
 import { marketSide } from "./closing";
 import { consensus, gameMarket, propMarket, type TwoWay } from "./market";
 import { samePlayer, sameStat } from "./names";
@@ -56,7 +57,7 @@ function price(quotes: TwoWay[], side: "a" | "b", line: number, game: GameDetail
   }
   const fair = same.map((q) => removeVig(q.a, q.b));
   return {
-    found: true, gameId: game.id, event: `${game.away.abbr} @ ${game.home.abbr}`, startsAt: game.startsAt,
+    found: true, gameId: game.id, event: matchup(game), startsAt: game.startsAt,
     fair: mean(fair.map((f) => f[side])), books: same.length, margin: mean(fair.map((f) => f.margin / (1 + f.margin))),
     quotes: same.map((q) => ({ book: q.bookName, odds: q[side] })).sort((x, y) => americanToDecimal(y.odds) - americanToDecimal(x.odds) || x.book.localeCompare(y.book)),
     ...(pricesAt ? { pricesAt } : {}),

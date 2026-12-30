@@ -29,11 +29,12 @@ const BOOKS: [RegExp, string][] = [
 ];
 const LEAGUE_WORDS: [RegExp, LeagueId][] = [
   [/\b(ncaaf|cfb|college football|ncaa football)\b/i, "ncaaf"], [/\b(ncaab|ncaam|cbb|college basketball|ncaa basketball)\b/i, "ncaab"],
+  [/\bwnba\b/i, "wnba"], [/\b(ufc|mma)\b/i, "mma"],
   [/\b(nfl|pro football)\b/i, "nfl"], [/\b(nba|pro basketball)\b/i, "nba"], [/\b(mlb|pro baseball)\b/i, "mlb"], [/\b(nhl|pro hockey)\b/i, "nhl"],
 ];
 const PROP = /\b(passing|rushing|receiving|receptions|rebounds|assists|strikeouts|home runs?|hits|total bases|touchdowns?|tds?|threes|3-?pointers|three pointers|shots on goal|saves|goal\s?scorer|player)\b|(?<!total )\bpoints\b/i;
 const ODDS = /(?<![\w.,$])[+-]\s?\d{3,6}(?![\d.,]\d|\w)/g;
-const SAME_AS_LINE = /^(moneyline|money line|spread|point spread|run line|puck line|total|total points|total runs|total goals|game lines?)( \(.*\))?$/i;
+const SAME_AS_LINE = /^(moneyline|money line|spread|point spread|run line|puck line|total|total points|total runs|total goals|game lines?|fight winner|to win fight)( \(.*\))?$/i;
 const PART = /\b(1st|2nd|3rd|4th|first|second|third|fourth) (half|quarter|period|\d* ?innings?)\b|\bteam total\b/i;
 const STATUS = /^(won|win|winner|lost|loss|open|pending|live|settled|push|pushed|void|voided|cashed out)[.!]?$/i;
 const NOISE = [
@@ -41,7 +42,7 @@ const NOISE = [
   // The app's own tab bar
   /^((all|open|live|settled|won|lost)( |$)){2,}/i,
   /\b(wager|stake|risk|payout|to pay|to win|paid|returns?|cash(ed)? ?out|bet id|placed|bonus bet|free bet|my bets|bet slip|receipt|share|profit boost|final score|responsibly|gambl)/i,
-  /\bDK\d{6,}/i, /\$\s?\d/, /^(nfl|nba|mlb|nhl|ncaa\w?|cfb|cbb|college (foot|basket)ball)$/i,
+  /\bDK\d{6,}/i, /\$\s?\d/, /^ufc\b/i, /^(nfl|w?nba|mlb|nhl|ufc|mma|ncaa\w?|cfb|cbb|college (foot|basket)ball)$/i,
   /^(draft\s?kings|fan\s?duel|bet\s?mgm|caesars|espn\s?bet|fanatics)( sportsbook)?$/i,
   /^(straight|single|sgpx?|same game parlay)\b/i, /\bparlay\b/i, /^\d+ (picks?|legs?)\b/i,
   // Dates, times and bare numbers such as scores
@@ -103,7 +104,7 @@ function readLegs(lines: string[], eventOf: Map<string, string>, fallback: Leagu
   return legs.map((leg): BetLeg => {
     const at = leg.event || only;
     const market: BetMarket = PROP.test(leg.selection) ? "Player prop"
-      : /money/i.test(leg.label) ? "Moneyline" : /spread|run line|puck line/i.test(leg.label) ? "Spread" : /total/i.test(leg.label) || /^(over|under)\b/i.test(leg.selection) ? "Total"
+      : /money|fight/i.test(leg.label) ? "Moneyline" : /spread|run line|puck line/i.test(leg.label) ? "Spread" : /total/i.test(leg.label) || /^(over|under)\b/i.test(leg.selection) ? "Total"
       : /[+-]\d{1,2}(\.5)?$/.test(leg.selection) ? "Spread" : "Moneyline";
     return { league: majority(teamsIn(at)) ?? fallback ?? "nfl", event: at.slice(0, 120), market, selection: leg.selection.slice(0, 120), result: "pending" };
   });
@@ -206,7 +207,7 @@ export function parseSlip(raw: string, sparse = ""): SlipResult {
 
   // The game: "BUF Bills @ KC Chiefs", or "at" when both sides are teams we know.
   const games = lines.flatMap((line) => {
-    const clean = line.replace(/[,|·•-]?\s*\b((mon|tue|wed|thu|fri|sat|sun|today|tomorrow|jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.? \d.*|((mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?|today|tomorrow)\b.*|\d{1,2}:\d{2}.*)$/i, "").replace(/\s*[|·•,-]\s*$/, "").trim();
+    const clean = line.replace(/[,|·•-]?\s*\b((mon|tue|wed|thu|fri|sat|sun|today|tomorrow|jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.? \d.*|((mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?|today|tomorrow)\b.*|\d{1,2}:\d{2}.*)$/i, "").replace(/\s*[|·•,-]\s*$/, "").replace(/^ufc[^:]*:\s*/i, "").trim();
     const m = /^(.+?) (@|vs?\.?|at) (.+)$/i.exec(clean);
     if (!m || (/^at$/i.test(m[2]) && !(teamsIn(m[1]).length && teamsIn(m[3]).length))) return [];
     return [{ line, event: clean.replace(/ (at) /i, " @ ") }];
@@ -226,7 +227,7 @@ export function parseSlip(raw: string, sparse = ""): SlipResult {
   const body = other.join("\n");
   if (parlay) out.market = "Parlay";
   else if (PROP.test(body)) out.market = "Player prop";
-  else if (/\bmoney ?line\b/i.test(body)) out.market = "Moneyline";
+  else if (/\b(money ?line|fight winner|to win fight)\b/i.test(body)) out.market = "Moneyline";
   else if (/\b(spread|run line|puck line)\b/i.test(body)) out.market = "Spread";
   else if (/\btotal\b/i.test(body) || /^(over|under)\b/im.test(body)) out.market = "Total";
   else if (picks.some((p) => /[+-]\d{1,2}(\.5)?$/.test(p))) out.market = "Spread";

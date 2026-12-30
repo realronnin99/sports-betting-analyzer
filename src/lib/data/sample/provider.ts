@@ -112,7 +112,7 @@ function gameOdds(id: string, league: LeagueId, home: Team, away: Team): BookOdd
 function buildGames(league: LeagueId, now: Date): GameDetail[] {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const teams = teamsOf(league);
-  return SLOTS.map((slot, i) => {
+  return (teams.length ? SLOTS : []).map((slot, i) => {
     const away = teams[i * 2];
     const home = teams[i * 2 + 1];
     const id = `${league}-${i + 1}`;

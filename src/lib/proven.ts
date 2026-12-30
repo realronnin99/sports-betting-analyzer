@@ -1,4 +1,5 @@
 import { americanToDecimal, isValidAmerican } from "./odds";
+import { LEAGUES } from "./leagues";
 import { parsePropPick, RESULT_LEAGUES } from "./results";
 import { readPicks, type CheckPick, type PickPrice } from "./slip-check";
 import type { Bet } from "./types";
@@ -61,7 +62,7 @@ const question = (p: Pick<Bet, "league" | "event" | "market" | "selection" | "st
 
 /** The pick as it will be stored, or why it can't be. */
 export function lockPick(record: ProvenRecord, { id, odds, pick }: LockRequest, price: PickPrice, now: number): Bet | string {
-  if (!RESULT_LEAGUES.includes(pick.league)) return "College basketball can't be locked, because the app can't check its results.";
+  if (!RESULT_LEAGUES.includes(pick.league)) return `${LEAGUES[pick.league].label} can't be locked, because the app can't check its results.`;
   if (record.picks.length >= MAX_LOCKED) return "This record is full.";
   if (!price.found) {
     if (price.why === "game") return "No upcoming game matches, or it has already started.";

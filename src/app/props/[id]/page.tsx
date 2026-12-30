@@ -1,3 +1,4 @@
+import { matchup } from "@/lib/matchup";
 import { PAUSED } from "@/lib/data/live/history";
 import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
@@ -47,7 +48,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
   const gap = projection && market && line !== undefined ? compare(projection.over(line), market.a) : null;
   const hasGamePage = (await provider.getGame(game.id)) !== null;
   const updated = await provider.propsUpdatedAt?.(game.league);
-  const matchup = `${game.away.abbr} @ ${game.home.abbr}`;
+  const versus = matchup(game);
   const digits = kind === "count" ? 0 : 1;
 
   return (
@@ -57,7 +58,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
         <div className="mt-3 flex items-center gap-3">{player.team ? <TeamBadge abbr={player.team.abbr} colors={teamColors(player.team)} large /> : null}<h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{player.name} <span className="font-normal text-muted">{stat.toLowerCase()}</span></h1></div>
         <p className="mt-3 text-sm text-muted">
           {[player.position, player.team?.name].filter(Boolean).join(", ")}{provider.info.isSimulated ? " (fictional player)" : ""}{player.team ? " · " : ""}
-          {hasGamePage ? <Link href={`/games/${game.id}?tab=players`} className="text-accent hover:underline">{matchup}</Link> : matchup}
+          {hasGamePage ? <Link href={`/games/${game.id}?tab=players`} className="text-accent hover:underline">{versus}</Link> : versus}
         </p>
       </header>
 
@@ -126,7 +127,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
 
       <Section title="Sportsbook odds">
         <div className="card overflow-hidden">
-          <OddsTable quotes={quotes} market="total" betMarket="Player prop" sides={{ a: "Over", b: "Under" }} league={game.league} event={`${game.away.abbr} @ ${game.home.abbr}`} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
+          <OddsTable quotes={quotes} market="total" betMarket="Player prop" sides={{ a: "Over", b: "Under" }} league={game.league} event={versus} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
             selection={(side, l) => `${player.name} ${side === "a" ? "over" : "under"} ${l} ${stat.toLowerCase()}`} />
         </div>
         <OddsNote />

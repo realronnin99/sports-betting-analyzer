@@ -1,3 +1,4 @@
+import { matchup } from "./matchup";
 import { summarize, type BetSummary } from "./bets";
 import { marketSide } from "./closing";
 import type { TeamColors } from "./color";
@@ -72,7 +73,7 @@ function gamePicks({ game, odds }: GameDetail): { picks: ValuePick[]; compared: 
       if (found.edge < MIN_EDGE || found.edge > MAX_EDGE || Math.abs(found.best[side]) > MAX_ABS_ODDS) return [];
       const team = side === "a" ? game.home : game.away;
       return [{
-        id: game.id, league: game.league, event: `${game.away.abbr} @ ${game.home.abbr}`, startsAt: game.startsAt,
+        id: game.id, league: game.league, event: matchup(game), startsAt: game.startsAt,
         market: MARKET[key], selection: selectionText(game, key, side, line),
         team: key === "total" ? null : { abbr: team.abbr, colors: teamColors(team) },
         book: found.best.bookName, odds: found.best[side], fairOdds: decimalToAmerican(1 / found.fair), otherBooks: found.otherBooks, edge: found.edge,

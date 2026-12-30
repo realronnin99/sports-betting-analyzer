@@ -2,6 +2,7 @@ import Link from "next/link";
 import { pct } from "@/lib/format";
 import { consensus, gameMarket } from "@/lib/market";
 import { flip, projectDetail } from "@/lib/model/game";
+import { isFight } from "@/lib/matchup";
 import { formatLine } from "@/lib/odds";
 import { teamColors } from "@/lib/team-colors";
 import type { GameDetail } from "@/lib/types";
@@ -40,7 +41,7 @@ export function GameCard({ detail }: { detail: GameDetail }) {
             <TeamBadge abbr={team.abbr} colors={colors} />
             <div className="min-w-0 flex-1">
               <p className="font-medium leading-snug">{team.name}</p>
-              <p className="mt-0.5 text-xs text-muted">{team.id === game.home.id ? "Home" : "Away"}{model ? <> · Model <Probability value={model} /></> : null}</p>
+              {isFight(game) ? null : <p className="mt-0.5 text-xs text-muted">{team.id === game.home.id ? "Home" : "Away"}{model ? <> · Model <Probability value={model} /></> : null}</p>}
             </div>
             <p className={`text-xl font-semibold tabular-nums ${market != null && market < 0.5 ? "text-muted" : ""}`}>{market != null ? pct(market) : "–"}</p>
           </div>

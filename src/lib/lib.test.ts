@@ -136,7 +136,7 @@ describe("sample data", () => {
   it("covers every league, is labelled, repeatable and upcoming", async () => {
     expect(provider.info.isSimulated).toBe(true);
     const games = await provider.listGames();
-    expect(new Set(games.map((g) => g.game.league)).size).toBe(6);
+    expect(new Set(games.map((g) => g.game.league)).size).toBe(7);
     expect(games.every((g) => Date.parse(g.game.startsAt) > NOW.getTime())).toBe(true);
     expect(await provider.listGames()).toEqual(games);
   });

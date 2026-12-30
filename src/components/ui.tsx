@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LinkHint } from "./link-hint";
+import { TabStrip } from "./tab-strip";
 import { LEAGUE_LIST } from "@/lib/leagues";
 import type { ProbabilityEstimate, Range } from "@/lib/model/game";
 import type { LeagueId } from "@/lib/types";
@@ -52,10 +53,10 @@ export function LeagueTag({ league }: { league: LeagueId }) {
   return <span className="rounded bg-raised px-1.5 py-0.5 text-xs font-medium text-muted">{info.label}</span>;
 }
 
-export function LeagueTabs({ base, current, extra = "", all = true }: { base: string; current?: LeagueId; extra?: string; all?: boolean }) {
-  const tabs = [...(all ? [{ id: undefined, label: "All" }] : []), ...LEAGUE_LIST];
+export function LeagueTabs({ base, current, extra = "", all = true, leagues = LEAGUE_LIST }: { base: string; current?: LeagueId; extra?: string; all?: boolean; leagues?: typeof LEAGUE_LIST }) {
+  const tabs = [...(all ? [{ id: undefined, label: "All" }] : []), ...leagues];
   return (
-    <nav aria-label="Filter by league" className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
+    <TabStrip label="Filter by league" current={current}>
       {tabs.map((t) => {
         const query = new URLSearchParams(extra);
         if (t.id) query.set("league", t.id);
@@ -73,7 +74,7 @@ export function LeagueTabs({ base, current, extra = "", all = true }: { base: st
           </Link>
         );
       })}
-    </nav>
+    </TabStrip>
   );
 }
 

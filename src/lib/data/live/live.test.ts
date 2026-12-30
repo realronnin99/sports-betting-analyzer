@@ -1,12 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LEAGUE_IDS } from "../../types";
+import { LEAGUE_IDS, type LeagueId } from "../../types";
 import { mapProps, matchGame, statLabel } from "./props-api";
 import { loadProps, propsWindow, toMarkets } from "./props";
 import { mapOdds, mapSchedule, markPossible, unpricedGames } from "./odds-api";
 import { canSpare, liveProvider } from "./provider";
 import { forgetFailures, restAfterFailure } from "./rest";
-import { checkTime, priceWindow } from "./schedule";
-import { shortName } from "./teams";
+import { checkTime, isCheckDay, priceWindow } from "./schedule";
+import { shortName, teamsIn } from "./teams";
+import { matchup } from "../../matchup";
+import { pricePick } from "../../slip-check";
+import { parseSlip } from "../../slip";
 import { scanValue } from "../../value";
 
 vi.mock("next/cache", () => ({ unstable_cache: <T,>(f: T) => f }));
@@ -84,7 +87,7 @@ describe("live provider", () => {
     expect(await liveProvider.listGames()).toHaveLength(LEAGUE_IDS.length);
     const paid = () => fetch.mock.calls.filter(([url]) => url.includes("/odds?"));
     expect(paid()).toHaveLength(LEAGUE_IDS.length);
-    for (const [url, init] of fetch.mock.calls) expect(init).toMatchObject({ cache: "force-cache", next: { revalidate: url.includes("/odds?") || "x-schedule-day" in (init.headers as object) ? 172_800 : 7_200 } });
+    for (const [url, init] of fetch.mock.calls) expect(init).toMatchObject({ cache: "force-cache", next: { revalidate: url.includes("/odds?") ? 777_600 : "x-schedule-day" in (init.headers as object) ? 172_800 : 7_200 } });
     fetch.mockClear();
     expect((await liveProvider.getGame("nfl_abc"))?.game.id).toBe("nfl_abc");
     expect(paid()).toHaveLength(1);
@@ -121,8 +124,8 @@ describe("live provider", () => {
   it("only spends credits the daily checks won't need", () => {
     const at = (d: string) => new Date(`${d}T23:00:00Z`);
     expect(canSpare(500, 1, at("2026-12-01"))).toBe(true);
-    expect(canSpare(465, 1, at("2026-12-01"))).toBe(false);
-    expect(canSpare(16, 1, at("2026-12-31"))).toBe(true);
+    expect(canSpare(481, 1, at("2026-12-01"))).toBe(false);
+    expect(canSpare(17, 1, at("2026-12-31"))).toBe(true);
     expect(canSpare(15, 1, at("2026-12-31"))).toBe(false);
   });
   it("never needs more than one paid check per league per day", () => {
@@ -167,6 +170,43 @@ describe("live provider", () => {
   it("checks a busy day's prices before its first wave of games", () => {
     const day = [...Array(10).fill("2026-12-29T17:00:00Z"), ...Array(30).fill("2026-12-30T00:00:00Z")];
     expect(new Date(checkTime("2026-12-29", day)).toISOString()).toBe("2026-12-29T16:00:00.000Z");
+  });
+  it("stays inside the free plan with fights listed all year and next season's games months ahead", () => {
+    const checks = (league: LeagueId, starts: string[]) => {
+      const seen = Array.from({ length: 24 * 31 }, (_, h) => priceWindow(Date.UTC(2026, 11, 1) + h * 3_600_000, starts, (d) => isCheckDay(league, d, starts)));
+      expect(seen.map((w) => w.day)).toEqual(seen.map((w) => w.day).sort());
+      expect(seen.every((w, h) => w.next > Date.UTC(2026, 11, 1) + h * 3_600_000)).toBe(true);
+      return new Set(seen.map((w) => w.day)).size;
+    };
+    const fights = Array.from({ length: 60 }, (_, i) => new Date(Date.UTC(2026, 11, 1 + i, 23)).toISOString());
+    expect(checks("mma", fights)).toBeLessThanOrEqual(15);
+    expect(checks("nfl", ["2027-03-01T18:00:00Z"])).toBeLessThanOrEqual(6);
+    expect(isCheckDay("nba", "2026-12-31", ["2027-01-10T00:00:00Z"])).toBe(true);
+    // Not known: check as usual
+    expect(isCheckDay("nba", "2026-12-31", [])).toBe(true);
+  });
+  it("reads fights: surnames, one market, and no made-up home side", async () => {
+    expect(["Sean Strickland", "Rafael dos Anjos", "Khalil Rountree Jr.", "Benoit Saint Denis", "Joshua Van", "Aoriqileng"].map((n) => shortName("mma", n))).toEqual(["Strickland", "dos Anjos", "Rountree", "Saint Denis", "Van", "Aoriqileng"]);
+    vi.stubEnv("ODDS_API_KEY", "test-key");
+    const bout = { id: "f1", commence_time: future.commence_time, home_team: "Sean Strickland", away_team: "Nassourdine Imavov", bookmakers: [book("fanduel", [{ key: "h2h", outcomes: [{ name: "Sean Strickland", price: 120 }, { name: "Nassourdine Imavov", price: -140 }] }])] };
+    const twins = { ...bout, id: "f2", home_team: "Bruno Silva", away_team: "Antonio Silva" };
+    const fetch = vi.fn(async (...[url]: [string, RequestInit]) => Response.json(url.includes("/events") ? [bout, twins] : [bout]));
+    vi.stubGlobal("fetch", fetch);
+    const games = await liveProvider.listGames("mma");
+    expect(games.map((g) => matchup(g.game))).toEqual(["Imavov vs Strickland", "Antonio Silva vs Bruno Silva"]);
+    expect(fetch.mock.calls.filter(([url]) => url.includes("/odds?")).map(([url]) => new URL(url).searchParams.get("markets"))).toEqual(["h2h"]);
+    expect(await liveProvider.listProps({ league: "mma" })).toEqual([]);
+    const price = (selection: string, event = "Imavov vs Strickland") => pricePick({ league: "mma", event, market: "Moneyline", selection }, games, [], Date.now());
+    for (const said of ["Strickland", "Sean Strickland", "S. Strickland ML"]) expect(price(said)).toMatchObject({ found: true, gameId: "mma_f1" });
+    expect(price("Silva", "Antonio Silva vs Bruno Silva").found).toBe(false);
+  });
+  it("knows WNBA teams, but not from words as common as Sky", () => {
+    expect(shortName("wnba", "Las Vegas Aces")).toBe("LVA");
+    expect(teamsIn("Indiana Fever @ New York Liberty")).toEqual(["wnba", "wnba"]);
+    expect(teamsIn("Sky, Fire and Storm")).toEqual([]);
+    expect(parseSlip("WNBA\nLas Vegas Aces -4.5 -110\nWager $10").league).toBe("wnba");
+    expect(parseSlip("UFC 336\nJoshua Van vs Manel Kape\nJoshua Van -150\nMoneyline\nWager $10")).toMatchObject({ league: "mma", market: "Moneyline", selection: "Joshua Van" });
+    expect(parseSlip("Joshua Van\n-150\nFight Winner\nUFC 336: Van vs. Kape\nWager: $10.00")).toMatchObject({ league: "mma", market: "Moneyline", selection: "Joshua Van", event: "Van vs. Kape" });
   });
   it("still loads prices when the schedule can't be read", async () => {
     vi.stubEnv("ODDS_API_KEY", "secret-key");

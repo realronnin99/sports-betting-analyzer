@@ -1,4 +1,5 @@
 import { dayStart, sportsDay } from "../../results";
+import type { LeagueId } from "../../types";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -18,13 +19,31 @@ export function checkTime(day: string, starts: readonly string[]): number {
   return Math.max(open + EARLIEST, Math.min(typical, firstWave));
 }
 
+const [WEDNESDAY, FRIDAY, SATURDAY] = [3, 5, 6];
+const QUIET_DAYS = 14;
+
+/**
+ * Whether a league's prices are paid for on this day. Fights are listed all
+ * year, and next season's games months ahead, so daily checks would use up the
+ * free plan. An unknown schedule counts as a normal day.
+ */
+export function isCheckDay(league: LeagueId, day: string, starts: readonly string[]): boolean {
+  const open = dayStart(day);
+  const weekday = new Date(open).getUTCDay();
+  if (league === "mma") return [WEDNESDAY, FRIDAY, SATURDAY].includes(weekday);
+  const hasSoon = !starts.length || starts.some((s) => Date.parse(s) >= open && Date.parse(s) < open + QUIET_DAYS * DAY);
+  return hasSoon || weekday === WEDNESDAY;
+}
+
 /**
  * The day whose check is the latest one due, and when the next is. Prices are
  * paid for once per `day`, so a league never costs more than one check a day.
  */
-export function priceWindow(now: number, starts: readonly string[]): { day: string; next: number } {
-  const today = sportsDay(now);
-  const due = checkTime(today, starts);
-  if (now < due) return { day: sportsDay(now - DAY), next: due };
-  return { day: today, next: checkTime(sportsDay(now + DAY), starts) };
+export function priceWindow(now: number, starts: readonly string[], isDue: (day: string) => boolean = () => true): { day: string; next: number } {
+  const dayAt = (offset: number) => sportsDay(now + offset * DAY);
+  const isWaiting = isDue(dayAt(0)) && now < checkTime(dayAt(0), starts);
+  let [last, next] = [isWaiting || !isDue(dayAt(0)) ? -1 : 0, isWaiting ? 0 : 1];
+  while (last > -7 && !isDue(dayAt(last))) last--;
+  while (next < 7 && !isDue(dayAt(next))) next++;
+  return { day: dayAt(last), next: checkTime(dayAt(next), starts) };
 }

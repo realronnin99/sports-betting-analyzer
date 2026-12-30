@@ -30,13 +30,14 @@ export function OddsTable({ quotes, before = [], market, betMarket, sides, order
   const sideLine = (side: "a" | "b", line?: number) => (line === undefined ? undefined : side === "b" && market === "spread" ? -line : line);
   const lineText = (line: number) => (market === "total" ? String(line) : formatLine(line));
   // Keeps prices legible with many books; the table scrolls and the side stays put.
-  const minWidth = quotes.length > 4 ? 64 + quotes.length * 74 : undefined;
+  const isLong = Math.max(sides.a.length, sides.b.length) > 8;
+  const minWidth = quotes.length > 4 ? 64 + quotes.length * 74 : quotes.length === 4 ? (isLong ? 84 : 72) + 4 * 66 : undefined;
   return (
     <div className="overflow-x-auto">
       <table className="w-full table-fixed" style={{ minWidth }}>
         <thead>
           <tr className="border-b border-line">
-            <th scope="col" className="th sticky left-0 z-10 w-18 bg-card sm:w-24">Side</th>
+            <th scope="col" className={`th sticky left-0 z-10 bg-card sm:w-24 ${isLong ? "w-[5.25rem]" : "w-18"}`}>Side</th>
             {quotes.map((q) => <th key={q.bookId} scope="col" className="th px-0.5! text-center">{q.bookName}</th>)}
             <th scope="col" className="th hidden w-28 text-right sm:table-cell">Fair price</th>
           </tr>
@@ -48,7 +49,7 @@ export function OddsTable({ quotes, before = [], market, betMarket, sides, order
             const fairLine = sideLine(side, fair.line);
             return (
               <tr key={side} className="border-b border-line last:border-0">
-                <th scope="row" className={`sticky left-0 z-10 bg-card py-2 pl-3 pr-1 text-left font-medium break-words ${sides[side].length > 5 ? "text-xs sm:text-sm" : "text-sm"}`}>
+                <th scope="row" className={`sticky left-0 z-10 bg-card py-2 pl-3 pr-1 text-left font-medium break-words hyphens-auto ${sides[side].length > 5 ? "text-xs sm:text-sm" : "text-sm"}`}>
                   {sides[side]}
                   <span className="block text-[11px] font-normal tabular-nums text-muted sm:hidden">Fair {pct(p)}{fairLine !== undefined ? <span className="block">at {lineText(fairLine)}</span> : null}</span>
                 </th>

@@ -16,6 +16,9 @@ export const TEAMS: Record<LeagueId, [string, string][]> = {
   nhl: [["TOR", "Toronto Maple Leafs"], ["BOS", "Boston Bruins"], ["EDM", "Edmonton Oilers"], ["COL", "Colorado Avalanche"], ["NYR", "New York Rangers"], ["CAR", "Carolina Hurricanes"], ["VGK", "Vegas Golden Knights"], ["DAL", "Dallas Stars"]],
   ncaaf: [["MICH", "Michigan Wolverines"], ["OSU", "Ohio State Buckeyes"], ["ALA", "Alabama Crimson Tide"], ["UGA", "Georgia Bulldogs"], ["TEX", "Texas Longhorns"], ["OU", "Oklahoma Sooners"], ["ORE", "Oregon Ducks"], ["PSU", "Penn State Nittany Lions"]],
   ncaab: [["DUKE", "Duke Blue Devils"], ["UNC", "North Carolina Tar Heels"], ["KU", "Kansas Jayhawks"], ["UK", "Kentucky Wildcats"], ["CONN", "UConn Huskies"], ["GONZ", "Gonzaga Bulldogs"], ["HOU", "Houston Cougars"], ["PUR", "Purdue Boilermakers"]],
+  wnba: [["IND", "Indiana Fever"], ["LVA", "Las Vegas Aces"], ["NYL", "New York Liberty"], ["MIN", "Minnesota Lynx"], ["PHX", "Phoenix Mercury"], ["SEA", "Seattle Storm"], ["ATL", "Atlanta Dream"], ["GSV", "Golden State Valkyries"]],
+  // Invented numbers would be about real people, so the demo has no fights.
+  mma: [],
 };
 
 /** How far apart simulated team strengths are, and days between games. */
@@ -26,6 +29,8 @@ export const SIM: Record<LeagueId, { talentSd: number; restDays: number }> = {
   nhl: { talentSd: 0.4, restDays: 2 },
   ncaaf: { talentSd: 6, restDays: 7 },
   ncaab: { talentSd: 5, restDays: 3 },
+  wnba: { talentSd: 4, restDays: 3 },
+  mma: { talentSd: 0, restDays: 1 },
 };
 
 export interface PropSpec {
@@ -64,6 +69,11 @@ export const ROSTER: Record<LeagueId, { position: string; props: PropSpec[] }[]>
     { position: "G", props: [{ stat: "Points", kind: "count", avg: [11, 20] }, { stat: "Assists", kind: "count", avg: [2.5, 6] }] },
     { position: "F", props: [{ stat: "Rebounds", kind: "count", avg: [5, 9.5] }] },
   ],
+  wnba: [
+    { position: "G", props: [{ stat: "Points", kind: "count", avg: [12, 23] }, { stat: "Assists", kind: "count", avg: [3, 8] }] },
+    { position: "F", props: [{ stat: "Points", kind: "count", avg: [11, 22] }, { stat: "Rebounds", kind: "count", avg: [5, 10] }] },
+  ],
+  mma: [],
 };
 
 /** Fictional players: invented statistics are never attached to a real athlete. */

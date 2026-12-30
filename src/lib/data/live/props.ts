@@ -14,9 +14,9 @@ import { sharedCopy } from "./shared-copy";
  * and only for games starting soon. The mapped result is cached rather than the
  * raw response, which can be too large for the host's cache.
  */
-const HOURS_AHEAD: Record<LeagueId, number> = { nfl: 120, nba: 30, mlb: 30, nhl: 30, ncaaf: 30, ncaab: 30 };
+const HOURS_AHEAD: Record<LeagueId, number> = { nfl: 120, nba: 30, mlb: 30, nhl: 30, ncaaf: 30, ncaab: 30, wnba: 30, mma: 0 };
 /** College basketball has 100+ games on busy days, which would use up the month. */
-const MAX_GAMES: Record<LeagueId, number> = { nfl: 20, nba: 20, mlb: 20, nhl: 20, ncaaf: 60, ncaab: 15 };
+const MAX_GAMES: Record<LeagueId, number> = { nfl: 20, nba: 20, mlb: 20, nhl: 20, ncaaf: 60, ncaab: 15, wnba: 20, mma: 0 };
 
 const DAY_SECONDS = 86_400;
 /** Days start at 17:00 UTC, noon Eastern in winter, when most props are posted. */
@@ -43,7 +43,7 @@ async function download(league: LeagueId): Promise<PropsSnapshot> {
 /** The window is part of the key, so a new day waits for fresh props instead of showing old ones. */
 const cached = sharedCopy("player-props-v1", DAY_SECONDS, (league: LeagueId, window: string) => { void window; return download(league); });
 
-export const loadProps = (league: LeagueId): Promise<PropsSnapshot> => once(`props ${league}`, () => restAfterFailure(`props ${league}`, () => loadToday(league)));
+export const loadProps = async (league: LeagueId): Promise<PropsSnapshot> => league === "mma" ? { fetchedAt: new Date().toISOString(), downloaded: 0, events: [], props: [] } : once(`props ${league}`, () => restAfterFailure(`props ${league}`, () => loadToday(league)));
 
 async function loadToday(league: LeagueId): Promise<PropsSnapshot> {
   const now = new Date();
