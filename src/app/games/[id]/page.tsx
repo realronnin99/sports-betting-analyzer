@@ -1,3 +1,5 @@
+import { FollowButton } from "@/components/follow-button";
+import { teamRef } from "@/lib/follows";
 import { ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -73,6 +75,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><LeagueTag league={league} /><LocalTime iso={game.startsAt} /></div>
         <div className="mt-4 flex gap-2"><TeamBadge abbr={away.abbr} colors={awayColors} large /><TeamBadge abbr={home.abbr} colors={homeColors} large /></div>
         <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">{away.name} <span className="font-normal text-muted">at</span> {home.name}</h1>
+        <div className="mt-3 flex flex-wrap gap-2"><FollowButton team={teamRef(away)} name={away.name} label={away.abbr} /><FollowButton team={teamRef(home)} name={home.name} label={home.abbr} /></div>
         {market.moneyline ? (
           <div className="card mt-4 p-4" style={matchupTint(awayColors, homeColors)}>
             <div className="mb-2 flex items-end justify-between gap-3 text-sm"><span><strong className="block text-2xl font-semibold tabular-nums">{pct(1 - market.moneyline.a)}</strong>{away.abbr}</span><span className="text-xs text-muted">Market win chance</span><span className="text-right"><strong className="block text-2xl font-semibold tabular-nums">{pct(market.moneyline.a)}</strong>{home.abbr}</span></div>

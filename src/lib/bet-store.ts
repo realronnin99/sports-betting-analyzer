@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { isBet } from "./bets";
+import { isFollows, MAX_FOLLOWS, toggleTeam, type Follows, type TeamRef } from "./follows";
 import { isLimit, type SpendingLimit } from "./limits";
 import { canonical, mergeDocs, readDeleted, stampAuto, type SyncDoc } from "./sync-doc";
 import type { Bet } from "./types";
@@ -54,6 +55,7 @@ export function parseBets(raw: string | null): Bet[] {
 const betStore = createStore("linescope.bets.v1", parseBets);
 const deletedStore = createStore("linescope.deleted.v1", (raw) => readDeleted(json(raw)));
 const limitStore = createStore("linescope.limit.v1", (raw): SpendingLimit | null => { const x = json(raw); return isLimit(x) ? x : null; });
+const followStore = createStore("betorbit.follows.v1", (raw): Follows | null => { const x = json(raw); return isFollows(x) ? x : null; });
 export const codeStore = createStore("linescope.sync.v1", (raw): string | null => { const x = json(raw); return typeof x === "string" ? x : null; });
 
 export const notify = () => listeners.forEach((l) => l());
@@ -78,9 +80,12 @@ export function onLocalChange(listener: () => void) {
   return () => { localChange.delete(listener); };
 }
 
+const NO_TEAMS: TeamRef[] = [];
 /** null while the page is still loading. */
 export const useBets = (): Bet[] | null => useSyncExternalStore<Bet[] | null>(subscribe, betStore.read, () => null);
 export const useLimit = (): SpendingLimit | null => useSyncExternalStore(subscribe, limitStore.read, () => null);
+/** null while the page is still loading. */
+export const useFollows = (): TeamRef[] | null => useSyncExternalStore<TeamRef[] | null>(subscribe, () => followStore.read()?.teams ?? NO_TEAMS, () => null);
 export const useSyncCode = (): string | null => useSyncExternalStore(subscribe, codeStore.read, () => null);
 
 const now = () => new Date().toISOString();
@@ -103,6 +108,12 @@ export const deleteBet = (id: string) =>
 
 export const saveLimit = (amount: number, period: SpendingLimit["period"]) => changed(limitStore.write({ amount, period, updatedAt: now() }));
 
+/** Follows or unfollows. Returns false when it couldn't be saved. */
+export function toggleFollow(team: TeamRef): boolean {
+  const teams = toggleTeam(followStore.read()?.teams ?? NO_TEAMS, team);
+  return teams.length <= MAX_FOLLOWS && changed(followStore.write({ teams, updatedAt: now() }));
+}
+
 /** Adds bets from a backup, keeping what's here when ids match. Returns how many were added, or null if saving failed. */
 export function importBets(incoming: Bet[]): number | null {
   const bets = betStore.read();
@@ -112,14 +123,14 @@ export function importBets(incoming: Bet[]): number | null {
   return changed(betStore.write([...bets, ...added])) ? added.length : null;
 }
 
-export const readLocal = (): SyncDoc => ({ bets: betStore.read(), deleted: deletedStore.read(), limit: limitStore.read() });
+export const readLocal = (): SyncDoc => ({ bets: betStore.read(), deleted: deletedStore.read(), limit: limitStore.read(), follows: followStore.read() });
 
 /** Folds in another device's copy and returns the result. Throws if the browser won't store it. */
 export function mergeLocal(remote: SyncDoc): SyncDoc {
   const local = readLocal();
   const merged = mergeDocs(local, remote);
   if (canonical(merged) !== canonical(local)) {
-    if (!(betStore.write(merged.bets) && deletedStore.write(merged.deleted) && limitStore.write(merged.limit))) throw new Error("This browser refused to save the synced bets");
+    if (!(betStore.write(merged.bets) && deletedStore.write(merged.deleted) && limitStore.write(merged.limit) && followStore.write(merged.follows))) throw new Error("This browser refused to save the synced bets");
     notify();
   }
   return merged;
