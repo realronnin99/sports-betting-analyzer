@@ -159,6 +159,25 @@ describe("player props", () => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
+  it("retries a refused request once, more simply, and reports the reason without the key", async () => {
+    vi.stubEnv("SPORTSGAMEODDS_API_KEY", " secret-key ");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const refuse = () => Response.json({ success: false, error: "Bad thing for secret-key" }, { status: 400 });
+    const fetch = vi.fn(async (...args: [string, RequestInit]) => { void args; return refuse(); });
+    vi.stubGlobal("fetch", fetch);
+    await expect(loadProps("nba")).rejects.toThrow("SportsGameOdds answered 400 for nba: Bad thing for [key]");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(Object.keys(Object.fromEntries(new URL(fetch.mock.calls[1][0]).searchParams))).toEqual(["leagueID", "oddsAvailable", "limit"]);
+    fetch.mockClear();
+    fetch.mockResolvedValueOnce(refuse()).mockResolvedValueOnce(Response.json({ data: [nba()] }));
+    expect((await loadProps("nba")).props).toHaveLength(1);
+    fetch.mockClear();
+    fetch.mockResolvedValueOnce(new Response("", { status: 401 }));
+    await expect(loadProps("nba")).rejects.toThrow("answered 401 for nba");
+    expect(fetch).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
   it("starts a new props day at 17:00 UTC", () => {
     expect(propsWindow(new Date("2026-12-29T16:59:59Z"))).not.toBe(propsWindow(new Date("2026-12-29T17:00:00Z")));
   });
