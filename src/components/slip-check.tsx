@@ -226,6 +226,7 @@ function Report({ checked: { picks, prices, odds, stake } }: { checked: Checked 
 
 const WHY = {
   wording: "This kind of bet can't be compared. Whole-game winners, spreads, totals and player props can.",
+  name: "More than one upcoming fight matches that name. Add the first name, or who they're fighting.",
   game: "No upcoming game matches. Check the teams and league.",
   price: "No sportsbook we follow lists this right now.",
 };

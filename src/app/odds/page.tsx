@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { GameBrowser } from "@/components/game-browser";
 import { LocalTime } from "@/components/local-time";
+import { PriceAge } from "@/components/price-age";
 import { PricesDue } from "@/components/prices-due";
 import { MovesNote } from "@/components/price-move";
 import { OddsNote, OddsTable } from "@/components/odds-table";
@@ -44,13 +45,14 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
       <LeagueTabs base="/odds" current={league} extra={`market=${market}`} />
       {games?.some((g) => g.previous) ? <MovesNote /> : null}
       {!games ? <Empty title="Couldn't load these odds">Try another league, or come back later. Your saved bets aren&apos;t affected.</Empty> : games.length ? (
-        <GameBrowser wide now={new Date().getTime()} items={games.map(({ game, odds, previous, pricesDue }) => ({
+        <GameBrowser wide now={new Date().getTime()} items={games.map(({ game, odds, previous, pricesAt, pricesDue }) => ({
           id: game.id, startsAt: game.startsAt, teams: [teamRef(game.away), teamRef(game.home)], names: `${game.away.name} ${game.home.name}`, card: (
             <article className="card overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-x-4 px-3 py-2">
                 <h3 className="text-sm font-medium"><Link href={`/games/${game.id}`} className="flex min-h-14 items-center gap-2 hover:text-accent"><span className="flex shrink-0 gap-1"><TeamBadge abbr={game.away.abbr} colors={teamColors(game.away)} /><TeamBadge abbr={game.home.abbr} colors={teamColors(game.home)} /></span><span>{matchupName(game)}</span></Link></h3>
                 <span className="flex items-center gap-2 text-xs text-muted"><LeagueTag league={game.league} /><LocalTime iso={game.startsAt} /></span>
               </div>
+              {odds.length ? <PriceAge at={pricesAt} className="px-3 pb-2" /> : null}
               {!odds.length ? <p className="px-4 pb-5 text-sm text-muted"><PricesDue at={pricesDue} /></p> : <OddsTable quotes={gameMarket(odds, market)} before={gameMarket(previous ?? [], market)} market={market} betMarket={TITLES[market]} league={game.league} event={matchup(game)} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
                 order={market === "total" ? "ab" : "ba"}
                 sides={market === "total" ? { a: "Over", b: "Under" } : { a: game.home.abbr, b: game.away.abbr }}

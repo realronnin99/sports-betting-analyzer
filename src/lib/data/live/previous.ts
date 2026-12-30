@@ -5,12 +5,11 @@ import { BOOK_NAMES } from "./odds-api";
 import { restAfterFailure } from "./rest";
 
 /**
- * Keeps a small copy of each day's prices for a few days, so today's can show
+ * Keeps a small copy of each check's prices for a while, so the next can show
  * which way they moved. Uses prices that were already paid for.
  */
-const KEEP_SECONDS = 3 * 86_400;
+const KEEP_SECONDS = 9 * 86_400;
 const key = (league: LeagueId, day: string) => `prices:v1:${league}:${day}`;
-const dayBefore = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
 type Row = [string, ...(number | null)[]];
 type Prices = Map<string, BookOdds[]>;
@@ -47,14 +46,14 @@ const loaded = new Map<string, Prices>();
 const quick = (...args: (string | number)[]) =>
   Promise.race([command(...args), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Storage is slow")), 1_500))]);
 
-/** Saves the day's prices and adds the previous day's to each game. Without them, games come back unchanged. */
-export async function withYesterday(league: LeagueId, day: string, games: GameDetail[]): Promise<GameDetail[]> {
+/** Saves the day's prices and adds the previous check's to each game. Without them, games come back unchanged. */
+export async function withPrevious(league: LeagueId, day: string, dayBefore: () => Promise<string>, games: GameDetail[]): Promise<GameDetail[]> {
   if (!hasStorage() || !games.length) return games;
   const name = key(league, day);
   try {
     const before = loaded.get(name) ?? await restAfterFailure(name, async () => {
       const [text] = await Promise.all([
-        quick("GET", key(league, dayBefore(day))),
+        dayBefore().then((d) => quick("GET", key(league, d))),
         // The first copy of the day stays, since later ones are missing games that have started.
         quick("SET", name, pack(games), "NX", "EX", KEEP_SECONDS),
       ]);
@@ -74,4 +73,4 @@ export async function withYesterday(league: LeagueId, day: string, games: GameDe
 }
 
 /** For tests. */
-export const forgetYesterday = () => loaded.clear();
+export const forgetPrevious = () => loaded.clear();

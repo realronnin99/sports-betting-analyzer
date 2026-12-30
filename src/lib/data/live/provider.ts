@@ -7,11 +7,11 @@ import type { SportsDataProvider } from "../provider";
 import { loadHistory, toLog } from "./history";
 import { loadProps, toMarkets } from "./props";
 import { once, onceEverywhere } from "./once";
-import { isCheckDay, priceWindow } from "./schedule";
+import { checkDay, isCheckDay, priceWindow } from "./schedule";
 import { restAfterFailure } from "./rest";
 import { loadResults } from "./scores";
 import { loadUsage } from "./usage";
-import { withYesterday } from "./yesterday";
+import { withPrevious } from "./previous";
 import { mapOdds, mapSchedule, markPossible, SPORT_KEYS, unpricedGames, type OddsSnapshot, type Scheduled } from "./odds-api";
 
 /**
@@ -21,8 +21,8 @@ import { mapOdds, mapSchedule, markPossible, SPORT_KEYS, unpricedGames, type Odd
  * leagues with no games cost nothing. Each league is fetched at most once per
  * sports day, on the first visit after its check is due, and less often when
  * `isCheckDay` says so. Schedules, which decide when that is, don't use credits.
- * The busiest months have five leagues playing: 465 credits in 31 days, plus
- * about 14 for fights (1 credit, 3 days a week), of the free plan's 500.
+ * The busiest months cost about 480 of the free plan's 500, counting fights
+ * (1 credit, 3 days a week); a test adds up a whole year.
  * What's left over pays for closing prices on recorded picks (see `canSpare`).
  */
 const DAY_SECONDS = 86_400;
@@ -48,7 +48,7 @@ async function loadSchedule(league: LeagueId, now: Date, every: "day" | "hour" =
       const response = await fetch(`https://api.the-odds-api.com/v4/sports/${SPORT_KEYS[league]}/events?${new URLSearchParams({ apiKey: key, dateFormat: "iso" })}`, {
         headers: { [`x-schedule-${every}`]: stamp },
         cache: "force-cache",
-        next: { revalidate: every === "day" ? 2 * DAY_SECONDS : 7_200 },
+        next: { revalidate: every === "day" ? KEEP_SECONDS : 7_200 },
         signal: AbortSignal.timeout(5_000),
       });
       return mapSchedule(response.ok ? await response.json() : null);
@@ -62,7 +62,12 @@ async function loadSchedule(league: LeagueId, now: Date, every: "day" | "hour" =
 
 const starts = (schedule: Scheduled[]) => schedule.map((s) => s.startsAt);
 
-const windowFor = (league: LeagueId, now: Date, schedule: Scheduled[]) => priceWindow(now.getTime(), starts(schedule), (day) => isCheckDay(league, day, starts(schedule)));
+/** Past days are judged by the schedule saved that day, since finished games drop off today's. */
+const isDue = (league: LeagueId, now: Date) => async (day: string) =>
+  isCheckDay(league, day, league === "mma" ? [] : starts(await loadSchedule(league, day < sportsDay(now.getTime()) ? new Date(dayStart(day)) : now)));
+const windowFor = (league: LeagueId, now: Date, schedule: Scheduled[]) => priceWindow(now.getTime(), starts(schedule), isDue(league, now));
+const withLastCheck = (league: LeagueId, day: string, games: GameDetail[]) =>
+  withPrevious(league, day, () => checkDay(sportsDay(dayStart(day) - DAY_SECONDS * 1_000), -1, isDue(league, new Date())), games);
 
 interface Loaded extends OddsSnapshot {
   league: LeagueId;
@@ -75,7 +80,7 @@ interface Loaded extends OddsSnapshot {
 
 async function load(league: LeagueId, now: Date, hoursAfterStart = 0): Promise<Loaded> {
   const [daily, hourly] = await Promise.all([loadSchedule(league, now), loadSchedule(league, now, "hour")]);
-  const { day, next } = windowFor(league, now, daily);
+  const { day, next } = await windowFor(league, now, daily);
   const schedule = hourly.length ? hourly : daily;
   let error: unknown;
   const { games: found, updatedAt } = await restAfterFailure(`odds ${league}`, () => requestOdds(league, league === "mma" ? "h2h" : "h2h,spreads,totals", { "x-refresh-window": day }, now, hoursAfterStart)).catch((e: unknown): OddsSnapshot => {
@@ -166,14 +171,14 @@ export const liveProvider: SportsDataProvider = {
   },
   async listGames(league) {
     const { snapshots } = await loadMany(league ? [league] : LEAGUE_IDS);
-    return (await Promise.all(snapshots.map(async (s) => [...await withYesterday(s.league, s.day, s.games), ...s.unpriced]))).flat().sort(byStart);
+    return (await Promise.all(snapshots.map(async (s) => [...await withLastCheck(s.league, s.day, s.games), ...s.unpriced]))).flat().sort(byStart);
   },
   async getGame(id) {
     // Ids look like "nfl_abc123", so one game needs only one league's data.
     const league = parseLeague(id.split("_")[0]);
     if (!league) return null;
     const { snapshots: [{ day, games, unpriced }] } = await loadMany([league]);
-    return [...await withYesterday(league, day, games), ...unpriced].find((g) => g.game.id === id) ?? null;
+    return [...await withLastCheck(league, day, games), ...unpriced].find((g) => g.game.id === id) ?? null;
   },
   async listProps({ league, gameId } = {}) {
     if (!this.info.hasProps) return [];
@@ -195,7 +200,7 @@ export const liveProvider: SportsDataProvider = {
   },
   async nextPriceCheck(league) {
     const now = new Date();
-    return new Date(windowFor(league, now, await loadSchedule(league, now)).next).toISOString();
+    return new Date((await windowFor(league, now, await loadSchedule(league, now))).next).toISOString();
   },
   async pregamePrices(league) {
     const { games, error } = await load(league, new Date(), HOURS_AFTER_START);
