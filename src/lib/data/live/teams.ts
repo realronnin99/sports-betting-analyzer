@@ -13,6 +13,9 @@ const LOOKUP = Object.entries(PRO).map(([league, list]) => ({
   teams: list.split(",").map((t) => ({ suffix: t.slice(0, t.lastIndexOf(" ")), abbr: t.slice(t.lastIndexOf(" ") + 1) })),
 }));
 
+/** Every pro team, by league, with the last part of its name. */
+export const proTeams = () => LOOKUP.map(({ league, teams }) => ({ league: league as LeagueId, teams: teams.map((t) => ({ abbr: t.abbr, name: t.suffix })) }));
+
 /** Leagues with a pro team named in the text, once per team. */
 export function teamsIn(text: string): LeagueId[] {
   const padded = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;

@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { CheckLink } from "@/components/check-link";
+import { FollowedGames } from "@/components/followed-games";
+import type { Team } from "@/lib/types";
 import { Suspense } from "react";
 import { DashboardPerformance } from "@/components/dashboard-performance";
 import { GameCard } from "@/components/game-card";
@@ -38,6 +41,10 @@ async function Slate() {
   return (
     <>
       <ValueList scan={scan} nextChecks={nextChecks} isSimulated={isSimulated} />
+      <FollowedGames games={games.map(({ game, odds }) => {
+        const side = (t: Team) => ({ league: t.league, abbr: t.abbr, name: t.name, colors: teamColors(t) });
+        return { id: game.id, league: game.league, startsAt: game.startsAt, away: side(game.away), home: side(game.home), homeChance: consensus(gameMarket(odds, "moneyline"))?.a ?? null };
+      })} />
       <Section title="Next up" action={<MoreLink href="/games">All games</MoreLink>}>
         <div className="grid gap-4 md:grid-cols-2">
           {games.slice(0, 6).map((d) => <GameCard key={d.game.id} detail={d} />)}
@@ -73,6 +80,7 @@ export default function DashboardPage() {
       <p className="enter mb-4 flex items-center gap-2 text-lg font-bold tracking-tight md:hidden"><Logo className="size-7" />BetOrbit</p>
       <Suspense fallback={null}><Welcome /></Suspense>
       <PageHeader title="Dashboard" action={<ThemeButton />} />
+      <CheckLink />
       <DashboardPerformance settle={Boolean(results) && info.hasProps} prices={Boolean(pregamePrices)} />
       <Suspense fallback={<div className="mt-8"><Loading /></div>}>
         <Slate />

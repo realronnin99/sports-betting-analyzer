@@ -9,15 +9,16 @@ import { formatAmerican, impliedProbability, profitOnWin } from "@/lib/odds";
 import { useBets, useLimit } from "@/lib/bet-store";
 import { limitLevel, staked } from "@/lib/limits";
 import { parlayResult } from "@/lib/results";
-import { parseSlip } from "@/lib/slip";
+import type { SlipResult } from "@/lib/slip";
 import { parseMoney, parseOdds } from "@/lib/typed";
 import { BET_MARKETS, type Bet, type BetLeg, type BetMarket, type BetResult, type LeagueId } from "@/lib/types";
 import { blankLeg, LegsEditor } from "./legs-editor";
+import { isSlip, SlipReader, SlipReview } from "./slip-reader";
 
 const ODDS_HELP = "Enter American odds such as -110 or +120.";
 
 export function BetForm({ initial, paste = false, onSave, onClose }: {
-  initial: Bet | BetDraft | null;
+  initial: Bet | (BetDraft & { stake?: number; legs?: BetLeg[] }) | null;
   /** Start with the bet slip box open. */
   paste?: boolean;
   /** Returns an error message, or null when saved. */
@@ -33,20 +34,16 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
     selection: initial?.selection ?? "",
     book: initial?.book ?? "",
     odds: initial ? String(initial.odds) : "",
-    stake: existing ? String(existing.stake) : "",
+    stake: initial?.stake ? String(initial.stake) : "",
     result: (existing?.result ?? "pending") as BetResult,
     closing: existing?.closingOdds !== undefined ? String(existing.closingOdds) : "",
   });
-  const [legs, setLegs] = useState<BetLeg[]>(existing?.legs ?? []);
+  const [legs, setLegs] = useState<BetLeg[]>(initial?.legs ?? []);
   const bets = useBets();
   const limit = useLimit();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pasting, setPasting] = useState(paste);
-  const [slip, setSlip] = useState("");
-  const [reading, setReading] = useState<number | null>(null);
-  const [photoError, setPhotoError] = useState("");
-  const photo = useRef<HTMLInputElement>(null);
-  const [review, setReview] = useState<{ found: boolean; lines: string[] } | null>(null);
+  const [review, setReview] = useState<SlipResult | null>(null);
   useEffect(() => {
     const el = dialog.current;
     if (el && !el.open) el.showModal();
@@ -62,32 +59,9 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
   const odds = parseOdds(f.odds);
   const stake = parseMoney(f.stake) ?? NaN;
 
-  const pickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    setPhotoError("");
-    setReview(null);
-    setReading(0);
-    try {
-      const { readPhoto } = await import("@/lib/read-photo");
-      const { text, sparse } = await readPhoto(file, setReading);
-      setSlip(text.slice(0, 5000));
-      readSlip(text, sparse);
-    } catch (cause) {
-      console.warn("Photo not read", cause);
-      setPhotoError("Couldn't read that photo. Try a screenshot instead, or paste the text below.");
-    } finally {
-      setReading(null);
-    }
-  };
-
-  const readSlip = (text: string, sparse = "") => {
-    const r = parseSlip(text, sparse);
-    // Any words can pass for a selection, so ask for one more recognizable detail.
-    const found = r.missing.length < 5;
+  const readSlip = (r: SlipResult) => {
     // Clears what wasn't found, so nothing from an earlier paste is left behind.
-    if (found) {
+    if (isSlip(r)) {
       setF({
         ...f, league: r.league ?? f.league, market: r.market ?? f.market, event: r.event ?? "", selection: r.selection ?? "", book: r.book ?? "",
         odds: r.odds === undefined ? "" : formatAmerican(r.odds), stake: r.stake === undefined ? "" : String(r.stake), result: r.result ?? "pending", closing: "",
@@ -96,7 +70,7 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
       setErrors({});
       setPasting(false);
     }
-    setReview({ found, lines: [...(r.missing.length ? [`Not found: ${r.missing.join(", ")}.`] : []), ...r.notes] });
+    setReview(r);
   };
 
   // Only new bets, since an old one being edited has already been placed.
@@ -162,29 +136,10 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
         {initial?.fromSampleData ? <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">This price is simulated. The bet will be marked as sample.</p> : null}
         {!initial ? (
           pasting ? (
-            <div className="grid gap-3 rounded-lg border border-line p-3">
-              <button type="button" className="btn btn-primary" disabled={reading !== null} onClick={() => photo.current?.click()}>
-                <Camera className="size-4" aria-hidden="true" />{reading === null ? "Choose a photo" : `Reading ${Math.round(reading * 100)}%`}
-              </button>
-              <input ref={photo} type="file" accept="image/*" className="hidden" aria-label="Photo of a bet slip" onChange={pickPhoto} />
-              <p className="text-sm text-muted">A screenshot of one bet works best. It&apos;s read on this device and never uploaded.</p>
-              {photoError ? <p role="alert" className="text-sm text-loss">{photoError}</p> : null}
-              <label className="grid gap-1.5 text-sm">
-                <span className="text-muted">Or paste the slip&apos;s text</span>
-                <textarea className="field h-32 resize-y py-2" value={slip} maxLength={5000} onChange={(e) => setSlip(e.target.value)} placeholder="Paste here" />
-              </label>
-              <button type="button" className="btn" disabled={!slip.trim() || reading !== null} onClick={() => readSlip(slip)}>Fill in the form</button>
-            </div>
+            <SlipReader onRead={readSlip} />
           ) : <button type="button" className="btn" onClick={() => setPasting(true)}><Camera className="size-4" aria-hidden="true" />Scan a bet slip</button>
         ) : null}
-        <div role="status" className="empty:hidden">
-          {review ? (
-            <div className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">
-              <p>{review.found ? "Check every field before saving." : "Couldn't read a bet in that text. You can fill in the form yourself."}</p>
-              {review.found ? review.lines.map((l) => <p key={l} className="mt-1">{l}</p>) : null}
-            </div>
-          ) : null}
-        </div>
+        <SlipReview result={review} />
         <div className="grid grid-cols-2 gap-3">
           <label className="grid gap-1.5 text-sm"><span className="text-muted">League</span>
             <select className="field" value={f.league} onChange={set("league")}>{LEAGUE_LIST.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></label>

@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { useFollows } from "@/lib/bet-store";
+import { splitByFollowed, teamKey } from "@/lib/follows";
 import { pct } from "@/lib/format";
 import { formatAmerican } from "@/lib/odds";
 import type { PropRow } from "@/lib/prop-row";
@@ -17,7 +19,10 @@ export function PropList({ rows, searchable = false }: { rows: PropRow[]; search
   const [limit, setLimit] = useState(PAGE);
   const stats = [...new Set(rows.map((r) => r.stat))].sort();
   const q = query.trim().toLowerCase();
-  const matches = rows.filter((r) => (!stat || r.stat === stat) && (!q || `${r.player} ${r.team} ${r.matchup}`.toLowerCase().includes(q)));
+  const follows = useFollows();
+  // Players on followed teams first; their team isn't always known, so then the matchup decides.
+  const ordered = useMemo(() => splitByFollowed(rows, new Set(follows?.map(teamKey)), (r) => (r.team ? [r.team] : r.matchup.split(" @ ")).map((abbr) => ({ league: r.league, abbr }))).flat(), [rows, follows]);
+  const matches = ordered.filter((r) => (!stat || r.stat === stat) && (!q || `${r.player} ${r.team} ${r.matchup}`.toLowerCase().includes(q)));
 
   return (
     <>

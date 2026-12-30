@@ -33,6 +33,10 @@ export default function MethodologyPage() {
         <p>Odds of −110 need a 52.4% win rate to break even. That&apos;s the implied probability. Both sides add up to more than 100%, and the excess is the book&apos;s margin.</p>
         <p>The fair price scales both sides back to 100%, then averages the books offering the most common line, or the middle line when they all differ. It&apos;s the market&apos;s estimate, not the truth.</p>
       </Block>
+      <Block title="Slip Check">
+        <p>Each pick is compared with every listed sportsbook at the same line. A bet&apos;s average cost is the gap between its odds and the fair price. &ldquo;Normal&rdquo; means it costs no more than about 6.5% per pick, close to a standard −110 bet.</p>
+        <p>A parlay&apos;s chance is its picks&apos; chances multiplied together, which only works for different games. Prices are checked about once a day, so yours may have moved since.</p>
+      </Block>
       <Block title="Game projections">
         <p>Each team&apos;s expected score combines its scoring average with what its opponent allows. Both are pulled toward the league average, because ten games is a small sample. Home advantage is then added.</p>
         <p>The model ignores injuries, weather, rest, lineups and strength of schedule. Low-scoring sports fit its bell-curve assumption less well. It hasn&apos;t been tested against real results.</p>
@@ -58,6 +62,12 @@ export default function MethodologyPage() {
         <p>The closing price is the last one the app saw before the game started, up to 12 hours earlier. It fills in for winners, spreads and totals when someone opens the app that day, using your sportsbook&apos;s price or the middle of the others. If the line moved, there&apos;s nothing fair to compare, so it stays empty. You can also type one in yourself.</p>
         <p>Doing better than closing means your price needed fewer wins to break even. That&apos;s often an early sign of good betting, though not a promise of profit.</p>
         <p>The winning and losing groups need at least five settled bets each. &ldquo;Probably more than luck&rdquo; means the 80% range of your win rate doesn&apos;t reach the rate you needed to break even. With many groups, one or two can still get there by chance.</p>
+      </Block>
+      <Block title="Honest Mirror">
+        <p>It adds up your settled bets again without the kinds you take out. &ldquo;Biggest bets&rdquo; are at least twice your middle stake. It says what did happen, not what would happen next time.</p>
+      </Block>
+      <Block title="Proven records">
+        <p>The server stamps the time, refuses games that have started, and refuses odds more than 5% above the best payout it can see. Every pick counts as one unit, and results come from final scores the next morning. Picks can&apos;t be changed one by one, but the owner can delete the whole record.</p>
       </Block>
       <Block title="Staying in control">
         <p>Most people who bet lose money over time. Set a limit before you start and never chase losses. In the US, free and confidential help is available at 1-800-GAMBLER.</p>

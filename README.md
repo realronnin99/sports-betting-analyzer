@@ -34,11 +34,14 @@ Vercel publishes the `main` branch as your main site. Other branches get their o
 
 | Page | What it does |
 | --- | --- |
-| Dashboard | Your results and open bets, the day's best-priced bets, upcoming games and model disagreements; switch between five color themes |
+| Dashboard | Your results and open bets, games for the teams you follow, the day's best-priced bets, upcoming games and model disagreements; switch between five color themes |
 | Games | Matchups with projections, 80% ranges, recent form and every book's prices |
 | Props | Player history, hit rates and projections, with search |
 | Odds | Side-by-side moneyline, spread and total prices |
 | Bets | Scan a photo of a bet slip or add bets by hand, including parlays pick by pick; set a spending limit; see profit, win rate and where you win and lose; look back week by week; back up, restore and sync |
+| Slip Check | Scan or type a bet before placing it to see its average cost, fair chance and which book pays more |
+| Honest Mirror | Your settled bets replayed without parlays, props or other habits |
+| Proven record | A shareable page of picks the server locked before their games; needs real data and the database below |
 | Calculator | Implied probability, the book's margin and expected value |
 | Methods | How each number is calculated and its limits |
 
@@ -82,6 +85,10 @@ Sync needs a small online database. Without one, the app hides it.
 4. On the Bets page, select **Turn on sync**, then enter the code on your other device.
 
 There are no accounts. The code encrypts the bets before they leave the device, so the database holds only unreadable text. Copies unused for 400 days are deleted.
+
+## Proven records
+
+These need the same setup as the shared pick record below, and turn on by themselves when it exists. The server sets the time, checks the odds and grades results. Stakes are never sent, and only a hash of the owner's key is stored. Sync carries the key to the owner's other devices.
 
 ## The shared pick record
 

@@ -1,5 +1,6 @@
 import type { TeamColors } from "./color";
 import { COLLEGE } from "./college-colors";
+import { normalize } from "./team-names";
 import type { LeagueId, Team } from "./types";
 
 /**
@@ -27,14 +28,6 @@ const college = new Map(
     return names.split("|").map((n) => [n, [`#${a}`, `#${b}`]] as [string, TeamColors]);
   }),
 );
-
-/** "Hawai'i Rainbow Warriors" to "hawaii rainbow warriors", "Arizona St" to "arizona state" */
-export function normalize(name: string): string {
-  return name.normalize("NFD").replace(/[\u0300-\u036f'’]/g, "").toLowerCase().replaceAll("&", "")
-    .replace(/[^a-z0-9]+/g, " ").trim().split(" ")
-    .filter((w) => !["university", "univ", "the"].includes(w))
-    .map((w, i) => (w === "st" ? (i ? "state" : "saint") : w)).join(" ");
-}
 
 /** Words that make a longer name a different school, so "Michigan Tech" isn't Michigan. */
 const OTHER_SCHOOL = /^(state|tech|am|a|at|southern|northern|eastern|western|central|christian|international|atlantic|baptist|valley|city|upstate|oh|md|pa|ny|college|commerce|corpus)$/;

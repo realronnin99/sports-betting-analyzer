@@ -1,5 +1,7 @@
 import { isBet } from "./bets";
+import { isFollows, type Follows } from "./follows";
 import { isLimit, type SpendingLimit } from "./limits";
+import { isMyRecord, type MyRecord } from "./proven";
 import type { Bet } from "./types";
 
 /** Everything one person's devices share. */
@@ -8,6 +10,8 @@ export interface SyncDoc {
   /** Deleted bet ids and when, so another device's copy doesn't bring them back. */
   deleted: Record<string, string>;
   limit: SpendingLimit | null;
+  follows: Follows | null;
+  record: MyRecord | null;
 }
 
 /** Validates data from storage, another device or a server. */
@@ -17,6 +21,8 @@ export function readDoc(x: unknown): SyncDoc {
     bets: Array.isArray(d.bets) ? d.bets.filter(isBet) : [],
     deleted: readDeleted(d.deleted),
     limit: isLimit(d.limit) ? d.limit : null,
+    follows: isFollows(d.follows) ? d.follows : null,
+    record: isMyRecord(d.record) ? d.record : null,
   };
 }
 
@@ -39,6 +45,9 @@ export const stampAuto = (b: Bet): string => new Date(time(b) + 1).toISOString()
 
 const time = (b: Bet) => Date.parse(b.updatedAt ?? b.placedAt);
 
+const newest = <T extends { updatedAt: string }>(a: T | null, b: T | null): T | null =>
+  [a, b].filter((x) => x !== null).sort((x, y) => Date.parse(y.updatedAt) - Date.parse(x.updatedAt) || (canonical(x) > canonical(y) ? -1 : 1))[0] ?? null;
+
 /** The latest change to each bet wins. Gives the same answer on every device, in either order. */
 export function mergeDocs(a: SyncDoc, b: SyncDoc): SyncDoc {
   const deleted = { ...a.deleted };
@@ -54,10 +63,11 @@ export function mergeDocs(a: SyncDoc, b: SyncDoc): SyncDoc {
     if (time(bet) > Date.parse(at)) delete deleted[id];
     else bets.delete(id);
   }
-  const newer = [a.limit, b.limit].filter((l) => l !== null).sort((x, y) => Date.parse(y.updatedAt) - Date.parse(x.updatedAt) || (canonical(x) > canonical(y) ? -1 : 1));
   return {
     bets: [...bets.values()].sort((x, y) => Date.parse(y.placedAt) - Date.parse(x.placedAt) || (x.id < y.id ? -1 : 1)),
     deleted,
-    limit: newer[0] ?? null,
+    limit: newest(a.limit, b.limit),
+    follows: newest(a.follows, b.follows),
+    record: newest(a.record, b.record),
   };
 }

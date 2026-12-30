@@ -1,0 +1,21 @@
+import { pricePick, type CheckPick, type PickPrice } from "../slip-check";
+import type { LeagueId } from "../types";
+import type { SportsDataProvider } from "./provider";
+
+/** Prices picks from the same daily checks the Odds and Props pages use, so it costs no extra allowance. */
+export async function checkPicks(provider: SportsDataProvider, picks: CheckPick[], now: number): Promise<PickPrice[]> {
+  const unique = (list: CheckPick[]): LeagueId[] => [...new Set(list.map((p) => p.league))];
+  const isProp = (p: CheckPick) => p.market === "Player prop";
+  // A league that can't be loaded must not look like one without the game.
+  const [games, props] = await Promise.all([
+    Promise.all(unique(picks.filter((p) => !isProp(p))).map((l) => provider.listGames(l))),
+    Promise.all((provider.info.hasProps ? unique(picks.filter(isProp)) : []).map(async (league) => {
+      const list = await provider.listProps({ league });
+      return { league, list, at: list.length ? await provider.propsUpdatedAt?.(league) : undefined };
+    })),
+  ]);
+  return picks.map((p) => {
+    const own = props.find((x) => x.league === p.league);
+    return pricePick(p, games.flat(), own?.list ?? [], now, own?.at);
+  });
+}

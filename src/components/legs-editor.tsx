@@ -5,7 +5,7 @@ import { BET_MARKETS, type BetLeg, type LeagueId } from "@/lib/types";
 export const blankLeg = (league: LeagueId): BetLeg => ({ league, event: "", market: "Moneyline", selection: "", result: "pending" });
 
 /** The picks inside a parlay. */
-export function LegsEditor({ legs, onChange, invalid }: { legs: BetLeg[]; onChange: (legs: BetLeg[]) => void; invalid: boolean }) {
+export function LegsEditor({ legs, onChange, invalid, results = true }: { legs: BetLeg[]; onChange: (legs: BetLeg[]) => void; invalid: boolean; /** Show each pick's result. */ results?: boolean }) {
   const set = (i: number, change: Partial<BetLeg>) => onChange(legs.map((l, j) => (i === j ? { ...l, ...change } : l)));
   return (
     <fieldset className="grid min-w-0 gap-3">
@@ -22,9 +22,9 @@ export function LegsEditor({ legs, onChange, invalid }: { legs: BetLeg[]; onChan
             <select aria-label={`Pick ${i + 1} league`} className="field" value={leg.league} onChange={(e) => set(i, { league: e.target.value as LeagueId })}>{LEAGUE_LIST.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select>
             <select aria-label={`Pick ${i + 1} bet type`} className="field" value={leg.market} onChange={(e) => set(i, { market: e.target.value as BetLeg["market"] })}>{BET_MARKETS.filter((m) => m !== "Parlay").map((m) => <option key={m}>{m}</option>)}</select>
           </div>
-          <select aria-label={`Pick ${i + 1} result`} className="field" value={leg.result} onChange={(e) => set(i, { result: e.target.value as BetLeg["result"] })}>
+          {results ? <select aria-label={`Pick ${i + 1} result`} className="field" value={leg.result} onChange={(e) => set(i, { result: e.target.value as BetLeg["result"] })}>
             <option value="pending">Open</option><option value="won">Won</option><option value="lost">Lost</option><option value="push">Push or void</option>
-          </select>
+          </select> : null}
         </div>
       ))}
       {invalid && legs.some((l) => !l.selection.trim()) ? <p role="alert" className="text-xs text-loss">Fill in what each pick is.</p> : null}

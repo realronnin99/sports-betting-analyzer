@@ -87,7 +87,7 @@ describe("player history", () => {
 });
 
 describe("sync", () => {
-  const doc = (over: Partial<SyncDoc> = {}): SyncDoc => ({ bets: [], deleted: {}, limit: null, ...over });
+  const doc = (over: Partial<SyncDoc> = {}): SyncDoc => ({ bets: [], deleted: {}, limit: null, follows: null, record: null, ...over });
   const at = (n: number) => `2026-12-30T0${n}:00:00.000Z`;
   it("keeps the latest change, the same way round on both devices", () => {
     const a = doc({ bets: [bet({ stake: 10, updatedAt: at(1) }), bet({ id: "2" })], limit: { amount: 50, period: "week", updatedAt: at(1) } });
@@ -111,8 +111,16 @@ describe("sync", () => {
     expect(mergeDocs(doc({ bets: [auto] }), doc({ bets: [bet({ result: "lost", updatedAt: at(2) })] })).bets[0].result).toBe("lost");
     expect(mergeDocs(doc({ bets: [auto] }), doc({ deleted: { "1": at(2) } })).bets).toEqual([]);
   });
+  it("keeps the latest list of teams", () => {
+    const list = (n: number, ...abbrs: string[]) => ({ teams: abbrs.map((abbr) => ({ league: "nfl" as const, abbr })), updatedAt: at(n) });
+    const [a, b] = [doc({ follows: list(1, "CIN", "BAL") }), doc({ follows: list(2, "CIN") })];
+    expect(mergeDocs(a, b).follows).toEqual(b.follows);
+    expect(mergeDocs(b, a).follows).toEqual(b.follows);
+    expect(mergeDocs(a, doc()).follows).toEqual(a.follows);
+    expect(readDoc({ follows: { teams: [{ league: "zzz", abbr: "X" }], updatedAt: at(1) } }).follows).toBeNull();
+  });
   it("ignores junk", () => {
-    expect(readDoc({ bets: [{ id: 1 }, bet()], deleted: { a: 5, b: "nope", c: at(1) }, limit: { amount: -1 } })).toEqual({ bets: [bet()], deleted: { c: at(1) }, limit: null });
+    expect(readDoc({ bets: [{ id: 1 }, bet()], deleted: { a: 5, b: "nope", c: at(1) }, limit: { amount: -1 } })).toEqual({ bets: [bet()], deleted: { c: at(1) }, limit: null, follows: null, record: null });
     expect(readDoc("x")).toEqual(doc());
   });
   it("locks data so only the same code opens it", async () => {
