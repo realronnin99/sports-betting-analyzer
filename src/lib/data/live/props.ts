@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
 import type { Game, LeagueId, PropMarket, Team } from "../../types";
-import { leagueCode, mapProps, matchGame, PROP_BOOKS, statKind, statLabel, toBookOdds, type PropsSnapshot } from "./props-api";
+import { leagueCode, mapProps, matchGame, statKind, statLabel, toBookOdds, type PropsSnapshot } from "./props-api";
 import { shortName } from "./teams";
 
 /**
@@ -20,33 +20,42 @@ const DAY_SECONDS = 86_400;
 const WINDOW_OFFSET = 17 * 3600;
 export const propsWindow = (now: Date) => String(Math.floor((now.getTime() / 1000 - WINDOW_OFFSET) / DAY_SECONDS));
 
-async function download(league: LeagueId): Promise<PropsSnapshot> {
-  const key = process.env.SPORTSGAMEODDS_API_KEY;
-  if (!key) throw new Error("SPORTSGAMEODDS_API_KEY is not set");
-  const now = new Date();
-  const query = new URLSearchParams({
-    leagueID: leagueCode(league),
-    oddsAvailable: "true",
-    started: "false",
-    startsAfter: now.toISOString(),
-    startsBefore: new Date(now.getTime() + HOURS_AHEAD[league] * 3_600_000).toISOString(),
-    bookmakerID: Object.keys(PROP_BOOKS).join(","),
-    limit: String(MAX_GAMES[league]),
-  });
-  let response: Response;
-  let body: unknown;
+async function request(league: LeagueId, key: string, query: Record<string, string>) {
   try {
-    response = await fetch(`https://api.sportsgameodds.com/v2/events?${query}`, {
+    const response = await fetch(`https://api.sportsgameodds.com/v2/events?${new URLSearchParams(query)}`, {
       headers: { "x-api-key": key },
       cache: "no-store",
       signal: AbortSignal.timeout(25_000),
     });
-    if (response.ok) body = await response.json();
+    if (response.ok) return { status: response.status, body: (await response.json()) as unknown, reason: "" };
+    const failure = (await response.json().catch(() => null)) as { error?: unknown } | null;
+    // The vendor explains refusals here. Shown to people, so never let it carry the key.
+    const reason = typeof failure?.error === "string" ? failure.error.replaceAll(key, "[key]").slice(0, 200) : "";
+    return { status: response.status, body: null, reason };
   } catch (cause) {
     throw new Error(`SportsGameOdds could not be read for ${league} (${cause instanceof Error ? cause.name : "unknown"})`);
   }
-  if (!response.ok) throw new Error(`SportsGameOdds answered ${response.status} for ${league}`);
-  const data = (body as { data?: unknown } | null)?.data;
+}
+
+async function download(league: LeagueId): Promise<PropsSnapshot> {
+  const key = process.env.SPORTSGAMEODDS_API_KEY?.trim();
+  if (!key) throw new Error("SPORTSGAMEODDS_API_KEY is not set");
+  const now = new Date();
+  // Few filters on purpose: the vendor refuses some combinations. Books are filtered in mapProps.
+  const simplest = { leagueID: leagueCode(league), oddsAvailable: "true", limit: String(MAX_GAMES[league]) };
+  let result = await request(league, key, {
+    ...simplest,
+    startsAfter: now.toISOString(),
+    startsBefore: new Date(now.getTime() + HOURS_AHEAD[league] * 3_600_000).toISOString(),
+  });
+  if (result.status === 400) {
+    console.error(`SportsGameOdds refused the dated request for ${league}: ${result.reason || "no reason given"}`);
+    result = await request(league, key, { ...simplest, limit: String(Math.min(MAX_GAMES[league], 25)) });
+  }
+  if (result.status !== 200) {
+    throw new Error(`SportsGameOdds answered ${result.status} for ${league}${result.reason ? `: ${result.reason}` : ""}`);
+  }
+  const data = (result.body as { data?: unknown } | null)?.data;
   if (!Array.isArray(data)) throw new Error(`SportsGameOdds sent an unexpected response for ${league}`);
   return mapProps(data, now);
 }
