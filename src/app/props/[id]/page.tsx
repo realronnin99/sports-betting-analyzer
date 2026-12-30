@@ -13,6 +13,7 @@ import { getRequestProvider } from "@/lib/data/request";
 import { pct, shortDate } from "@/lib/format";
 import { compare, consensus, propMarket } from "@/lib/market";
 import { hitRates, projectProp } from "@/lib/model/prop";
+import { teamColors } from "@/lib/team-colors";
 
 export async function generateMetadata({ params }: PageProps<"/props/[id]">): Promise<Metadata> {
   const prop = await (await getRequestProvider()).getProp(decodeURIComponent((await params).id));
@@ -51,7 +52,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
     <>
       <header className="enter">
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><LeagueTag league={game.league} /><LocalTime iso={game.startsAt} /></div>
-        <div className="mt-3 flex items-center gap-3">{player.team ? <TeamBadge league={game.league} abbr={player.team.abbr} large /> : null}<h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{player.name} <span className="font-normal text-muted">{stat.toLowerCase()}</span></h1></div>
+        <div className="mt-3 flex items-center gap-3">{player.team ? <TeamBadge abbr={player.team.abbr} colors={teamColors(player.team)} large /> : null}<h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{player.name} <span className="font-normal text-muted">{stat.toLowerCase()}</span></h1></div>
         <p className="mt-3 text-sm text-muted">
           {[player.position, player.team?.name].filter(Boolean).join(", ")}{provider.info.isSimulated ? " (fictional player)" : ""}{player.team ? " · " : ""}
           {hasGamePage ? <Link href={`/games/${game.id}`} className="text-accent hover:underline">{matchup}</Link> : matchup}

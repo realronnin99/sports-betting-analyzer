@@ -36,7 +36,7 @@ export function PropList({ rows, searchable = false }: { rows: PropRow[]; search
           {matches.slice(0, limit).map((r) => (
             <Link key={r.id} href={`/props/${encodeURIComponent(r.id)}`} className="card card-link block p-4">
               <div className="flex items-center gap-3">
-                {r.team ? <TeamBadge league={r.league} abbr={r.team} /> : null}
+                {r.team ? <TeamBadge abbr={r.team} colors={r.colors} /> : null}
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{r.player}</p>
                   <p className="mt-0.5 text-xs text-muted">{[r.position, r.team].filter(Boolean).join(", ")}{r.position || r.team ? " · " : ""}{r.matchup}</p>

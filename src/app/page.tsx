@@ -12,6 +12,7 @@ import { pct, signed } from "@/lib/format";
 import { compare, consensus, gameMarket } from "@/lib/market";
 import { projectDetail } from "@/lib/model/game";
 import { americanToDecimal, formatAmerican } from "@/lib/odds";
+import { teamColors } from "@/lib/team-colors";
 
 async function Slate() {
   const games = await (await getRequestProvider()).listGames();
@@ -54,7 +55,7 @@ async function Slate() {
             {shopping.map((s) => (
               <li key={`${s.game.id}-${s.side}`}>
                 <Link href={`/games/${s.game.id}`} className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-raised">
-                  <TeamBadge league={s.team.league} abbr={s.team.abbr} />
+                  <TeamBadge abbr={s.team.abbr} colors={teamColors(s.team)} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{s.team.name}</span>
                     <span className="mt-1 block text-xs text-muted"><LeagueTag league={s.game.league} /> {s.best.bookName} vs {s.worst.bookName}</span>
@@ -73,7 +74,7 @@ async function Slate() {
             {gaps.map(({ game, gap }) => (
               <li key={game.id}>
                 <Link href={`/games/${game.id}`} className="flex items-center justify-between gap-4 px-4 py-3 hover:bg-raised">
-                  <TeamBadge league={game.league} abbr={game.home.abbr} />
+                  <TeamBadge abbr={game.home.abbr} colors={teamColors(game.home)} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{game.home.name} to win</span>
                     <span className="mt-1 block text-xs text-muted"><LeagueTag league={game.league} /> <LocalTime iso={game.startsAt} /></span>

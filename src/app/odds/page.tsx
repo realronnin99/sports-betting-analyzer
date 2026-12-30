@@ -11,6 +11,7 @@ import { getRequestProvider } from "@/lib/data/request";
 import { parseLeague } from "@/lib/leagues";
 import { gameMarket, MARKET_KEYS } from "@/lib/market";
 import { formatLine } from "@/lib/odds";
+import { teamColors } from "@/lib/team-colors";
 import type { BetMarket } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Odds comparison" };
@@ -39,7 +40,7 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
           {games.map(({ game, odds }) => (
             <article key={game.id} className="card overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-x-4 px-3 pt-2">
-                <h2 className="text-sm font-medium"><Link href={`/games/${game.id}`} className="flex min-h-14 items-center gap-2 hover:text-accent"><span className="flex shrink-0 gap-1"><TeamBadge league={game.league} abbr={game.away.abbr} /><TeamBadge league={game.league} abbr={game.home.abbr} /></span><span>{game.away.name} at {game.home.name}</span></Link></h2>
+                <h2 className="text-sm font-medium"><Link href={`/games/${game.id}`} className="flex min-h-14 items-center gap-2 hover:text-accent"><span className="flex shrink-0 gap-1"><TeamBadge abbr={game.away.abbr} colors={teamColors(game.away)} /><TeamBadge abbr={game.home.abbr} colors={teamColors(game.home)} /></span><span>{game.away.name} at {game.home.name}</span></Link></h2>
                 <span className="flex items-center gap-2 text-xs text-muted"><LeagueTag league={game.league} /><LocalTime iso={game.startsAt} /></span>
               </div>
               <OddsTable quotes={gameMarket(odds, market)} market={market} betMarket={TITLES[market]} league={game.league} event={`${game.away.abbr} @ ${game.home.abbr}`} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
