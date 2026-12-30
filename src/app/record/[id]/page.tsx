@@ -23,7 +23,7 @@ async function Proven({ params }: { params: PageProps<"/record/[id]">["params"] 
     return <Empty title="Couldn't load this record" isPage>Try again in a minute.</Empty>;
   }
   if (!record) notFound();
-  return <ProvenView record={record} now={now} />;
+  return <ProvenView id={id} record={record} now={now} />;
 }
 
 export default function RecordPage({ params }: PageProps<"/record/[id]">) {

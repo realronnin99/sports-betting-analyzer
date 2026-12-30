@@ -1,10 +1,10 @@
-import { unstable_cache } from "next/cache";
 import { dayStart, isDayOver, MAX_DAYS_BACK, RESULT_LEAGUES, sportsDay, type GameResult } from "../../results";
 import type { LeagueId } from "../../types";
 import { hasSpareGames } from "./budget";
 import { onceEverywhere } from "./once";
 import { leagueCode, nameFromId, obj, statLabel, text, type Json } from "./props-api";
 import { eventsOrThrow, propsKey, requestEvents } from "./sgo";
+import { sharedCopy } from "./shared-copy";
 
 /** Final scores and player statistics. The vendor advises grading from each market's own `score`. */
 export function mapResults(data: unknown[]): GameResult[] {
@@ -45,7 +45,7 @@ async function download(league: LeagueId, day: string): Promise<GameResult[]> {
 }
 
 /** A finished day never changes, so it's paid for once. `attempt` lets an empty day be tried again. */
-const cached = unstable_cache((league: LeagueId, day: string, attempt: string) => { void attempt; return download(league, day); }, ["results-v1"], { revalidate: 30 * 86_400 });
+const cached = sharedCopy("results-v1", 30 * 86_400, (league: LeagueId, day: string, attempt: string) => { void attempt; return download(league, day); });
 
 export async function loadResults(league: LeagueId, day: string): Promise<GameResult[]> {
   const now = Date.now();

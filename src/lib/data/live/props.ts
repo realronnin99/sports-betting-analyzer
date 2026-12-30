@@ -1,10 +1,10 @@
-import { unstable_cache } from "next/cache";
 import type { Game, LeagueId, PropMarket, Team } from "../../types";
 import { leagueCode, mapProps, matchGame, statKind, statLabel, toBookOdds, type PropsSnapshot } from "./props-api";
 import { once, onceEverywhere } from "./once";
 import { restAfterFailure } from "./rest";
 import { eventsOrThrow, propsKey, requestEvents } from "./sgo";
 import { shortName } from "./teams";
+import { sharedCopy } from "./shared-copy";
 
 /**
  * Real player props from SportsGameOdds.
@@ -41,7 +41,7 @@ async function download(league: LeagueId): Promise<PropsSnapshot> {
 }
 
 /** The window is part of the key, so a new day waits for fresh props instead of showing old ones. */
-const cached = unstable_cache((league: LeagueId, window: string) => { void window; return download(league); }, ["player-props-v1"], { revalidate: DAY_SECONDS });
+const cached = sharedCopy("player-props-v1", DAY_SECONDS, (league: LeagueId, window: string) => { void window; return download(league); });
 
 export const loadProps = (league: LeagueId): Promise<PropsSnapshot> => once(`props ${league}`, () => restAfterFailure(`props ${league}`, () => loadToday(league)));
 

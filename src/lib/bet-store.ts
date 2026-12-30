@@ -3,8 +3,9 @@
 import { useSyncExternalStore } from "react";
 import { isBet } from "./bets";
 import { isFollows, MAX_FOLLOWS, toggleTeam, type Follows, type TeamRef } from "./follows";
+import { isFriends, MAX_FRIENDS, type Friend, type Friends } from "./friends";
 import { isLimit, type SpendingLimit } from "./limits";
-import { isMyRecord, type MyRecord } from "./proven";
+import { isMyRecord, MAX_NAME, type MyRecord } from "./proven";
 import { canonical, mergeDocs, readDeleted, stampAuto, type SyncDoc } from "./sync-doc";
 import type { Bet } from "./types";
 
@@ -58,6 +59,7 @@ const deletedStore = createStore("linescope.deleted.v1", (raw) => readDeleted(js
 const limitStore = createStore("linescope.limit.v1", (raw): SpendingLimit | null => { const x = json(raw); return isLimit(x) ? x : null; });
 const followStore = createStore("betorbit.follows.v1", (raw): Follows | null => { const x = json(raw); return isFollows(x) ? x : null; });
 const recordStore = createStore("betorbit.record.v1", (raw): MyRecord | null => { const x = json(raw); return isMyRecord(x) ? x : null; });
+const friendStore = createStore("betorbit.friends.v1", (raw): Friends | null => { const x = json(raw); return isFriends(x) ? x : null; });
 export const codeStore = createStore("linescope.sync.v1", (raw): string | null => { const x = json(raw); return typeof x === "string" ? x : null; });
 
 export const notify = () => listeners.forEach((l) => l());
@@ -83,11 +85,14 @@ export function onLocalChange(listener: () => void) {
 }
 
 const NO_TEAMS: TeamRef[] = [];
+const NOBODY: Friend[] = [];
 /** null while the page is still loading. */
 export const useBets = (): Bet[] | null => useSyncExternalStore<Bet[] | null>(subscribe, betStore.read, () => null);
 export const useLimit = (): SpendingLimit | null => useSyncExternalStore(subscribe, limitStore.read, () => null);
 /** null while the page is still loading. */
 export const useFollows = (): TeamRef[] | null => useSyncExternalStore<TeamRef[] | null>(subscribe, () => followStore.read()?.teams ?? NO_TEAMS, () => null);
+/** null while the page is still loading. */
+export const useFriends = (): Friend[] | null => useSyncExternalStore<Friend[] | null>(subscribe, () => friendStore.read()?.people ?? NOBODY, () => null);
 export const useMyRecord = (): MyRecord | null => useSyncExternalStore(subscribe, recordStore.read, () => null);
 export const useSyncCode = (): string | null => useSyncExternalStore(subscribe, codeStore.read, () => null);
 
@@ -117,6 +122,14 @@ export function toggleFollow(team: TeamRef): boolean {
   return teams.length <= MAX_FOLLOWS && changed(followStore.write({ teams, updatedAt: now() }));
 }
 
+/** Returns false when it couldn't be saved. */
+export function followFriend({ id, name }: Friend): boolean {
+  // A name that's too long would make the whole list unreadable later.
+  const people = [{ id, name: name.slice(0, MAX_NAME) }, ...(friendStore.read()?.people ?? NOBODY).filter((f) => f.id !== id)];
+  return people.length <= MAX_FRIENDS && changed(friendStore.write({ people, updatedAt: now() }));
+}
+export const unfollowFriend = (id: string): boolean => changed(friendStore.write({ people: (friendStore.read()?.people ?? NOBODY).filter((f) => f.id !== id), updatedAt: now() }));
+
 /** An empty id means it was deleted, so other devices forget it too. */
 export const saveMyRecord = (record: Omit<MyRecord, "updatedAt"> | null) => changed(recordStore.write({ ...(record ?? { id: "", key: "" }), updatedAt: now() }));
 
@@ -129,14 +142,14 @@ export function importBets(incoming: Bet[]): number | null {
   return changed(betStore.write([...bets, ...added])) ? added.length : null;
 }
 
-export const readLocal = (): SyncDoc => ({ bets: betStore.read(), deleted: deletedStore.read(), limit: limitStore.read(), follows: followStore.read(), record: recordStore.read() });
+export const readLocal = (): SyncDoc => ({ bets: betStore.read(), deleted: deletedStore.read(), limit: limitStore.read(), follows: followStore.read(), record: recordStore.read(), friends: friendStore.read() });
 
 /** Folds in another device's copy and returns the result. Throws if the browser won't store it. */
 export function mergeLocal(remote: SyncDoc): SyncDoc {
   const local = readLocal();
   const merged = mergeDocs(local, remote);
   if (canonical(merged) !== canonical(local)) {
-    if (!(betStore.write(merged.bets) && deletedStore.write(merged.deleted) && limitStore.write(merged.limit) && followStore.write(merged.follows) && recordStore.write(merged.record))) throw new Error("This browser refused to save the synced bets");
+    if (!(betStore.write(merged.bets) && deletedStore.write(merged.deleted) && limitStore.write(merged.limit) && followStore.write(merged.follows) && recordStore.write(merged.record) && friendStore.write(merged.friends))) throw new Error("This browser refused to save the synced bets");
     notify();
   }
   return merged;

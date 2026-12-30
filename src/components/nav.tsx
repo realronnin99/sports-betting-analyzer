@@ -1,7 +1,7 @@
 "use client";
 
 import { APP_NAME } from "@/lib/brand";
-import { BookOpen, Calculator, CalendarDays, LayoutDashboard, Scale, ShieldCheck, UserRound, Wallet } from "lucide-react";
+import { BookOpen, Calculator, CalendarDays, LayoutDashboard, Scale, ShieldCheck, UserRound, UsersRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "./logo";
@@ -16,6 +16,7 @@ const MAIN = [
 ];
 const EXTRA = [
   { href: "/check", label: "Slip Check", icon: ShieldCheck },
+  { href: "/friends", label: "Friends", icon: UsersRound },
   { href: "/calculator", label: "Calculator", icon: Calculator },
   { href: "/methodology", label: "Methods", icon: BookOpen },
 ];

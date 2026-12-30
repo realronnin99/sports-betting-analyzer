@@ -10,7 +10,8 @@ import { LocalTime } from "@/components/local-time";
 import { PricesDue } from "@/components/prices-due";
 import { MovesNote } from "@/components/price-move";
 import { OddsNote, OddsTable } from "@/components/odds-table";
-import { PropList } from "@/components/prop-list";
+import { GameTabs } from "@/components/game-tabs";
+import { PlayerPropList } from "@/components/player-props";
 import { matchupTint, TeamBadge, WinBar } from "@/components/team";
 import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components/ui";
 import { getRequestProvider } from "@/lib/data/request";
@@ -75,8 +76,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
     : 0;
   const marginText = (x: number) => (Math.abs(x) < 0.05 ? "even" : `${x > 0 ? home.abbr : away.abbr} by ${Math.abs(x).toFixed(1)}`);
 
-  return (
-    <>
+  const header = (
       <header className="enter">
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><LeagueTag league={league} /><LocalTime iso={game.startsAt} /></div>
         <div className="mt-4 flex gap-2"><TeamBadge abbr={away.abbr} colors={awayColors} large /><TeamBadge abbr={home.abbr} colors={homeColors} large /></div>
@@ -90,7 +90,9 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
           </div>
         ) : null}
       </header>
-
+  );
+  const gamePanel = (
+    <>
       <Section title="Projection" note={projection ? `Based on each team's last ${projection.sampleSize} games. It doesn't know about injuries, weather, rest or opponent strength.` : undefined}>
         {projection ? (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -186,7 +188,13 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
         </div>
       </Section> : null}
 
-      {props.length ? <Section title="Player props"><PropList rows={props.map(toPropRow)} /></Section> : null}
+    </>
+  );
+  const players = new Set(props.map((p) => p.player.id)).size;
+  return (
+    <>
+      {header}
+      {players ? <GameTabs game={gamePanel} count={players} playersFirst={!odds.length} players={<PlayerPropList rows={props.map(toPropRow)} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />} /> : gamePanel}
     </>
   );
 }

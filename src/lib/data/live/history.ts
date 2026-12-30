@@ -1,4 +1,3 @@
-import { unstable_cache } from "next/cache";
 import { sportsDay } from "../../results";
 import type { LeagueId, PlayerGameLog } from "../../types";
 import { leagueCode, obj, text } from "./props-api";
@@ -6,6 +5,7 @@ import { hasSpareGames } from "./budget";
 import { onceEverywhere } from "./once";
 import { eventsOrThrow, propsKey, requestEvents } from "./sgo";
 import { shortName } from "./teams";
+import { sharedCopy } from "./shared-copy";
 
 /**
  * A player's recent games. Each lookup uses up to MAX_GAMES of the monthly
@@ -74,7 +74,7 @@ async function download(league: LeagueId, playerId: string): Promise<PlayerGame[
   return mapHistory(league, playerId, eventsOrThrow(league, await requestEvents(league, propsKey(), query)));
 }
 
-const cached = unstable_cache((league: LeagueId, playerId: string, window: number) => { void window; return download(league, playerId); }, ["player-history-v1"], { revalidate: TWO_DAYS });
+const cached = sharedCopy("player-history-v1", TWO_DAYS, (league: LeagueId, playerId: string, window: number) => { void window; return download(league, playerId); });
 
 export function loadHistory(league: LeagueId, playerId: string): Promise<PlayerGame[]> {
   const window = Math.floor(Date.now() / 1000 / TWO_DAYS);
