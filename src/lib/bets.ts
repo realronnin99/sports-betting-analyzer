@@ -87,7 +87,7 @@ export function groupSummaries<K extends string>(bets: Bet[], key: (b: Bet) => K
   return [...groups].map(([k, list]) => ({ key: k, ...summarize(list) })).filter((g) => g.staked > 0);
 }
 
-function isLeg(x: unknown): x is BetLeg {
+export function isLeg(x: unknown): x is BetLeg {
   if (typeof x !== "object" || x === null) return false;
   const l = x as Record<string, unknown>;
   return (

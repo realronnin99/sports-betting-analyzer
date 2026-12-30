@@ -20,6 +20,7 @@ export default function PrivacyPage() {
           <li><strong>Results and prices</strong> for your tracked bets are found by asking for a whole league or day. Your bets aren&apos;t sent.</li>
           <li><strong>Sync</strong>, if you turn it on, stores a copy of your bets, limit, teams and record key. It&apos;s encrypted on your device with your sync code, so we can&apos;t read it.</li>
           <li><strong>A proven record</strong>, if you start one, stores the name you type, each pick you lock, its odds, and when you locked it. Anyone with the link can see these. Stakes are never sent.</li>
+          <li><strong>A shared bet link</strong> holds the pick, odds, sportsbook and start time, never your stake. Anyone you send it to can read it. The bet stays in the link itself and isn&apos;t sent to us when the link is opened.</li>
           <li><strong>Send feedback</strong> opens your own email app. The message starts with the page you&apos;re on and your browser type, and you can delete them before sending.</li>
         </ul>
       </LegalBlock>
