@@ -13,18 +13,23 @@ export interface Bar {
  * Columns, oldest to newest. With a reference line, bars above it are green and
  * the rest gray; without one, positive bars are green and negative bars red.
  */
-export function BarChart({ bars, reference, title, valueLabel }: {
+export function BarChart({ bars, reference, title, valueLabel, rowLabel = "Game", format, axisFormat = String }: {
   bars: Bar[];
   reference?: { value: number; label: string };
   title: string;
   valueLabel: string;
+  /** What each bar is, for the table. */
+  rowLabel?: string;
+  /** Full values, such as money. */
+  format?: (x: number) => string;
+  axisFormat?: (x: number) => string;
 }) {
   const { ref, width } = useWidth();
   const [active, setActive] = useState<number | null>(null);
   const height = 210;
-  const m = { top: 26, right: 4, bottom: 24, left: 34 };
   const values = bars.map((b) => b.value);
   const scale = ticks(Math.min(0, ...values), Math.max(1, reference?.value ?? 0, ...values));
+  const m = { top: 26, right: 4, bottom: 24, left: Math.max(34, 12 + 7 * Math.max(...scale.map((t) => axisFormat(t).length))) };
   const [lo, hi] = [scale[0], scale[scale.length - 1]];
   const y = (v: number) => m.top + ((hi - v) / (hi - lo)) * (height - m.top - m.bottom);
   const slot = Math.max(0, width - m.left - m.right) / bars.length;
@@ -47,7 +52,7 @@ export function BarChart({ bars, reference, title, valueLabel }: {
             {scale.map((t) => (
               <g key={t}>
                 <line x1={m.left} x2={width - m.right} y1={y(t)} y2={y(t)} className={t === 0 ? "stroke-mark-off" : "stroke-line"} />
-                <text x={m.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted text-[11px] tabular-nums">{t}</text>
+                <text x={m.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted text-[11px] tabular-nums">{axisFormat(t)}</text>
               </g>
             ))}
             {bars.map((b, i) => {
@@ -73,7 +78,7 @@ export function BarChart({ bars, reference, title, valueLabel }: {
         ) : null}
         {active !== null && bars[active] ? (
           <Tooltip x={m.left + (active + 0.5) * slot} width={width}>
-            <strong className="text-sm">{bars[active].value} {valueLabel}</strong>
+            <strong className="text-sm">{format ? format(bars[active].value) : `${bars[active].value} ${valueLabel}`}</strong>
             <br />
             <span className="text-muted">{bars[active].detail}</span>
           </Tooltip>
@@ -82,10 +87,10 @@ export function BarChart({ bars, reference, title, valueLabel }: {
       <details className="mt-2 text-sm">
         <summary className="flex min-h-11 cursor-pointer items-center text-muted hover:text-ink">Show as table</summary>
         <table className="w-full">
-          <thead><tr className="border-b border-line"><th className="th">Game</th><th className="th text-right">{valueLabel}</th></tr></thead>
+          <thead><tr className="border-b border-line"><th className="th">{rowLabel}</th><th className="th text-right">{valueLabel}</th></tr></thead>
           <tbody>
             {[...bars].reverse().map((b, i) => (
-              <tr key={i} className="border-b border-line last:border-0"><td className="td">{b.detail}</td><td className="td text-right tabular-nums">{b.value}</td></tr>
+              <tr key={i} className="border-b border-line last:border-0"><td className="td">{b.detail}</td><td className="td text-right tabular-nums">{format ? format(b.value) : b.value}</td></tr>
             ))}
           </tbody>
         </table>

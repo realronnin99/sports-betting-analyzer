@@ -47,10 +47,15 @@ export function resultsCard(bets: Bet[], period: Period, showMoney: boolean, now
     const at = new Date(b.settledAt ?? b.placedAt);
     return period === "all" || (at.getMonth() === now.getMonth() && at.getFullYear() === now.getFullYear());
   });
+  return settledCard(settled, period === "all" ? "My results" : now.toLocaleDateString("en-US", { month: "long", year: "numeric" }), showMoney);
+}
+
+/** Results of these settled bets under one heading. */
+export function settledCard(settled: Bet[], eyebrow: string, showMoney: boolean): CardData | null {
   const s = summarize(settled);
   if (!settled.length || s.roi === null) return null;
   return {
-    eyebrow: period === "all" ? "My results" : now.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+    eyebrow,
     title: `${s.won}-${s.lost}${s.push ? `-${s.push}` : ""} record`,
     detail: [`${settled.length} settled ${settled.length === 1 ? "bet" : "bets"}`, s.winRate === null ? "" : `${pct(s.winRate)} win rate`].filter(Boolean).join(" · "),
     legs: [],
@@ -151,5 +156,8 @@ export async function drawCard(card: CardData, site: string): Promise<Blob> {
   g.fillRect(EDGE, 1200, WIDTH - 2 * EDGE, 2);
   write(site, EDGE, 1256, 32, 600, "accent");
   write(card.isSample ? "Simulated prices, not a real bet." : "Tracked by the bettor. Past results don't predict future ones.", EDGE, 1300, 26, 400, card.isSample ? "warn" : "muted");
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("No picture"))), "image/png"));
+  // Not toBlob: Chrome runs that when the page is idle, which can take almost seven seconds.
+  const data = canvas.toDataURL("image/png").split(",")[1];
+  if (!data) throw new Error("No picture");
+  return new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: "image/png" });
 }

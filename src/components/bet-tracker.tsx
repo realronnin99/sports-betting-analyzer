@@ -1,6 +1,7 @@
 "use client";
 
-import { Camera, Check, Download, Minus, Pencil, Plus, Share, Trash2, Upload, X } from "lucide-react";
+import { CalendarRange, Camera, Check, Download, Minus, Pencil, Plus, Share, Trash2, Upload, X } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { deleteBet, importBets, parseBets, saveBet, useBets } from "@/lib/bet-store";
@@ -8,13 +9,13 @@ import { parseDraft, type BetDraft } from "@/lib/bet-link";
 import { betProfit, betsToCsv, groupSummaries, profitHistory } from "@/lib/bets";
 import { closingEdge } from "@/lib/closing";
 import { sampleBets } from "@/lib/data/sample/bets";
-import { money, localDate, signed } from "@/lib/format";
+import { localDate, money } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
 import { formatAmerican, profitOnWin } from "@/lib/odds";
 import type { Bet, BetResult } from "@/lib/types";
 import { useUpkeep } from "@/lib/use-upkeep";
 import { BetForm } from "./bet-form";
-import { BetStats, ClosingCard } from "./bet-stats";
+import { BetStats, Breakdown, ClosingCard } from "./bet-stats";
 import { Insights } from "./insights";
 import { LimitCard } from "./limit-card";
 import { ProfitChart } from "./profit-chart";
@@ -116,6 +117,7 @@ export function BetTracker({ autoSettle, hasPrices, canSync }: { autoSettle: boo
           <BetStats bets={bets} />
           <ClosingCard bets={bets} />
           {isSample ? null : <LimitCard />}
+          {!isSample && points.length ? <p className="mt-3"><Link href="/bets/recap" className="btn w-full"><CalendarRange className="size-4" aria-hidden="true" />Weekly recap</Link></p> : null}
           {points.length ? (
             <Section title="Running profit" action={isSample || !own.some((b) => b.result !== "pending" && !b.fromSampleData) ? undefined : <button type="button" className="btn" onClick={() => setSharing({ bet: null })}><Share className="size-4" aria-hidden="true" />Share</button>} note={points.length < 100 ? `Only ${points.length} settled ${points.length === 1 ? "bet" : "bets"}, so luck explains most of this.` : undefined}>
               <div className="card p-4"><ProfitChart points={points} /></div>
@@ -156,26 +158,6 @@ export function BetTracker({ autoSettle, hasPrices, canSync }: { autoSettle: boo
       {sharing ? <ShareDialog bet={sharing.bet} bets={own} onClose={() => setSharing(null)} /> : null}
       {open ? <BetForm key={open.initial && "id" in open.initial ? open.initial.id : "new"} initial={open.initial} paste={open.paste} onSave={save} onClose={closeForm} /> : null}
     </>
-  );
-}
-
-function Breakdown({ title, rows }: { title: string; rows: ReturnType<typeof groupSummaries> }) {
-  return (
-    <div className="card overflow-x-auto">
-      <table className="w-full">
-        <thead><tr className="border-b border-line"><th scope="col" className="th">{title}</th><th scope="col" className="th text-right">Record</th><th scope="col" className="th text-right">Profit</th><th scope="col" className="th text-right">Return</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.key} className="border-b border-line last:border-0">
-              <th scope="row" className="td text-left font-medium">{r.key}</th>
-              <td className="td text-right tabular-nums">{r.won}-{r.lost}{r.push ? `-${r.push}` : ""}</td>
-              <td className={`td text-right tabular-nums ${r.profit > 0 ? "text-gain" : r.profit < 0 ? "text-loss" : ""}`}>{money(r.profit, true)}</td>
-              <td className="td text-right tabular-nums">{r.roi === null ? "–" : signed(r.roi * 100, 1, "%")}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
   );
 }
 

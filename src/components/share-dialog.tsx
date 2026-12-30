@@ -2,16 +2,16 @@
 
 import { Download, Share, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { betCard, drawCard, PERIODS, resultsCard, type Period } from "@/lib/share-card";
+import { betCard, drawCard, PERIODS, resultsCard, settledCard, type Period } from "@/lib/share-card";
 import type { Bet } from "@/lib/types";
 
 /** Previews a picture of one bet, or of overall results, then shares or saves it. */
-export function ShareDialog({ bet, bets, onClose }: { bet: Bet | null; bets: Bet[]; onClose: () => void }) {
+export function ShareDialog({ bet, bets, week, onClose }: { bet: Bet | null; bets: Bet[]; /** Names the week `bets` settled in, in place of choosing a period. */ week?: string; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [showMoney, setShowMoney] = useState(false);
   const [period, setPeriod] = useState<Period>("month");
   const [error, setError] = useState("");
-  const card = useMemo(() => (bet ? betCard(bet, showMoney) : resultsCard(bets, period, showMoney, new Date())), [bet, bets, period, showMoney]);
+  const card = useMemo(() => (bet ? betCard(bet, showMoney) : week ? settledCard(bets, week, showMoney) : resultsCard(bets, period, showMoney, new Date())), [bet, bets, week, period, showMoney]);
   const [picture, setPicture] = useState<{ card: typeof card; file: File; url: string } | null>(null);
 
   useEffect(() => {
@@ -45,10 +45,10 @@ export function ShareDialog({ bet, bets, onClose }: { bet: Bet | null; bets: Bet
     <dialog ref={dialog} onClose={onClose} aria-labelledby="share-title"
       className="m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-sm overflow-y-auto rounded-2xl border border-line bg-card p-5 text-ink">
       <div className="flex items-center justify-between">
-        <h2 id="share-title" className="text-lg font-semibold">{bet ? "Share this bet" : "Share your results"}</h2>
+        <h2 id="share-title" className="text-lg font-semibold">{bet ? "Share this bet" : week ? "Share your week" : "Share your results"}</h2>
         <button type="button" aria-label="Close" className="-mr-2 flex size-11 cursor-pointer items-center justify-center text-muted hover:text-ink" onClick={() => dialog.current?.close()}><X className="size-5" /></button>
       </div>
-      {bet ? null : (
+      {bet || week ? null : (
         <div role="group" aria-label="Period" className="mt-3 grid grid-cols-2 rounded-lg border border-line p-1">
           {(Object.keys(PERIODS) as Period[]).map((p) => (
             <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)}

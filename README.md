@@ -38,7 +38,7 @@ Vercel publishes the `main` branch as your main site. Other branches get their o
 | Games | Matchups with projections, 80% ranges, recent form and every book's prices |
 | Props | Player history, hit rates and projections, with search |
 | Odds | Side-by-side moneyline, spread and total prices |
-| Bets | Scan a photo of a bet slip or add bets by hand, including parlays pick by pick; set a spending limit; see profit, win rate and where you win and lose; back up, restore and sync |
+| Bets | Scan a photo of a bet slip or add bets by hand, including parlays pick by pick; set a spending limit; see profit, win rate and where you win and lose; look back week by week; back up, restore and sync |
 | Calculator | Implied probability, the book's margin and expected value |
 | Methods | How each number is calculated and its limits |
 
