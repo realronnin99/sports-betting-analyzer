@@ -25,31 +25,44 @@ export const isDayOver = (day: string, now: number) => now >= dayStart(day) + 25
 /** Halves, quarters and similar need scores this doesn't have. */
 const PART_OF_GAME = /\b(1st|2nd|3rd|4th|first|second|third|fourth|half|halves|quarter|period|innings?|1h|2h|[1-4]q|q[1-4]|f5|regulation|3-?way|team total|race to|double chance)\b/i;
 
-/** Decides a bet from a final score, or null whenever the wording leaves doubt. */
-export function gradeBet(bet: Pick<Bet, "league" | "market" | "selection">, game: GameResult): Exclude<BetResult, "pending"> | null {
-  const text = bet.selection.replace(/[−–—]/g, "-").replace(/\s+/g, " ").trim();
-  if (PART_OF_GAME.test(text)) return null;
-  const from = (x: number) => (x > 0 ? "won" : x < 0 ? "lost" : "push");
-  const side = (team: string) => {
-    const [home, away] = [isTeam(bet.league, team, game.home), isTeam(bet.league, team, game.away)];
-    if (home === away) return null;
-    return home ? game.homeScore - game.awayScore : game.awayScore - game.homeScore;
-  };
+export type GamePick = { key: "moneyline"; home: boolean } | { key: "spread"; home: boolean; line: number } | { key: "total"; over: boolean; line: number };
 
+const clean = (text: string) => text.replace(/[−–—]/g, "-").replace(/\s+/g, " ").trim();
+
+/** Reads a moneyline, spread or total selection for a game, or null whenever the wording leaves doubt. */
+export function parseGamePick(bet: Pick<Bet, "league" | "market" | "selection">, teams: Pick<GameResult, "home" | "away">): GamePick | null {
+  const text = clean(bet.selection);
+  if (PART_OF_GAME.test(text)) return null;
+  const isHome = (team: string) => {
+    const [home, away] = [isTeam(bet.league, team, teams.home), isTeam(bet.league, team, teams.away)];
+    return home === away ? null : home;
+  };
   if (bet.market === "Moneyline") {
-    const margin = side(text.replace(/,? \(?(ml|money ?line)\)?$/i, ""));
-    return margin === null ? null : from(margin);
+    const home = isHome(text.replace(/,? \(?(ml|money ?line)\)?$/i, ""));
+    return home === null ? null : { key: "moneyline", home };
   }
   if (bet.market === "Spread") {
     const m = /^(.+?) \(?([+-]\d{1,2}(?:\.5)?|pk|pick|pick'?em)\)?$/i.exec(text);
-    const margin = m && side(m[1]);
-    return m && margin !== null ? from(margin + (/^p/i.test(m[2]) ? 0 : Number(m[2]))) : null;
+    const home = m ? isHome(m[1]) : null;
+    return m && home !== null ? { key: "spread", home, line: /^p/i.test(m[2]) ? 0 : Number(m[2]) } : null;
   }
   if (bet.market === "Total") {
     const m = /^(over|under) (\d{1,3}(?:\.5)?)( (points|runs|goals))?$/i.exec(text);
-    if (!m) return null;
-    const over = game.homeScore + game.awayScore - Number(m[2]);
-    return from(/^o/i.test(m[1]) ? over : -over);
+    return m ? { key: "total", over: /^o/i.test(m[1]), line: Number(m[2]) } : null;
+  }
+  return null;
+}
+
+/** Decides a bet from a final score, or null whenever the wording leaves doubt. */
+export function gradeBet(bet: Pick<Bet, "league" | "market" | "selection">, game: GameResult): Exclude<BetResult, "pending"> | null {
+  const text = clean(bet.selection);
+  if (PART_OF_GAME.test(text)) return null;
+  const from = (x: number) => (x > 0 ? "won" : x < 0 ? "lost" : "push");
+  const pick = parseGamePick(bet, game);
+  if (pick) {
+    const [margin, total] = [game.homeScore - game.awayScore, game.homeScore + game.awayScore];
+    if (pick.key === "total") return from(pick.over ? total - pick.line : pick.line - total);
+    return from((pick.home ? margin : -margin) + (pick.key === "spread" ? pick.line : 0));
   }
   if (bet.market === "Player prop") {
     const line = /^(.+?),? (over|under) (\d{1,3}(?:\.5)?),? (.+)$/i.exec(text);
@@ -74,11 +87,19 @@ export function gradeBet(bet: Pick<Bet, "league" | "market" | "selection">, game
 type Selection = Pick<Bet, "league" | "market" | "selection" | "event" | "placedAt" | "startsAt">;
 
 /** Whether the pick's game, such as "BUF @ KC", is this one. */
-function isGame(pick: Selection, game: GameResult): boolean {
+function isGame(pick: Selection, game: Pick<GameResult, "home" | "away">): boolean {
   const sides = pick.event.split(/ (?:@|at|vs?\.?) /i);
   if (sides.length !== 2) return false;
   const pair = (x: string, y: string) => isTeam(pick.league, x, game.away) && isTeam(pick.league, y, game.home);
   return pair(sides[0], sides[1]) || pair(sides[1], sides[0]);
+}
+
+/** Whether a listed game is the one the pick is on, going by its start time when that's known. */
+export function isPickedGame(pick: Selection, game: Pick<GameResult, "startsAt" | "home" | "away">): boolean {
+  const start = Date.parse(game.startsAt);
+  const placed = Date.parse(pick.placedAt);
+  const fits = pick.startsAt ? Math.abs(start - Date.parse(pick.startsAt)) < 4 * HOUR : start > placed - 6 * HOUR && start < placed + 8 * 24 * HOUR;
+  return fits && isGame(pick, game);
 }
 
 /** Days on which the pick's game may have been played, oldest first. */

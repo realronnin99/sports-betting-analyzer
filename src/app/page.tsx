@@ -8,6 +8,7 @@ import { TeamBadge } from "@/components/team";
 import { ThemeButton } from "@/components/theme-button";
 import { ValueList } from "@/components/value-list";
 import { Empty, LeagueTag, Loading, MoreLink, PageHeader, Probability, Section } from "@/components/ui";
+import { getProvider } from "@/lib/data";
 import { getRequestProvider } from "@/lib/data/request";
 import { pct, signed } from "@/lib/format";
 import { compare, consensus, gameMarket } from "@/lib/market";
@@ -65,11 +66,12 @@ async function Slate() {
 }
 
 export default function DashboardPage() {
+  const { results, pregamePrices, info } = getProvider();
   return (
     <>
       <p className="enter mb-4 flex items-center gap-2 text-lg font-bold tracking-tight md:hidden"><Logo className="size-7" />BetOrbit</p>
       <PageHeader title="Dashboard" action={<ThemeButton />} />
-      <DashboardPerformance />
+      <DashboardPerformance settle={Boolean(results) && info.hasProps} prices={Boolean(pregamePrices)} />
       <Suspense fallback={<div className="mt-8"><Loading /></div>}>
         <Slate />
       </Suspense>

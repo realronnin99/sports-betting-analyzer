@@ -9,6 +9,10 @@ export function betProfit(bet: Bet): number {
   return bet.result === "lost" ? -bet.stake : 0;
 }
 
+/** The final price before the game, once there is one. Until the start, a price found by the app is only the latest. */
+export const closingPrice = (bet: Bet, now: number): number | undefined =>
+  bet.closingBy === "app" && bet.result === "pending" && !(bet.startsAt && Date.parse(bet.startsAt) <= now) ? undefined : bet.closingOdds;
+
 export interface BetSummary {
   won: number;
   lost: number;
@@ -23,8 +27,6 @@ export interface BetSummary {
   winRateRange: { lo: number; hi: number };
   /** Average win rate needed to break even at the prices taken. */
   breakEven: number | null;
-  /** Average move in implied probability from bet to close; positive = beat the close. */
-  clv: number | null;
 }
 
 export function summarize(bets: Bet[]): BetSummary {
@@ -34,7 +36,6 @@ export function summarize(bets: Bet[]): BetSummary {
   const settled = [...decided, ...push];
   const staked = cents(settled.reduce((a, b) => a + b.stake, 0));
   const profit = cents(settled.reduce((a, b) => a + betProfit(b), 0));
-  const closed = bets.filter((b) => b.closingOdds !== undefined);
   return {
     won: won.length,
     lost: lost.length,
@@ -47,7 +48,6 @@ export function summarize(bets: Bet[]): BetSummary {
     winRate: decided.length ? won.length / decided.length : null,
     winRateRange: wilson(won.length, decided.length),
     breakEven: decided.length ? mean(decided.map((b) => impliedProbability(b.odds))) : null,
-    clv: closed.length ? mean(closed.map((b) => impliedProbability(b.closingOdds!) - impliedProbability(b.odds))) : null,
   };
 }
 
@@ -105,6 +105,7 @@ export function isBet(x: unknown): x is Bet {
     (b.updatedAt === undefined || date(b.updatedAt)) &&
     (b.legs === undefined || (Array.isArray(b.legs) && b.legs.length <= 30 && b.legs.every(isLeg))) &&
     (b.startsAt === undefined || date(b.startsAt)) &&
+    (b.closingBy === undefined || b.closingBy === "app") &&
     (b.closingOdds === undefined || (typeof b.closingOdds === "number" && isValidAmerican(b.closingOdds)))
   );
 }
@@ -117,10 +118,10 @@ function csvCell(v: string | number | undefined): string {
   return /[",\n\r]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
 }
 
-export function betsToCsv(bets: Bet[]): string {
+export function betsToCsv(bets: Bet[], now = Date.now()): string {
   const header = "placed,league,event,market,selection,book,odds,stake,result,profit,closing_odds,from_sample_data,picks";
   const rows = bets.map((b) =>
-    [b.placedAt, b.league, b.event, b.market, b.selection, b.book, b.odds, b.stake, b.result, betProfit(b), b.closingOdds, b.fromSampleData ? "yes" : "no", b.legs?.map((l) => l.selection).join("; ")]
+    [b.placedAt, b.league, b.event, b.market, b.selection, b.book, b.odds, b.stake, b.result, betProfit(b), closingPrice(b, now), b.fromSampleData ? "yes" : "no", b.legs?.map((l) => l.selection).join("; ")]
       .map(csvCell).join(","),
   );
   return [header, ...rows].join("\n");

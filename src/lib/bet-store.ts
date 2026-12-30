@@ -90,6 +90,14 @@ export const saveBet = (bet: Bet) => {
   const next = { ...bet, updatedAt: now() };
   return changed(betStore.write(bets.some((b) => b.id === bet.id) ? bets.map((b) => (b.id === bet.id ? next : b)) : [next, ...bets]));
 };
+/** Changes only the given fields of the bet as it's stored now, so two updates at once can't undo each other. */
+export const patchBet = (id: string, patch: Partial<Bet>): boolean => {
+  const bet = betStore.read().find((b) => b.id === id);
+  return bet ? saveBet({ ...bet, ...patch }) : false;
+};
+/** Stores a result found by the app, unless the bet was settled or deleted meanwhile. */
+export const saveSettled = ({ id, result, legs, settledAt, settledBy }: Bet): boolean =>
+  betStore.read().some((b) => b.id === id && b.result === "pending") && patchBet(id, { result, legs, settledAt, settledBy });
 export const deleteBet = (id: string) =>
   changed(deletedStore.write({ ...deletedStore.read(), [id]: now() }) && betStore.write(betStore.read().filter((b) => b.id !== id)));
 

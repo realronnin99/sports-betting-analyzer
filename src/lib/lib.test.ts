@@ -203,11 +203,10 @@ describe("bet tracking", () => {
     const s = summarize(bets);
     expect(s).toMatchObject({ won: 1, lost: 1, push: 1, pending: 1, staked: 36, profit: -10, openStake: 7, winRate: 0.5 });
     expect(s.roi).toBeCloseTo(-10 / 36);
-    expect(s.clv).toBeGreaterThan(0);
     expect(profitHistory(bets).map((p) => p.total)).toEqual([0, -20, -10]);
   });
   it("handles an empty history", () => {
-    expect(summarize([])).toMatchObject({ roi: null, winRate: null, clv: null, profit: 0 });
+    expect(summarize([])).toMatchObject({ roi: null, winRate: null, profit: 0 });
   });
   it("drops malformed stored bets", () => {
     expect(parseBets("{bad")).toEqual([]);

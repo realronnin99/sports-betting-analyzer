@@ -1,3 +1,4 @@
+import { HOURS_AFTER_START } from "../../closing";
 import { parseLeague } from "../../leagues";
 import { sportsDay } from "../../results";
 import { LEAGUE_IDS, type GameDetail, type LeagueId } from "../../types";
@@ -6,6 +7,7 @@ import { loadHistory, toLog } from "./history";
 import { loadProps, toMarkets } from "./props";
 import { priceWindow } from "./schedule";
 import { loadResults } from "./scores";
+import { loadUsage } from "./usage";
 import { mapOdds, SPORT_KEYS, type OddsSnapshot } from "./odds-api";
 
 /**
@@ -47,7 +49,7 @@ async function loadStarts(league: LeagueId, now: Date): Promise<string[]> {
   return [];
 }
 
-async function load(league: LeagueId, now: Date): Promise<OddsSnapshot> {
+async function load(league: LeagueId, now: Date, hoursAfterStart = 0): Promise<OddsSnapshot> {
   const key = apiKey();
   const { day } = priceWindow(now.getTime(), await loadStarts(league, now));
   const query = new URLSearchParams({ apiKey: key, regions: "us", markets: "h2h,spreads,totals", oddsFormat: "american", dateFormat: "iso" });
@@ -65,7 +67,7 @@ async function load(league: LeagueId, now: Date): Promise<OddsSnapshot> {
     throw new Error(`The Odds API could not be reached for ${league} (${cause instanceof Error ? cause.name : "unknown"})`);
   }
   if (!response.ok) throw new Error(`The Odds API answered ${response.status} for ${league}`);
-  const { games, updatedAt } = mapOdds(league, await response.json(), now);
+  const { games, updatedAt } = mapOdds(league, await response.json(), now, hoursAfterStart);
   return { games: updatedAt ? games.map((g) => ({ ...g, pricesAt: updatedAt })) : games, updatedAt };
 }
 
@@ -132,6 +134,8 @@ export const liveProvider: SportsDataProvider = {
     const now = new Date();
     return new Date(priceWindow(now.getTime(), await loadStarts(league, now)).next).toISOString();
   },
+  pregamePrices: async (league) => (await load(league, new Date(), HOURS_AFTER_START)).games,
+  usage: () => loadUsage(),
   results: loadResults,
   propsUpdatedAt: async (league) => (await loadProps(league)).fetchedAt,
   async status() {

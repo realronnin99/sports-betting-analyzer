@@ -6,14 +6,15 @@ import { useMemo, useRef, useState } from "react";
 import { deleteBet, importBets, parseBets, saveBet, useBets } from "@/lib/bet-store";
 import { parseDraft, type BetDraft } from "@/lib/bet-link";
 import { betProfit, betsToCsv, groupSummaries, profitHistory } from "@/lib/bets";
+import { closingEdge } from "@/lib/closing";
 import { sampleBets } from "@/lib/data/sample/bets";
 import { money, shortDate, signed } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
 import { formatAmerican, profitOnWin } from "@/lib/odds";
 import type { Bet, BetResult } from "@/lib/types";
-import { useSettle } from "@/lib/use-settle";
+import { useUpkeep } from "@/lib/use-upkeep";
 import { BetForm } from "./bet-form";
-import { BetStats } from "./bet-stats";
+import { BetStats, ClosingCard } from "./bet-stats";
 import { Insights } from "./insights";
 import { LimitCard } from "./limit-card";
 import { ProfitChart } from "./profit-chart";
@@ -38,7 +39,7 @@ function download(name: string, text: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function BetTracker({ autoSettle, canSync }: { autoSettle: boolean; canSync: boolean }) {
+export function BetTracker({ autoSettle, hasPrices, canSync }: { autoSettle: boolean; hasPrices: boolean; canSync: boolean }) {
   const own = useBets();
   const router = useRouter();
   const draft = parseDraft(useSearchParams());
@@ -48,11 +49,7 @@ export function BetTracker({ autoSettle, canSync }: { autoSettle: boolean; canSy
   const [message, setMessage] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const examples = useMemo(() => (own === null ? [] : sampleBets(new Date()).reverse()), [own]);
-  useSettle(autoSettle, own, (settled) => {
-    const saved = settled.filter(saveBet).filter((b) => b.result !== "pending");
-    if (settled.every((b) => b.result === "pending")) return;
-    setMessage(saved.length ? `Results are in: ${saved.map((b) => `${b.selection} ${RESULT[b.result].label.toLowerCase()}`).join(", ")}.` : SAVE_FAILED);
-  });
+  useUpkeep({ settle: autoSettle, prices: hasPrices }, own, setMessage);
   if (own === null) return <Loading />;
 
   const current = view ?? (own.length ? "mine" : "sample");
@@ -115,6 +112,7 @@ export function BetTracker({ autoSettle, canSync }: { autoSettle: boolean; canSy
       ) : (
         <>
           <BetStats bets={bets} />
+          <ClosingCard bets={bets} />
           {isSample ? null : <LimitCard />}
           {points.length ? (
             <Section title="Running profit" note={points.length < 100 ? `Only ${points.length} settled ${points.length === 1 ? "bet" : "bets"}, so luck explains most of this.` : undefined}>
@@ -183,6 +181,8 @@ function BetRow({ bet, readOnly, onSettle, onEdit, onDelete }: {
 }) {
   const { label, icon: Icon, style } = RESULT[bet.result];
   const profit = betProfit(bet);
+  const [now] = useState(() => Date.now());
+  const edge = closingEdge(bet, now);
   return (
     <li className="px-4 py-3">
       <div className="flex items-start justify-between gap-4">
@@ -191,6 +191,7 @@ function BetRow({ bet, readOnly, onSettle, onEdit, onDelete }: {
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
             {bet.legs ? null : <LeagueTag league={bet.league} />}<span>{bet.event}</span><span>{bet.market}</span>{bet.book ? <span>{bet.book}</span> : null}<span>{shortDate(bet.placedAt)}</span>
             {bet.settledBy === "app" ? <span title="Settled from the final score">Auto</span> : null}
+            {bet.closingOdds !== undefined ? <span>{edge === null ? "Latest price" : "Closed at"} {formatAmerican(bet.closingOdds)}{edge ? <span className={edge > 0 ? "text-gain" : "text-loss"}> ({edge > 0 ? "you did better" : "you did worse"})</span> : null}</span> : null}
             {bet.fromSampleData ? <span className="rounded bg-warn-soft px-1.5 py-0.5 text-warn">Sample</span> : null}
           </p>
         </div>

@@ -125,6 +125,10 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
       return;
     }
     const now = new Date().toISOString();
+    // A start time or closing price found for a different game or selection no longer applies.
+    const sameGame = initial?.league === f.league && initial.event === f.event.trim();
+    const sameBet = sameGame && existing?.market === f.market && existing.selection === f.selection.trim();
+    const byApp = existing?.closingBy === "app" && closing === existing.closingOdds;
     const picks = legs.map((l) => ({ ...l, selection: l.selection.trim(), event: l.event.trim() }));
     const games = [...new Set(picks.map((l) => l.event).filter(Boolean))];
     // A decided set of picks decides the parlay, unless the person chose a result.
@@ -136,9 +140,10 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
       odds, stake, result,
       placedAt: existing?.placedAt ?? now,
       settledAt: result === "pending" ? undefined : existing?.settledAt ?? now,
-      startsAt: initial?.startsAt,
+      startsAt: sameGame ? initial?.startsAt : undefined,
       settledBy: existing && existing.result === result ? existing.settledBy : existing || result !== "pending" ? "you" : undefined,
-      closingOdds: closing ?? undefined,
+      closingOdds: byApp && !sameBet ? undefined : closing ?? undefined,
+      closingBy: byApp && sameBet ? "app" : undefined,
       fromSampleData: initial?.fromSampleData,
     });
     if (problem) setErrors({ form: problem });

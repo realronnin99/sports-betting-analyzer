@@ -124,6 +124,8 @@ export interface Bet {
   settledBy?: "app" | "you";
   /** Price at close, used for closing line value. */
   closingOdds?: number;
+  /** Set when the app filled in the closing price. One typed by the person is never replaced. */
+  closingBy?: "app";
   /** True when the bet was started from a simulated price. */
   fromSampleData?: boolean;
 }
