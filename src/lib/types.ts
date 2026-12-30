@@ -51,8 +51,9 @@ export interface GameDetail {
 export interface Player {
   id: string;
   name: string;
+  /** Empty when the source doesn't say. */
   position: string;
-  team: Team;
+  team?: Team;
 }
 
 /** "count" = small whole numbers (strikeouts, points); "continuous" = yardage. */

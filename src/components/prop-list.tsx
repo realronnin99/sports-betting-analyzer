@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { pct } from "@/lib/format";
+import { formatAmerican } from "@/lib/odds";
 import type { PropRow } from "@/lib/prop-row";
 import { Empty, LeagueTag, Probability } from "./ui";
 
@@ -32,20 +33,26 @@ export function PropList({ rows, searchable = false }: { rows: PropRow[]; search
       {matches.length ? (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {matches.slice(0, limit).map((r) => (
-            <Link key={r.id} href={`/props/${r.id}`} className="card block p-4 transition-colors hover:border-muted">
+            <Link key={r.id} href={`/props/${encodeURIComponent(r.id)}`} className="card block p-4 transition-colors hover:border-muted">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{r.player}</p>
-                  <p className="mt-0.5 text-xs text-muted">{r.position}, {r.team} · {r.matchup}</p>
+                  <p className="mt-0.5 text-xs text-muted">{[r.position, r.team].filter(Boolean).join(", ")}{r.position || r.team ? " · " : ""}{r.matchup}</p>
                 </div>
                 <LeagueTag league={r.league} />
               </div>
               <p className="mt-3 text-sm">{r.stat} <strong className="ml-1 text-base">{r.line ?? "no line"}</strong></p>
               <dl className="mt-3 grid gap-1.5 border-t border-line pt-3 text-sm">
-                <div className="flex justify-between gap-3"><dt className="text-muted">Projected average</dt><dd className="tabular-nums">{r.projection?.toFixed(1) ?? "–"}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-muted">Model over (80% range)</dt><dd>{r.modelOver ? <Probability value={r.modelOver} /> : "–"}</dd></div>
+                {r.projection !== null ? <div className="flex justify-between gap-3"><dt className="text-muted">Projected average</dt><dd className="tabular-nums">{r.projection.toFixed(1)}</dd></div> : null}
+                {r.modelOver ? <div className="flex justify-between gap-3"><dt className="text-muted">Model over (80% range)</dt><dd><Probability value={r.modelOver} /></dd></div> : null}
+                {r.projection === null && r.best ? (["over", "under"] as const).map((side) => (
+                  <div key={side} className="flex justify-between gap-3">
+                    <dt className="text-muted">Best {side}</dt>
+                    <dd className="text-right tabular-nums">{r.best![side].line} <strong>{formatAmerican(r.best![side].odds)}</strong> <span className="text-xs text-muted">{r.best![side].book}</span></dd>
+                  </div>
+                )) : null}
                 <div className="flex justify-between gap-3"><dt className="text-muted">Market over</dt><dd className="tabular-nums">{r.marketOver !== null ? pct(r.marketOver) : "–"}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-muted">Over in last 10</dt><dd className="tabular-nums">{r.last10 ? `${r.last10.overs} of ${r.last10.decided}` : "–"}</dd></div>
+                {r.last10 ? <div className="flex justify-between gap-3"><dt className="text-muted">Over in last 10</dt><dd className="tabular-nums">{r.last10.overs} of {r.last10.decided}</dd></div> : null}
               </dl>
             </Link>
           ))}

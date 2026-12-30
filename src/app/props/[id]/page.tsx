@@ -13,13 +13,13 @@ import { compare, consensus, propMarket } from "@/lib/market";
 import { hitRates, projectProp } from "@/lib/model/prop";
 
 export async function generateMetadata({ params }: PageProps<"/props/[id]">): Promise<Metadata> {
-  const prop = await (await getRequestProvider()).getProp((await params).id);
+  const prop = await (await getRequestProvider()).getProp(decodeURIComponent((await params).id));
   return { title: prop ? `${prop.player.name} ${prop.stat.toLowerCase()}` : "Prop not found" };
 }
 
 async function Prop({ params }: { params: PageProps<"/props/[id]">["params"] }) {
   const provider = await getRequestProvider();
-  const prop = await provider.getProp((await params).id);
+  const prop = await provider.getProp(decodeURIComponent((await params).id));
   if (!prop) notFound();
   const { player, game, log, stat, kind } = prop;
   const quotes = propMarket(prop.odds);
@@ -27,6 +27,9 @@ async function Prop({ params }: { params: PageProps<"/props/[id]">["params"] }) 
   const line = market?.line;
   const projection = projectProp(kind, log);
   const gap = projection && market && line !== undefined ? compare(projection.over(line), market.a) : null;
+  const hasGamePage = (await provider.getGame(game.id)) !== null;
+  const updated = await provider.propsUpdatedAt?.(game.league);
+  const matchup = `${game.away.abbr} @ ${game.home.abbr}`;
   const digits = kind === "count" ? 0 : 1;
 
   return (
@@ -35,12 +38,14 @@ async function Prop({ params }: { params: PageProps<"/props/[id]">["params"] }) 
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><LeagueTag league={game.league} /><LocalTime iso={game.startsAt} /></div>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">{player.name} <span className="font-normal text-muted">{stat.toLowerCase()}</span></h1>
         <p className="mt-1 text-sm text-muted">
-          {player.position}, {player.team.name}{provider.info.isSimulated ? " (fictional player)" : ""} ·{" "}
-          <Link href={`/games/${game.id}`} className="text-accent hover:underline">{game.away.abbr} @ {game.home.abbr}</Link>
+          {[player.position, player.team?.name].filter(Boolean).join(", ")}{provider.info.isSimulated ? " (fictional player)" : ""}{player.team ? " · " : ""}
+          {hasGamePage ? <Link href={`/games/${game.id}`} className="text-accent hover:underline">{matchup}</Link> : matchup}
         </p>
       </header>
 
-      <Section title="Projection" note="A recency-weighted average of past games. It doesn't adjust for opponent, injuries or playing time.">
+      {updated ? <p className="mt-2 text-sm text-muted">Player prices as of <LocalTime iso={updated} />. Lines move often, so confirm with the sportsbook.</p> : null}
+
+      {log.length ? <Section title="Projection" note="A recency-weighted average of past games. It doesn't adjust for opponent, injuries or playing time.">
         {projection ? (
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="card p-4 sm:p-5">
@@ -60,9 +65,9 @@ async function Prop({ params }: { params: PageProps<"/props/[id]">["params"] }) 
             ) : null}
           </div>
         ) : <p className="card p-5 text-sm text-muted">Not enough games to make a projection.</p>}
-      </Section>
+      </Section> : null}
 
-      <Section title={`Last ${log.length} games`} note={line !== undefined ? `Oldest to newest. Green bars went over ${line}.` : "Oldest to newest."}>
+      {log.length ? <Section title={`Last ${log.length} games`} note={line !== undefined ? `Oldest to newest. Green bars went over ${line}.` : "Oldest to newest."}>
         <div className="card p-4">
           <BarChart title={`${player.name} ${stat.toLowerCase()} by game`} valueLabel={stat.toLowerCase()}
             reference={line !== undefined ? { value: line, label: `Line ${line}` } : undefined}
@@ -90,7 +95,7 @@ async function Prop({ params }: { params: PageProps<"/props/[id]">["params"] }) 
             <p className="mt-3 text-xs text-muted">A few games say little: the ranges show how uncertain each hit rate is.</p>
           </>
         ) : null}
-      </Section>
+      </Section> : null}
 
       <Section title="Sportsbook odds">
         <div className="card overflow-hidden">

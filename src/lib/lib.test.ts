@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseOdds } from "@/components/bet-form";
 import { parseDraft, trackHref } from "./bet-link";
 import { parseBets } from "./bet-store";
@@ -12,6 +12,8 @@ import { hitRate, projectProp } from "./model/prop";
 import { americanToDecimal, decimalToAmerican, expectedValue, impliedProbability, isValidAmerican, removeVig } from "./odds";
 import { countPmf, countSplit, normalCdf, normalSplit, wilson } from "./stats";
 import type { Bet } from "./types";
+
+vi.mock("next/cache", () => ({ unstable_cache: <T,>(f: T) => f }));
 
 const NOW = new Date("2026-03-10T15:00:00Z");
 const provider = createSampleProvider(() => NOW);

@@ -51,8 +51,8 @@ export function LeagueTag({ league }: { league: LeagueId }) {
   return <span className="rounded bg-raised px-1.5 py-0.5 text-xs font-medium text-muted">{info.label}</span>;
 }
 
-export function LeagueTabs({ base, current, extra = "" }: { base: string; current?: LeagueId; extra?: string }) {
-  const tabs = [{ id: undefined, label: "All" }, ...LEAGUE_LIST];
+export function LeagueTabs({ base, current, extra = "", all = true }: { base: string; current?: LeagueId; extra?: string; all?: boolean }) {
+  const tabs = [...(all ? [{ id: undefined, label: "All" }] : []), ...LEAGUE_LIST];
   return (
     <nav aria-label="Filter by league" className="-mx-4 mb-5 flex gap-2 overflow-x-auto px-4 py-1 sm:mx-0 sm:flex-wrap sm:px-0">
       {tabs.map((t) => {

@@ -1,21 +1,35 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { LocalTime } from "@/components/local-time";
 import { PropList } from "@/components/prop-list";
 import { Empty, LeagueTabs, Loading, PageHeader } from "@/components/ui";
 import { getProvider } from "@/lib/data";
 import { getRequestProvider } from "@/lib/data/request";
 import { parseLeague } from "@/lib/leagues";
 import { toPropRow } from "@/lib/prop-row";
+import { LEAGUE_IDS } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Player props" };
 
 async function Props({ searchParams }: { searchParams: PageProps<"/props">["searchParams"] }) {
-  const league = parseLeague((await searchParams).league);
-  const props = await (await getRequestProvider()).listProps({ league });
+  const provider = await getRequestProvider();
+  const { isSimulated } = provider.info;
+  let league = parseLeague((await searchParams).league);
+  let props = league || isSimulated ? await provider.listProps({ league }) : [];
+  if (!league && !isSimulated) {
+    // Real feeds have thousands of props, so open on the first league that has any.
+    for (const id of LEAGUE_IDS) {
+      league = id;
+      props = await provider.listProps({ league });
+      if (props.length) break;
+    }
+  }
+  const updated = league && (await provider.propsUpdatedAt?.(league));
   return (
     <>
-      <LeagueTabs base="/props" current={league} />
-      <PropList key={league ?? "all"} rows={props.map(toPropRow)} searchable />
+      <LeagueTabs base="/props" current={league} all={isSimulated} />
+      {updated ? <p className="mb-4 text-sm text-muted">Player prices as of <LocalTime iso={updated} />. Lines move often, so confirm with the sportsbook.</p> : null}
+      {props.length ? <PropList key={league ?? "all"} rows={props.map(toPropRow)} searchable /> : <Empty title="No player props right now">Books usually post them within a day of the game. Try another league.</Empty>}
     </>
   );
 }
@@ -26,7 +40,7 @@ export default function PropsPage({ searchParams }: PageProps<"/props">) {
   return (
     <>
       <PageHeader title="Player props">
-        Recent history, projections and prices for player statistics.{isSimulated ? " The players shown are fictional." : ""}
+        {isSimulated ? "Recent history, projections and prices for player statistics. The players shown are fictional." : "Compare over and under prices for player statistics across sportsbooks."}
       </PageHeader>
       <Suspense fallback={<Loading />}><Props searchParams={searchParams} /></Suspense>
     </>
