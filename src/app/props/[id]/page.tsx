@@ -7,6 +7,7 @@ import { BarChart } from "@/components/bar-chart";
 import { LocalTime } from "@/components/local-time";
 import { OddsNote, OddsTable } from "@/components/odds-table";
 import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components/ui";
+import { PendingLink } from "@/components/pending-link";
 import { getRequestProvider } from "@/lib/data/request";
 import { pct, shortDate } from "@/lib/format";
 import { compare, consensus, propMarket } from "@/lib/market";
@@ -17,11 +18,24 @@ export async function generateMetadata({ params }: PageProps<"/props/[id]">): Pr
   return { title: prop ? `${prop.player.name} ${prop.stat.toLowerCase()}` : "Prop not found" };
 }
 
-async function Prop({ params }: { params: PageProps<"/props/[id]">["params"] }) {
+async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "params" | "searchParams">) {
   const provider = await getRequestProvider();
   const prop = await provider.getProp(decodeURIComponent((await params).id));
   if (!prop) notFound();
-  const { player, game, log, stat, kind } = prop;
+  const { player, game, stat, kind } = prop;
+  let { log } = prop;
+  let historyNote = "";
+  const canLoadHistory = !log.length && Boolean(provider.playerLog);
+  const wantsHistory = canLoadHistory && (await searchParams).history === "1";
+  if (wantsHistory) {
+    try {
+      log = (await provider.playerLog?.(prop.id)) ?? [];
+      if (!log.length) historyNote = "No recent games were found for this statistic.";
+    } catch (e) {
+      console.error(e);
+      historyNote = `Recent games couldn't be loaded. Details: ${e instanceof Error ? e.message : "Unknown error"}`;
+    }
+  }
   const quotes = propMarket(prop.odds);
   const market = consensus(quotes);
   const line = market?.line;
@@ -44,6 +58,15 @@ async function Prop({ params }: { params: PageProps<"/props/[id]">["params"] }) 
       </header>
 
       {updated ? <p className="mt-2 text-sm text-muted">Player prices as of <LocalTime iso={updated} />. Lines move often, so confirm with the sportsbook.</p> : null}
+
+      {canLoadHistory && !log.length ? (
+        <Section title="Recent games">
+          <div className="card flex flex-wrap items-center justify-between gap-4 p-4">
+            <p className="max-w-md text-sm break-words text-muted">{historyNote || `See how often ${player.name} went over this line lately, with a simple projection.`}</p>
+            {wantsHistory ? null : <PendingLink href={`/props/${encodeURIComponent(prop.id)}?history=1`}>Show recent games</PendingLink>}
+          </div>
+        </Section>
+      ) : null}
 
       {log.length ? <Section title="Projection" note="A recency-weighted average of past games. It doesn't adjust for opponent, injuries or playing time.">
         {projection ? (
@@ -81,7 +104,7 @@ async function Prop({ params }: { params: PageProps<"/props/[id]">["params"] }) 
                   <th scope="col" className="th">Games</th><th scope="col" className="th text-right">Average</th><th scope="col" className="th text-right">Over {line}</th><th scope="col" className="th text-right">Hit rate (80% range)</th>
                 </tr></thead>
                 <tbody>
-                  {hitRates(prop, line).map((h) => (
+                  {hitRates({ ...prop, log }, line).map((h) => (
                     <tr key={h.label} className="border-b border-line last:border-0">
                       <th scope="row" className="td text-left font-medium">{h.label}</th>
                       <td className="td text-right tabular-nums">{h.average.toFixed(1)}</td>
@@ -92,7 +115,7 @@ async function Prop({ params }: { params: PageProps<"/props/[id]">["params"] }) 
                 </tbody>
               </table>
             </div>
-            <p className="mt-3 text-xs text-muted">A few games say little: the ranges show how uncertain each hit rate is.</p>
+            <p className="mt-3 text-xs text-muted">A few games say little: the ranges show how uncertain each hit rate is. Books set the line knowing all of this.</p>
           </>
         ) : null}
       </Section> : null}
@@ -108,11 +131,11 @@ async function Prop({ params }: { params: PageProps<"/props/[id]">["params"] }) 
   );
 }
 
-export default function PropPage({ params }: PageProps<"/props/[id]">) {
+export default function PropPage({ params, searchParams }: PageProps<"/props/[id]">) {
   return (
     <>
       <Link href="/props" className="-mt-2 mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-muted hover:text-ink"><ChevronLeft className="size-4" aria-hidden="true" />Player props</Link>
-      <Suspense fallback={<Loading />}><Prop params={params} /></Suspense>
+      <Suspense fallback={<Loading />}><Prop params={params} searchParams={searchParams} /></Suspense>
     </>
   );
 }

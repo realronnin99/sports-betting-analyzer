@@ -1,6 +1,6 @@
 import { impliedProbability, isValidAmerican, profitOnWin } from "./odds";
 import { mean, wilson } from "./stats";
-import { BET_MARKETS, LEAGUE_IDS, type Bet, type BetResult } from "./types";
+import { BET_MARKETS, LEAGUE_IDS, type Bet, type BetLeg, type BetResult } from "./types";
 
 const cents = (x: number) => Math.round(x * 100) / 100;
 
@@ -77,6 +77,16 @@ export function groupSummaries<K extends string>(bets: Bet[], key: (b: Bet) => K
   return [...groups].map(([k, list]) => ({ key: k, ...summarize(list) })).filter((g) => g.staked > 0);
 }
 
+function isLeg(x: unknown): x is BetLeg {
+  if (typeof x !== "object" || x === null) return false;
+  const l = x as Record<string, unknown>;
+  return (
+    typeof l.selection === "string" && l.selection.length > 0 && typeof l.event === "string" &&
+    LEAGUE_IDS.some((id) => id === l.league) && BET_MARKETS.some((m) => m === l.market) &&
+    ["pending", "won", "lost", "push"].includes(l.result as string)
+  );
+}
+
 /** Validates untrusted JSON (browser storage or a restored backup). */
 export function isBet(x: unknown): x is Bet {
   if (typeof x !== "object" || x === null) return false;
@@ -92,6 +102,8 @@ export function isBet(x: unknown): x is Bet {
     typeof b.stake === "number" && b.stake > 0 && Number.isFinite(b.stake) &&
     date(b.placedAt) &&
     (b.settledAt === undefined || date(b.settledAt)) &&
+    (b.updatedAt === undefined || date(b.updatedAt)) &&
+    (b.legs === undefined || (Array.isArray(b.legs) && b.legs.length <= 30 && b.legs.every(isLeg))) &&
     (b.startsAt === undefined || date(b.startsAt)) &&
     (b.closingOdds === undefined || (typeof b.closingOdds === "number" && isValidAmerican(b.closingOdds)))
   );
@@ -106,9 +118,9 @@ function csvCell(v: string | number | undefined): string {
 }
 
 export function betsToCsv(bets: Bet[]): string {
-  const header = "placed,league,event,market,selection,book,odds,stake,result,profit,closing_odds,from_sample_data";
+  const header = "placed,league,event,market,selection,book,odds,stake,result,profit,closing_odds,from_sample_data,picks";
   const rows = bets.map((b) =>
-    [b.placedAt, b.league, b.event, b.market, b.selection, b.book, b.odds, b.stake, b.result, betProfit(b), b.closingOdds, b.fromSampleData ? "yes" : "no"]
+    [b.placedAt, b.league, b.event, b.market, b.selection, b.book, b.odds, b.stake, b.result, betProfit(b), b.closingOdds, b.fromSampleData ? "yes" : "no", b.legs?.map((l) => l.selection).join("; ")]
       .map(csvCell).join(","),
   );
   return [header, ...rows].join("\n");

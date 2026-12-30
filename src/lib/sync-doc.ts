@@ -1,0 +1,57 @@
+import { isBet } from "./bets";
+import { isLimit, type SpendingLimit } from "./limits";
+import type { Bet } from "./types";
+
+/** Everything one person's devices share. */
+export interface SyncDoc {
+  bets: Bet[];
+  /** Deleted bet ids and when, so another device's copy doesn't bring them back. */
+  deleted: Record<string, string>;
+  limit: SpendingLimit | null;
+}
+
+/** Validates data from storage, another device or a server. */
+export function readDoc(x: unknown): SyncDoc {
+  const d = (typeof x === "object" && x !== null ? x : {}) as Record<string, unknown>;
+  return {
+    bets: Array.isArray(d.bets) ? d.bets.filter(isBet) : [],
+    deleted: readDeleted(d.deleted),
+    limit: isLimit(d.limit) ? d.limit : null,
+  };
+}
+
+export function readDeleted(x: unknown): Record<string, string> {
+  if (typeof x !== "object" || x === null) return {};
+  return Object.fromEntries(Object.entries(x).filter((e): e is [string, string] => typeof e[1] === "string" && !Number.isNaN(Date.parse(e[1]))));
+}
+
+/** The same text for the same content, whatever the order of its keys. */
+export function canonical(x: unknown): string {
+  return JSON.stringify(x, (_, v: unknown) =>
+    typeof v === "object" && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
+}
+
+const time = (b: Bet) => Date.parse(b.updatedAt ?? b.placedAt);
+
+/** The latest change to each bet wins. Gives the same answer on every device, in either order. */
+export function mergeDocs(a: SyncDoc, b: SyncDoc): SyncDoc {
+  const deleted = { ...a.deleted };
+  for (const [id, at] of Object.entries(b.deleted)) if (!deleted[id] || Date.parse(at) > Date.parse(deleted[id])) deleted[id] = at;
+  const bets = new Map<string, Bet>();
+  for (const bet of [...a.bets, ...b.bets]) {
+    const other = bets.get(bet.id);
+    if (!other || time(bet) > time(other) || (time(bet) === time(other) && canonical(bet) > canonical(other))) bets.set(bet.id, bet);
+  }
+  for (const [id, at] of Object.entries(deleted)) {
+    const bet = bets.get(id);
+    if (!bet) continue;
+    if (time(bet) > Date.parse(at)) delete deleted[id];
+    else bets.delete(id);
+  }
+  const newer = [a.limit, b.limit].filter((l) => l !== null).sort((x, y) => Date.parse(y.updatedAt) - Date.parse(x.updatedAt) || (canonical(x) > canonical(y) ? -1 : 1));
+  return {
+    bets: [...bets.values()].sort((x, y) => Date.parse(y.placedAt) - Date.parse(x.placedAt) || (x.id < y.id ? -1 : 1)),
+    deleted,
+    limit: newer[0] ?? null,
+  };
+}

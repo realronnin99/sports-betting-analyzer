@@ -4,6 +4,7 @@ import { GeistSans } from "geist/font/sans";
 import { Suspense } from "react";
 import { DataStatus } from "@/components/data-status";
 import { BottomNav, SideNav } from "@/components/nav";
+import { SyncAgent } from "@/components/sync-card";
 import { getProvider } from "@/lib/data";
 import "./globals.css";
 
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Suspense fallback={null}>
           <SideNav hasProps={info.hasProps} />
         </Suspense>
+        <SyncAgent />
         <div className="md:pl-20 lg:pl-56">
           {info.isSimulated ? (
             <div className="sticky top-0 z-20 border-b border-[#57471c] bg-warn-soft px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-xs text-warn sm:text-sm">

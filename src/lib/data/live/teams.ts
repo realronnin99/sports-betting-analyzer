@@ -19,13 +19,21 @@ export function teamsIn(text: string): LeagueId[] {
   return LOOKUP.flatMap(({ league, teams }) => teams.filter((t) => padded.includes(` ${t.suffix.toLowerCase()} `)).map(() => league as LeagueId));
 }
 
+/** Other codes in common use, only trusted when they stand alone. */
+const ALIASES: Partial<Record<LeagueId, Record<string, string>>> = {
+  nfl: { jac: "JAX", la: "LAR", wsh: "WAS" },
+  nba: { sa: "SAS", gs: "GSW", ny: "NYK", no: "NOP", pho: "PHX", brk: "BKN", bk: "BKN", cho: "CHA", wsh: "WAS", utah: "UTA" },
+  mlb: { chw: "CWS", was: "WSH", az: "ARI", oak: "ATH", wsn: "WSH" },
+  nhl: { tb: "TBL", sj: "SJS", la: "LAK", nj: "NJD", mon: "MTL", clb: "CBJ", was: "WSH", utah: "UTA", veg: "VGK" },
+};
+
 /** Abbreviation of the one pro team meant by "BUF", "BUF Bills" or "Buffalo Bills", else null. */
 export function proTeam(league: LeagueId, text: string): string | null {
   const teams = LOOKUP.find((l) => l.league === league)?.teams ?? [];
   const words = text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   const found = teams.filter((t) => words.endsWith(t.suffix.toLowerCase()) && /(^| )$/.test(words.slice(0, -t.suffix.length)));
   if (found.length) return found.length === 1 ? found[0].abbr : null;
-  return teams.find((t) => t.abbr.toLowerCase() === words)?.abbr ?? null;
+  return teams.find((t) => t.abbr.toLowerCase() === words)?.abbr ?? ALIASES[league]?.[words] ?? null;
 }
 
 const TWO_WORD_MASCOT =

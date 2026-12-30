@@ -47,7 +47,7 @@ export default function MethodologyPage() {
         <p>These are rough round numbers, not measurements. &ldquo;Margin spread&rdquo; is one standard deviation.</p>
       </Block>
       <Block title="Player projections">
-        <p>The projected average weights recent games more: a game eight back counts half as much as the latest. The chance of going over a line comes from how much the player&apos;s own results vary.</p>
+        <p>The projected average weights recent games more: a game eight back counts half as much as the latest. The chance of going over a line comes from how much the player&apos;s own results vary. It uses about ten games and skips any where the player recorded nothing, which can hide a rare true zero.</p>
       </Block>
       <Block title="Reading the 80% ranges">
         <p>On scores and player stats, the range covers about 8 in 10 outcomes if the model is right. On probabilities, it shows how much the estimate could move because so few games are available.</p>
@@ -55,6 +55,7 @@ export default function MethodologyPage() {
       </Block>
       <Block title="Your results">
         <p>Return on stakes is profit divided by settled stakes, with pushes included. Value against closing odds compares the price you took with the last price before the game. Win rates over a few dozen bets are mostly luck.</p>
+        <p>The winning and losing groups need at least five settled bets each. &ldquo;Probably more than luck&rdquo; means the 80% range of your win rate doesn&apos;t reach the rate you needed to break even. With many groups, one or two can still get there by chance.</p>
       </Block>
       <Block title="Staying in control">
         <p>Most people who bet lose money over time. Set a limit before you start and never chase losses. In the US, free and confidential help is available at 1-800-GAMBLER.</p>

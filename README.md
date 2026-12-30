@@ -38,11 +38,11 @@ Vercel publishes the `main` branch as your main site. Other branches get their o
 | Games | Matchups with projections, 80% ranges, recent form and every book's prices |
 | Props | Player history, hit rates and projections, with search |
 | Odds | Side-by-side moneyline, spread and total prices |
-| Bets | Scan a photo of a bet slip or add bets by hand, settle, edit and delete bets; see profit, win rate and closing line value; back up and restore |
+| Bets | Scan a photo of a bet slip or add bets by hand, including parlays pick by pick; set a spending limit; see profit, win rate and where you win and lose; back up, restore and sync |
 | Calculator | Implied probability, the book's margin and expected value |
 | Methods | How each number is calculated and its limits |
 
-Bets are stored only in the browser you use. They don't sync between devices, so save a backup from the Bets page.
+Bets are stored in the browser you use, so save a backup from the Bets page. They sync between devices once you [turn on sync](#turning-on-sync).
 
 ## Commands
 
@@ -68,7 +68,20 @@ Each league refreshes at most once a day, when someone first visits after 15:00 
 
 Props come from [SportsGameOdds](https://sportsgameodds.com), which also has a free plan. Add `SPORTSGAMEODDS_API_KEY` in the same place, then redeploy. Without it, the Props page is hidden. Each league is downloaded at most once a day, after 17:00 UTC, and only for games starting soon, to fit 2,500 games a month. College basketball is limited to 15 games a day.
 
-The same key settles tracked bets from final scores, the morning after each game. Only days with open bets are downloaded. College basketball and parlays are settled by hand.
+The same key settles tracked bets from final scores, the morning after each game. Only days with open bets are downloaded. College basketball is settled by hand.
+
+A player's recent games load only when someone chooses "Show recent games". Each lookup uses up to 12 of the monthly allowance and is kept for two days.
+
+## Turning on sync
+
+Sync needs a small online database. Without one, the app hides it.
+
+1. In Vercel, open the project, then **Storage**, and create an **Upstash for Redis** database on the free plan.
+2. Connect it to the project for **Production**. Vercel adds `KV_REST_API_URL` and `KV_REST_API_TOKEN` for you.
+3. Redeploy.
+4. On the Bets page, select **Turn on sync**, then enter the code on your other device.
+
+There are no accounts. The code encrypts the bets before they leave the device, so the database holds only unreadable text. Copies unused for 400 days are deleted.
 
 ## Adding another data source
 

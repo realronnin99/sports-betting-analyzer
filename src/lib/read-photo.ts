@@ -1,5 +1,7 @@
 "use client";
 
+import { isTailgate } from "./slip";
+
 /** Reads the text in a photo of a bet slip. Everything happens on this device. */
 const MAX_PIXELS = 6_000_000;
 
@@ -59,7 +61,7 @@ async function prepare(file: File): Promise<HTMLCanvasElement> {
   return canvas;
 }
 
-export async function readPhoto(file: File, onProgress: (fraction: number) => void): Promise<string> {
+export async function readPhoto(file: File, onProgress: (fraction: number) => void): Promise<{ text: string; sparse: string }> {
   const [{ createWorker, PSM }, canvas] = await Promise.all([import("tesseract.js"), prepare(file)]);
   const worker = await createWorker("eng", 1, {
     workerPath: "/ocr/worker.min.js",
@@ -71,7 +73,11 @@ export async function readPhoto(file: File, onProgress: (fraction: number) => vo
   try {
     // One column of text, so a price stays on the same line as its pick.
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_COLUMN });
-    return (await worker.recognize(canvas)).data.text;
+    const { text } = (await worker.recognize(canvas)).data;
+    if (!isTailgate(text)) return { text, sparse: "" };
+    // Its team names are scattered around the score, which needs another look.
+    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+    return { text, sparse: (await worker.recognize(canvas)).data.text };
   } finally {
     await worker.terminate();
   }

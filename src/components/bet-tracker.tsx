@@ -14,7 +14,10 @@ import { formatAmerican, profitOnWin } from "@/lib/odds";
 import type { Bet, BetResult, LeagueId } from "@/lib/types";
 import { BetForm } from "./bet-form";
 import { BetStats } from "./bet-stats";
+import { Insights } from "./insights";
+import { LimitCard } from "./limit-card";
 import { ProfitChart } from "./profit-chart";
+import { SyncCard } from "./sync-card";
 import { Empty, LeagueTag, Loading, Section } from "./ui";
 
 const RESULT = {
@@ -44,7 +47,7 @@ async function loadDay(league: LeagueId, day: string): Promise<GameResult[] | nu
   }
 }
 
-export function BetTracker({ autoSettle }: { autoSettle: boolean }) {
+export function BetTracker({ autoSettle, canSync }: { autoSettle: boolean; canSync: boolean }) {
   const own = useBets();
   const router = useRouter();
   const draft = parseDraft(useSearchParams());
@@ -66,7 +69,8 @@ export function BetTracker({ autoSettle }: { autoSettle: boolean }) {
     };
     settleBets(own, Date.now(), load).then((settled) => {
       if (!current || !settled.length) return;
-      const saved = settled.filter(saveBet);
+      const saved = settled.filter(saveBet).filter((b) => b.result !== "pending");
+      if (settled.every((b) => b.result === "pending")) return;
       setMessage(saved.length ? `Results are in: ${saved.map((b) => `${b.selection} ${RESULT[b.result].label.toLowerCase()}`).join(", ")}.` : SAVE_FAILED);
     });
     return () => { current = false; };
@@ -129,15 +133,17 @@ export function BetTracker({ autoSettle }: { autoSettle: boolean }) {
       {isSample ? <p className="mb-4 rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">These bets are invented to show how tracking looks. They never mix with yours.</p> : null}
 
       {!bets.length ? (
-        <Empty title="No bets yet">Add one here, or select a price on the Odds page.</Empty>
+        <><Empty title="No bets yet">Add one here, or select a price on the Odds page.</Empty><LimitCard /></>
       ) : (
         <>
           <BetStats bets={bets} />
+          {isSample ? null : <LimitCard />}
           {points.length ? (
             <Section title="Running profit" note={points.length < 100 ? `Only ${points.length} settled ${points.length === 1 ? "bet" : "bets"}, so luck explains most of this.` : undefined}>
               <div className="card p-4"><ProfitChart points={points} /></div>
             </Section>
           ) : null}
+          <Insights bets={bets} />
           {points.length ? (
             <Section title="Breakdown">
               <div className="grid gap-4 md:grid-cols-2">
@@ -146,7 +152,7 @@ export function BetTracker({ autoSettle }: { autoSettle: boolean }) {
               </div>
             </Section>
           ) : null}
-          <Section title="Bet history" note={autoSettle && !isSample ? "Straight bets and most over/under props settle themselves the morning after the game. Settle parlays and college basketball yourself, and check results against your sportsbook." : undefined} action={
+          <Section title="Bet history" note={autoSettle && !isSample ? "Most bets settle themselves the morning after the game, including each pick in a parlay. Settle college basketball yourself, and check results against your sportsbook." : undefined} action={
             <select aria-label="Filter by result" className="field w-32!" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
               <option value="all">All results</option><option value="pending">Open</option><option value="won">Won</option><option value="lost">Lost</option><option value="push">Push</option>
             </select>
@@ -160,7 +166,8 @@ export function BetTracker({ autoSettle }: { autoSettle: boolean }) {
         </>
       )}
 
-      <Section title="Backup" note="Your bets are saved only in this browser. Clearing its data deletes them, so keep a backup.">
+      {canSync ? <SyncCard /> : null}
+      <Section title="Backup" note={canSync ? "A copy you keep yourself, in case a device or sync code is lost." : "Your bets are saved only in this browser. Clearing its data deletes them, so keep a backup."}>
         <div className="flex flex-wrap gap-3">
           <button type="button" className="btn" disabled={!own.length} onClick={() => download("linescope-bets.json", JSON.stringify(own, null, 2), "application/json")}><Download className="size-4" aria-hidden="true" />Save backup</button>
           <button type="button" className="btn" disabled={!own.length} onClick={() => download("linescope-bets.csv", betsToCsv(own), "text/csv")}><Download className="size-4" aria-hidden="true" />Spreadsheet (CSV)</button>
@@ -204,7 +211,7 @@ function BetRow({ bet, readOnly, onSettle, onEdit, onDelete }: {
         <div className="min-w-0">
           <p className="font-medium break-words">{bet.selection} <span className="tabular-nums">{formatAmerican(bet.odds)}</span></p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-            <LeagueTag league={bet.league} /><span>{bet.event}</span><span>{bet.market}</span>{bet.book ? <span>{bet.book}</span> : null}<span>{shortDate(bet.placedAt)}</span>
+            {bet.legs ? null : <LeagueTag league={bet.league} />}<span>{bet.event}</span><span>{bet.market}</span>{bet.book ? <span>{bet.book}</span> : null}<span>{shortDate(bet.placedAt)}</span>
             {bet.settledBy === "app" ? <span title="Settled from the final score">Auto</span> : null}
             {bet.fromSampleData ? <span className="rounded bg-warn-soft px-1.5 py-0.5 text-warn">Sample</span> : null}
           </p>
@@ -214,6 +221,20 @@ function BetRow({ bet, readOnly, onSettle, onEdit, onDelete }: {
           <p className="mt-1 text-xs tabular-nums text-muted">{bet.result !== "pending" ? `${money(profit, true)} on ${money(bet.stake)}` : `${money(bet.stake)} to win ${money(profitOnWin(bet.odds, bet.stake))}`}</p>
         </div>
       </div>
+      {bet.legs ? (
+        <ul aria-label="Picks" className="mt-3 grid gap-2 border-l-2 border-line pl-3">
+          {bet.legs.map((leg, i) => {
+            const r = RESULT[leg.result];
+            return (
+              <li key={i} className="flex items-start justify-between gap-4 text-sm">
+                <span className="min-w-0 break-words">{leg.selection}<span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-muted"><LeagueTag league={leg.league} />{leg.event ? <span>{leg.event}</span> : null}</span></span>
+                <span className={`flex shrink-0 items-center gap-1 text-xs font-medium ${r.style}`}>{r.icon ? <r.icon className="size-3.5" aria-hidden="true" /> : null}{r.label}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      {bet.legs && bet.result === "pending" && bet.legs.every((l) => l.result === "won" || l.result === "push") ? <p className="mt-2 text-sm text-warn">A pushed pick changes the payout. Check it with your sportsbook, then edit the odds and set the result.</p> : null}
       {!readOnly ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {bet.result === "pending" ? (["won", "lost", "push"] as const).map((r) => (

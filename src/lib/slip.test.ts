@@ -53,6 +53,30 @@ describe("parseSlip", () => {
   it("keeps part-of-game bets apart from full-game ones", () => {
     expect(slip("KC Chiefs -1.5 -110", "Spread - 1st Half", "BUF Bills @ KC Chiefs").selection).toBe("KC Chiefs -1.5 (Spread - 1st Half)");
   });
+  it("reads a Tailgate position, fixing the reader's usual mistakes", () => {
+    const text = ["20:14 all =", "Someone12", "@Handle97", "0 Followers 16 Following", "MY STATS", "+$17.74 >", "$$ Pro Basketball", "fon] ® Q110:45 MEM", "Sa 4-3", "\"« Y Someone12", "[1] Open Position",
+      "CAS Stephon Castle Over 14.5 Points", "$3717 @ -194 = $54.86", "Odds -194 > --", "Vat $24.42", "What cashing out pays now, after fees*", "Buy More Sell"].join("\n");
+    const r = parseSlip(text);
+    expect(r).toMatchObject({ league: "nba", market: "Player prop", selection: "Stephon Castle Over 14.5 Points", stake: 37.17, odds: -210, result: "pending", book: "Tailgate", missing: [] });
+    expect(r.notes[0]).toMatch(/shows −194.*−210/);
+    expect(r.event?.split(" @ ").sort()).toEqual(["MEM", "SAS"]);
+    const sparse = "Pro Basketball\nSAS\n4-3\nSa\nMem\nSomeone12\nOpen Position";
+    expect(parseSlip(text, sparse).event).toBe("SAS @ MEM");
+    // No repair that makes the sum work: leave the stake out
+    expect(parseSlip(text.replace("$3717", "$91")).missing).toEqual(["stake"]);
+  });
+  it("splits a parlay into picks with their own games", () => {
+    const r = slip("3 Pick Parlay +595", "Boston Celtics", "Moneyline", "BOS Celtics @ NY Knicks", "Josh Allen 250+", "Passing Yards", "BUF Bills @ KC Chiefs", "Over 6.5", "Total Goals", "NY Rangers @ BOS Bruins", "Wager: $10.00 To Pay: $69.50");
+    expect(r.legs).toEqual([
+      { league: "nba", market: "Moneyline", selection: "Boston Celtics", event: "BOS Celtics @ NY Knicks", result: "pending" },
+      { league: "nfl", market: "Player prop", selection: "Josh Allen 250+, Passing Yards", event: "BUF Bills @ KC Chiefs", result: "pending" },
+      { league: "nhl", market: "Total", selection: "Over 6.5", event: "NY Rangers @ BOS Bruins", result: "pending" },
+    ]);
+    expect(r.notes).toEqual([]);
+    const same = slip("Same Game Parlay", "4 Picks", "+850", "BUF Bills @ KC Chiefs", "Josh Allen 250+", "Passing Yards", "KC Chiefs ML", "Wager: $5.00 To Pay: $47.50");
+    expect(same.legs?.map((l) => [l.selection, l.event])).toEqual([["Josh Allen 250+, Passing Yards", "BUF Bills @ KC Chiefs"], ["KC Chiefs ML", "BUF Bills @ KC Chiefs"]]);
+    expect(same.notes[0]).toMatch(/4 picks, but 2 were found/);
+  });
   it("copes with long junk", () => {
     const start = Date.now();
     parseSlip("a @ b vs c ".repeat(5000));
