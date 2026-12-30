@@ -140,7 +140,7 @@ export function BetTracker({ autoSettle, hasPrices, canSync, canProve }: { autoS
             </Section>
           ) : null}
           <Section title="Bet history" note={autoSettle && !isSample ? "Most bets settle themselves the morning after the game, including each pick in a parlay. Settle college basketball yourself, and check results against your sportsbook." : undefined} action={
-            <select aria-label="Filter by result" className="field w-32!" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+            <select aria-label="Filter by result" className="field w-36! shrink-0" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
               <option value="all">All results</option><option value="pending">Open</option><option value="won">Won</option><option value="lost">Lost</option><option value="push">Push</option>
             </select>
           }>
