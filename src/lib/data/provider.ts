@@ -31,6 +31,8 @@ export interface SportsDataProvider {
   status?(): Promise<DataStatus>;
   /** A prop's recent results, most recent first. Left out when they come with the prop itself. */
   playerLog?(propId: string): Promise<PlayerGameLog[]>;
+  /** When the next price check for a league is due. */
+  nextPriceCheck?(league: LeagueId): Promise<string>;
   /** Finished games on one sports day, for settling tracked bets. */
   results?(league: LeagueId, day: string): Promise<GameResult[]>;
   /** When a league's player props were last downloaded. */

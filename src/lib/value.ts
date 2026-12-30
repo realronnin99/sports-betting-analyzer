@@ -18,6 +18,8 @@ export const RECORD_STAKE = 10;
 /** The average is least reliable for big favorites and long shots. */
 const MAX_ABS_ODDS = 250;
 const HOURS_AHEAD = 24;
+/** An old price that looks good has usually just been left behind by the market. */
+export const MAX_PRICE_AGE_HOURS = 8;
 /** Sample games never start sooner than tomorrow. */
 export const SAMPLE_HOURS_AHEAD = 48;
 const MAX_RECORD = 1000;
@@ -58,30 +60,52 @@ function edgeFor(quotes: TwoWay[], side: "a" | "b") {
   return { best, fair, edge: expectedValue(fair, best[side]), otherBooks: others.length };
 }
 
-/** The best-priced bets on games starting soon, at most one per game. */
-export function findValue(games: GameDetail[], now: number, hoursAhead = HOURS_AHEAD): ValuePick[] {
-  return games
-    .flatMap(({ game, odds }): ValuePick[] => {
-      const wait = Date.parse(game.startsAt) - now;
-      if (!VALUE_LEAGUES.includes(game.league) || !(wait > 0 && wait <= hoursAhead * 3_600_000)) return [];
-      const picks = MARKET_KEYS.flatMap((key) => {
-        const quotes = gameMarket(odds, key);
-        return [...new Set(quotes.map((q) => q.line))].flatMap((line) => (["a", "b"] as const).flatMap((side): ValuePick[] => {
-          const found = edgeFor(quotes.filter((q) => q.line === line), side);
-          if (!found || found.edge < MIN_EDGE || found.edge > MAX_EDGE || Math.abs(found.best[side]) > MAX_ABS_ODDS) return [];
-          const team = side === "a" ? game.home : game.away;
-          return [{
-            id: game.id, league: game.league, event: `${game.away.abbr} @ ${game.home.abbr}`, startsAt: game.startsAt,
-            market: MARKET[key], selection: selectionText(game, key, side, line),
-            team: key === "total" ? null : { abbr: team.abbr, colors: teamColors(team) },
-            book: found.best.bookName, odds: found.best[side], fairOdds: decimalToAmerican(1 / found.fair), otherBooks: found.otherBooks, edge: found.edge,
-          }];
-        }));
-      });
-      return picks.sort((x, y) => y.edge - x.edge).slice(0, 1);
-    })
-    .sort((x, y) => y.edge - x.edge || x.id.localeCompare(y.id))
-    .slice(0, MAX_PICKS);
+/** Best-priced bets on one game, best first. `compared` is false when too few books share a line. */
+function gamePicks({ game, odds }: GameDetail): { picks: ValuePick[]; compared: boolean } {
+  let compared = false;
+  const picks = MARKET_KEYS.flatMap((key) => {
+    const quotes = gameMarket(odds, key);
+    return [...new Set(quotes.map((q) => q.line))].flatMap((line) => (["a", "b"] as const).flatMap((side): ValuePick[] => {
+      const found = edgeFor(quotes.filter((q) => q.line === line), side);
+      if (!found) return [];
+      compared = true;
+      if (found.edge < MIN_EDGE || found.edge > MAX_EDGE || Math.abs(found.best[side]) > MAX_ABS_ODDS) return [];
+      const team = side === "a" ? game.home : game.away;
+      return [{
+        id: game.id, league: game.league, event: `${game.away.abbr} @ ${game.home.abbr}`, startsAt: game.startsAt,
+        market: MARKET[key], selection: selectionText(game, key, side, line),
+        team: key === "total" ? null : { abbr: team.abbr, colors: teamColors(team) },
+        book: found.best.bookName, odds: found.best[side], fairOdds: decimalToAmerican(1 / found.fair), otherBooks: found.otherBooks, edge: found.edge,
+      }];
+    }));
+  });
+  return { picks: picks.sort((x, y) => y.edge - x.edge), compared };
+}
+
+export interface ValueScan {
+  /** At most one per game. */
+  picks: ValuePick[];
+  /** Games with recent prices that were looked at. */
+  checked: number;
+  /** How many of those had too few books at the same line. */
+  thin: number;
+  /** Leagues with games soon whose prices are too old to judge. */
+  waiting: LeagueId[];
+}
+
+export function scanValue(games: GameDetail[], now: number, hoursAhead = HOURS_AHEAD): ValueScan {
+  const soon = games.filter(({ game }) => {
+    const wait = Date.parse(game.startsAt) - now;
+    return VALUE_LEAGUES.includes(game.league) && wait > 0 && wait <= hoursAhead * 3_600_000;
+  });
+  const isRecent = (d: GameDetail) => !d.pricesAt || now - Date.parse(d.pricesAt) <= MAX_PRICE_AGE_HOURS * 3_600_000;
+  const recent = soon.filter(isRecent).map(gamePicks);
+  return {
+    picks: recent.flatMap((g) => g.picks.slice(0, 1)).sort((x, y) => y.edge - x.edge || x.id.localeCompare(y.id)).slice(0, MAX_PICKS),
+    checked: recent.length,
+    thin: recent.filter((g) => !g.compared).length,
+    waiting: VALUE_LEAGUES.filter((l) => soon.some((d) => d.game.league === l && !isRecent(d))),
+  };
 }
 
 /**

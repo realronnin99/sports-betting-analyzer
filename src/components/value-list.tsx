@@ -2,15 +2,37 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { trackHref } from "@/lib/bet-link";
 import { pct } from "@/lib/format";
+import { LEAGUES } from "@/lib/leagues";
 import { formatAmerican } from "@/lib/odds";
-import type { ValuePick } from "@/lib/value";
+import type { LeagueId } from "@/lib/types";
+import type { ValueScan } from "@/lib/value";
 import { LocalTime } from "./local-time";
 import { TeamBadge } from "./team";
 import { LeagueTag, MoreLink, Section } from "./ui";
 import { ValueRecordStrip } from "./value-record";
 
+const count = (n: number) => `${n} ${n === 1 ? "game" : "games"}`;
+
+/** Says why the list is empty, instead of always claiming the books agree. */
+function emptyReason({ checked, thin, waiting }: ValueScan): { title: string; text: string } {
+  if (!checked && waiting.length) return { title: "Waiting for fresh prices", text: "Prices are checked a few hours before games, when more books have posted. Older ones can't be trusted." };
+  if (!checked) return { title: "No games in the next 24 hours", text: "This covers the NFL, NBA, MLB and NHL." };
+  if (thin === checked) return { title: "Not enough prices to compare", text: `Too few books have posted the same bets for ${checked === 1 ? "the one game" : `the ${count(checked)}`} coming up.` };
+  return {
+    title: "No standout prices right now",
+    text: `Checked ${count(checked)}. ${thin ? `${thin} didn't have enough books to compare, and on the rest the books mostly agree.` : "The books mostly agree."} Skipping a day is fine.`,
+  };
+}
+
 /** Today's prices that beat the other books. The record is only kept for real prices. */
-export function ValueList({ picks, isSimulated, canGrade }: { picks: ValuePick[]; isSimulated: boolean; canGrade: boolean }) {
+export function ValueList({ scan, nextChecks, isSimulated, canGrade }: {
+  scan: ValueScan;
+  nextChecks: { league: LeagueId; at?: string }[];
+  isSimulated: boolean;
+  canGrade: boolean;
+}) {
+  const { picks } = scan;
+  const empty = emptyReason(scan);
   return (
     <Section title="Best value today" action={<MoreLink href="/value#how">How it works</MoreLink>} note="Where one book pays clearly more than the others. A better price, not a prediction.">
       <div className="card overflow-hidden">
@@ -40,11 +62,16 @@ export function ValueList({ picks, isSimulated, canGrade }: { picks: ValuePick[]
           </ul>
         ) : (
           <div className="px-4 py-6 text-center">
-            <p className="font-medium">No standout prices right now</p>
-            <p className="mt-1 text-sm text-muted">The books mostly agree on games in the next 24 hours. That&apos;s normal, and skipping a day is fine.</p>
+            <p className="font-medium">{empty.title}</p>
+            <p className="mt-1 text-sm text-muted">{empty.text}</p>
           </div>
         )}
-        {picks.length ? <p className="border-t border-line px-4 py-2.5 text-xs leading-relaxed text-muted">{isSimulated ? "Simulated prices, so these aren't real bets and no record is kept." : "Prices are checked once a day and may have moved. If the book now pays less than the fair price, the value is gone."}</p> : null}
+        {picks.length ? <p className="border-t border-line px-4 py-2.5 text-xs leading-relaxed text-muted">{isSimulated ? "Simulated prices, so these aren't real bets and no record is kept." : "Prices are checked once a day, a few hours before games, and may have moved. If the book now pays less than the fair price, the value is gone."}</p> : null}
+        {nextChecks.length ? (
+          <ul aria-label="Next price checks" className="grid gap-1 border-t border-line px-4 py-2.5 text-xs text-muted">
+            {nextChecks.map(({ league, at }) => <li key={league}>{LEAGUES[league].label}: {at ? <>new prices from <LocalTime iso={at} /></> : "new prices later today"}</li>)}
+          </ul>
+        ) : null}
         {isSimulated ? null : <ValueRecordStrip picks={picks} canGrade={canGrade} />}
       </div>
     </Section>

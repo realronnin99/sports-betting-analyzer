@@ -13,12 +13,14 @@ import { pct, signed } from "@/lib/format";
 import { compare, consensus, gameMarket } from "@/lib/market";
 import { projectDetail } from "@/lib/model/game";
 import { teamColors } from "@/lib/team-colors";
-import { findValue, SAMPLE_HOURS_AHEAD } from "@/lib/value";
+import { SAMPLE_HOURS_AHEAD, scanValue } from "@/lib/value";
 
 async function Slate() {
   const provider = await getRequestProvider();
   const games = await provider.listGames();
   const { isSimulated, hasProps } = provider.info;
+  const scan = scanValue(games, new Date().getTime(), isSimulated ? SAMPLE_HOURS_AHEAD : undefined);
+  const nextChecks = await Promise.all(scan.waiting.map(async (league) => ({ league, at: await provider.nextPriceCheck?.(league) })));
 
   const gaps = games
     .flatMap((d) => {
@@ -33,7 +35,7 @@ async function Slate() {
 
   return (
     <>
-      <ValueList picks={findValue(games, new Date().getTime(), isSimulated ? SAMPLE_HOURS_AHEAD : undefined)} isSimulated={isSimulated} canGrade={Boolean(provider.results) && hasProps} />
+      <ValueList scan={scan} nextChecks={nextChecks} isSimulated={isSimulated} canGrade={Boolean(provider.results) && hasProps} />
       <Section title="Next up" action={<MoreLink href="/games">All games</MoreLink>}>
         <div className="grid gap-4 md:grid-cols-2">
           {games.slice(0, 6).map((d) => <GameCard key={d.game.id} detail={d} />)}
