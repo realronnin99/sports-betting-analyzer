@@ -11,9 +11,9 @@ import { THEME_SCRIPT } from "@/lib/themes";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "LineScope", template: "%s · LineScope" },
+  title: { default: "BetOrbit", template: "%s · BetOrbit" },
   description: "Sports odds comparison, projections with uncertainty, and bet tracking.",
-  appleWebApp: { capable: true, title: "LineScope", statusBarStyle: "black" },
+  appleWebApp: { capable: true, title: "BetOrbit", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = { themeColor: "#080e0c", viewportFit: "cover" };

@@ -1,4 +1,4 @@
-# LineScope: sports betting analytics
+# BetOrbit: sports betting analytics
 
 A mobile-friendly dashboard for comparing odds, studying matchups and player props, and tracking bets across the NFL, NBA, MLB, NHL, and college football and basketball.
 

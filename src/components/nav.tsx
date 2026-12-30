@@ -3,6 +3,7 @@
 import { BookOpen, Calculator, CalendarDays, LayoutDashboard, Scale, UserRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Logo } from "./logo";
 import { LinkHint } from "./link-hint";
 
 const MAIN = [
@@ -27,11 +28,8 @@ export function SideNav({ hasProps }: NavProps) {
   return (
     <nav aria-label="Main" className="fixed inset-y-0 left-0 z-30 hidden w-20 flex-col gap-1 border-r border-line bg-card/85 px-2 backdrop-blur-lg pt-[calc(1rem+env(safe-area-inset-top))] md:flex lg:w-56 lg:px-3">
       <Link href="/" className="mb-4 flex min-h-11 items-center justify-center gap-2.5 text-lg font-semibold lg:justify-start lg:px-2">
-        <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden="true">
-          <rect width="32" height="32" rx="7" className="fill-accent-soft" />
-          <path d="M7 21l6-7 5 4 7-9" fill="none" className="stroke-accent" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <span className="sr-only lg:not-sr-only">LineScope</span>
+        <Logo />
+        <span className="sr-only lg:not-sr-only">BetOrbit</span>
       </Link>
       {[...visible(MAIN, hasProps), ...EXTRA].map(({ href, label, icon: Icon }) => {
         const active = isActive(path, href);
