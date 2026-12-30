@@ -72,6 +72,7 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
       });
       setLegs(r.legs ?? []);
       setErrors({});
+      setWarned(false);
       setPasting(false);
     }
     setReview(r);
@@ -117,9 +118,11 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
       closingBy: byApp && sameBet ? "app" : undefined,
       fromSampleData: initial?.fromSampleData,
     };
-    if (!existing && !warned && bets?.some((b) => isRepeat(bet, b))) {
+    const repeats = existing || warned ? [] : bets?.filter((b) => isRepeat(bet, b)) ?? [];
+    if (repeats.length) {
       setWarned(true);
-      return setErrors({ form: "You already have this exact bet open. If you placed it twice, choose Add bet again." });
+      const settled = repeats.every((b) => b.result !== "pending");
+      return setErrors({ form: `${settled ? `This exact bet is already in your history as ${{ won: "won", lost: "lost", push: "a push", pending: "" }[repeats[0].result]}.` : "You already have this exact bet open."} If you placed it twice, choose Add bet again.` });
     }
     const problem = onSave(bet);
     if (!problem) absorbDoubleTap();

@@ -18,9 +18,9 @@ const DAY = 86_400_000;
 export const isOverdue = (bet: Bet, now: number): boolean =>
   bet.result === "pending" && now - Date.parse(bet.startsAt ?? bet.placedAt) > (bet.startsAt ? 2 : 9) * DAY;
 
-/** The same open bet entered twice, as when a slip is scanned again. */
+/** The same bet entered twice, as when a slip is scanned again. Settled ones count for two weeks, since a game that's over is easy to scan again. */
 export const isRepeat = (a: Bet, b: Bet): boolean =>
-  b.result === "pending" && a.id !== b.id && a.league === b.league && a.market === b.market && a.odds === b.odds && a.stake === b.stake && a.book === b.book &&
+  (b.result === "pending" || Math.abs(Date.parse(a.placedAt) - Date.parse(b.placedAt)) < 14 * DAY) && a.id !== b.id && a.league === b.league && a.market === b.market && a.odds === b.odds && a.stake === b.stake && a.book === b.book &&
   a.event === b.event && a.selection === b.selection && (a.legs ?? []).map((l) => l.selection).join("|") === (b.legs ?? []).map((l) => l.selection).join("|");
 
 export interface BetSummary {

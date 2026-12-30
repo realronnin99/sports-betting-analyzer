@@ -10,10 +10,14 @@ describe("launch safeguards", () => {
   it("never shows an estimate as certain", () => {
     expect([1, 0.996, 0.99, 0.5, 0.01, 0.004, 0].map(chance)).toEqual([">99%", ">99%", "99%", "50%", "1%", "<1%", "<1%"]);
   });
-  it("spots the same open bet entered twice, but not a similar one", () => {
+  it("spots the same bet entered twice, but not a similar one", () => {
     expect(isRepeat(bet({ id: "b" }), bet())).toBe(true);
     expect(isRepeat(bet(), bet())).toBe(false);
-    for (const x of [{ stake: 25 }, { odds: -105 }, { result: "won" as const }, { book: "" }, { selection: "BOS +3" }]) expect(isRepeat(bet({ id: "b" }), bet(x))).toBe(false);
+    for (const x of [{ stake: 25 }, { odds: -105 }, { book: "" }, { selection: "BOS +3" }]) expect(isRepeat(bet({ id: "b" }), bet(x))).toBe(false);
+    const again = bet({ id: "b", placedAt: "2026-12-30T00:00:00Z" });
+    expect(isRepeat(again, bet({ result: "won" }))).toBe(true);
+    expect(isRepeat(again, bet({ result: "won", placedAt: "2026-12-10T00:00:00Z" }))).toBe(false);
+    expect(isRepeat(again, bet({ placedAt: "2026-12-10T00:00:00Z" }))).toBe(true);
     const leg = (selection: string) => ({ league: "nba" as const, event: "", market: "Moneyline" as const, selection, result: "pending" as const });
     expect(isRepeat(bet({ id: "b", legs: [leg("BOS"), leg("LAL")] }), bet({ legs: [leg("BOS"), leg("DEN")] }))).toBe(false);
   });
