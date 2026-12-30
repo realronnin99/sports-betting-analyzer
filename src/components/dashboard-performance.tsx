@@ -9,6 +9,7 @@ import { LimitCard } from "./limit-card";
 import { OpenBets } from "./open-bets";
 import { ProfitChart } from "./profit-chart";
 import { MoreLink, Stat } from "./ui";
+import { LastWeek } from "./week-recap";
 
 /** Open bets until one has settled, then the full picture. */
 export function DashboardPerformance({ settle, prices }: Upkeep) {
@@ -52,6 +53,7 @@ export function DashboardPerformance({ settle, prices }: Upkeep) {
         <Stat label="Win rate" value={s.winRate === null ? "–" : pct(s.winRate, 1)} detail={s.breakEven === null ? "Only pushes so far" : `80% range ${pct(s.winRateRange.lo)}–${pct(s.winRateRange.hi)}; ${pct(s.breakEven, 1)} breaks even`} />
         <Stat label="Record" value={`${s.won}-${s.lost}${s.push ? `-${s.push}` : ""}`} detail={`${s.pending} open, ${money(s.openStake)} at stake`} />
       </div>
+      <LastWeek bets={bets} />
       <div className="mt-3"><OpenBets bets={bets} stake={s.openStake} /></div>
       <LimitCard compact />
     </section>
