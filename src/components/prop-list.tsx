@@ -49,16 +49,20 @@ export function PropList({ rows, searchable = false }: { rows: PropRow[]; search
                 <LeagueTag league={r.league} />
               </div>
               <p className="mt-3 flex items-baseline justify-between gap-3 text-sm"><span>{r.stat}</span> <strong className="text-2xl font-semibold tabular-nums">{r.line ?? "no line"}</strong></p>
-              <dl className="mt-3 grid gap-1.5 border-t border-line pt-3 text-sm">
+              {r.projection === null && r.best ? (
+                <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                  {(["over", "under"] as const).map((side) => (
+                    <div key={side} className="rounded-xl border border-line bg-page/60 px-3 py-2">
+                      <dt className="text-xs text-muted">Best {side} <span className="tabular-nums">{r.best![side].line}</span></dt>
+                      <dd className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2"><strong className="text-base font-semibold tabular-nums">{formatAmerican(r.best![side].odds)}</strong> <span className="text-xs text-muted">{r.best![side].book}</span></dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
+              <dl className={`mt-3 grid gap-1.5 text-sm ${r.projection === null && r.best ? "" : "border-t border-line pt-3"}`}>
                 {r.projection !== null ? <div className="flex justify-between gap-3"><dt className="text-muted">Projected average</dt><dd className="tabular-nums">{r.projection.toFixed(1)}</dd></div> : null}
                 {r.modelOver ? <div className="flex justify-between gap-3"><dt className="text-muted">Model over (80% range)</dt><dd><Probability value={r.modelOver} /></dd></div> : null}
-                {r.projection === null && r.best ? (["over", "under"] as const).map((side) => (
-                  <div key={side} className="flex justify-between gap-3">
-                    <dt className="text-muted">Best {side}</dt>
-                    <dd className="text-right tabular-nums">{r.best![side].line} <strong>{formatAmerican(r.best![side].odds)}</strong> <span className="text-xs text-muted">{r.best![side].book}</span></dd>
-                  </div>
-                )) : null}
-                <div className="flex justify-between gap-3"><dt className="text-muted">Market over</dt><dd className="tabular-nums">{r.marketOver !== null ? pct(r.marketOver) : "–"}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted">Fair chance of over</dt><dd className="tabular-nums">{r.marketOver !== null ? pct(r.marketOver) : "–"}</dd></div>
                 {r.last10 ? <div className="flex justify-between gap-3"><dt className="text-muted">Over in last 10</dt><dd className="tabular-nums">{r.last10.overs} of {r.last10.decided}</dd></div> : null}
               </dl>
             </Link>

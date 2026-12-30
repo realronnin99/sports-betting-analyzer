@@ -6,7 +6,7 @@ import { LEAGUE_IDS, type GameDetail, type LeagueId } from "../../types";
 import type { SportsDataProvider } from "../provider";
 import { loadHistory, toLog } from "./history";
 import { loadProps, toMarkets } from "./props";
-import { once } from "./once";
+import { once, onceEverywhere } from "./once";
 import { priceWindow } from "./schedule";
 import { restAfterFailure } from "./rest";
 import { loadResults } from "./scores";
@@ -38,7 +38,7 @@ function apiKey(): string {
 async function loadStarts(league: LeagueId, now: Date): Promise<string[]> {
   const key = apiKey();
   try {
-    return await restAfterFailure(`schedule ${league}`, async () => {
+    return await once(`schedule ${league} ${sportsDay(now.getTime())}`, () => restAfterFailure(`schedule ${league}`, async () => {
       const response = await fetch(`https://api.the-odds-api.com/v4/sports/${SPORT_KEYS[league]}/events?${new URLSearchParams({ apiKey: key, dateFormat: "iso" })}`, {
         headers: { "x-schedule-day": sportsDay(now.getTime()) },
         cache: "force-cache",
@@ -48,7 +48,7 @@ async function loadStarts(league: LeagueId, now: Date): Promise<string[]> {
       const data: unknown = response.ok ? await response.json() : null;
       if (!Array.isArray(data)) throw new Error("No schedule");
       return data.flatMap((e) => (typeof e?.commence_time === "string" ? [e.commence_time as string] : []));
-    });
+    }));
   } catch {
     // Falls through: without a schedule, prices are checked at the usual morning time.
   }
@@ -83,7 +83,7 @@ async function loadClosing(league: LeagueId, markets: MarketKey[]): Promise<Game
 
 /** `headers` are part of the cache key: a new value means a new paid request instead of old odds. */
 async function requestOdds(league: LeagueId, markets: string, headers: Record<string, string>, now: Date, hoursAfterStart = 0): Promise<OddsSnapshot> {
-  const body = await once(`odds ${league} ${markets} ${JSON.stringify(headers)}`, () => downloadOdds(league, markets, headers));
+  const body = await onceEverywhere(`odds ${league} ${markets} ${JSON.stringify(headers)}`, () => downloadOdds(league, markets, headers));
   return mapOdds(league, body, now, hoursAfterStart);
 }
 

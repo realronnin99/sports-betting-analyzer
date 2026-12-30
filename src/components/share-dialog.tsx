@@ -50,10 +50,10 @@ export function ShareDialog({ bet, bets, week, onClose }: { bet: Bet | null; bet
         <button type="button" aria-label="Close" className="-mr-2 flex size-11 cursor-pointer items-center justify-center text-muted hover:text-ink" onClick={() => dialog.current?.close()}><X className="size-5" /></button>
       </div>
       {bet || week ? null : (
-        <div role="group" aria-label="Period" className="mt-3 grid grid-cols-2 rounded-lg border border-line p-1">
+        <div role="group" aria-label="Period" className="mt-3 grid grid-cols-2 rounded-xl border border-line p-1">
           {(Object.keys(PERIODS) as Period[]).map((p) => (
             <button key={p} type="button" aria-pressed={period === p} onClick={() => setPeriod(p)}
-              className={`min-h-11 cursor-pointer rounded-md text-sm font-medium ${period === p ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"}`}>{PERIODS[p]}</button>
+              className={`min-h-11 cursor-pointer rounded-lg text-sm font-medium ${period === p ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"}`}>{PERIODS[p]}</button>
           ))}
         </div>
       )}

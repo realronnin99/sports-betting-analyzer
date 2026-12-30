@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { deleteBet, importBets, parseBets, saveBet, useBets } from "@/lib/bet-store";
 import { parseDraft, type BetDraft } from "@/lib/bet-link";
-import { betProfit, betsToCsv, groupSummaries, profitHistory } from "@/lib/bets";
+import { betProfit, isOverdue, betsToCsv, groupSummaries, profitHistory } from "@/lib/bets";
 import { closingEdge } from "@/lib/closing";
 import { sampleBets } from "@/lib/data/sample/bets";
 import { localDate, money } from "@/lib/format";
@@ -96,10 +96,10 @@ export function BetTracker({ autoSettle, hasPrices, canSync, canProve }: { autoS
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Which bets to show" className="grid grid-cols-2 rounded-lg border border-line bg-card p-1">
+        <div role="group" aria-label="Which bets to show" className="grid grid-cols-2 rounded-xl border border-line bg-card p-1">
           {(["mine", "sample"] as const).map((v) => (
             <button key={v} type="button" aria-pressed={current === v} onClick={() => setView(v)}
-              className={`min-h-11 cursor-pointer rounded-md px-4 text-sm font-medium ${current === v ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"}`}>
+              className={`min-h-11 cursor-pointer rounded-lg px-4 text-sm font-medium ${current === v ? "bg-accent-soft text-accent" : "text-muted hover:text-ink"}`}>
               {v === "mine" ? `My bets (${own.length})` : "Examples"}
             </button>
           ))}
@@ -119,8 +119,12 @@ export function BetTracker({ autoSettle, hasPrices, canSync, canProve }: { autoS
           <BetStats bets={bets} />
           <ClosingCard bets={bets} />
           {isSample ? null : <LimitCard />}
-          {!isSample && points.length ? <p className="mt-3"><Link href="/bets/recap" className="btn w-full"><CalendarRange className="size-4" aria-hidden="true" />Weekly recap</Link></p> : null}
-          {isSample ? null : <p className="mt-3"><Link href="/bets/mirror" className="btn w-full"><FlipHorizontal2 className="size-4" aria-hidden="true" />Honest Mirror</Link></p>}
+          {isSample ? null : (
+            <div className="mt-3 flex gap-3">
+              {points.length ? <Link href="/bets/recap" className="btn flex-1 px-2!"><CalendarRange className="size-4 shrink-0" aria-hidden="true" />Weekly recap</Link> : null}
+              <Link href="/bets/mirror" className="btn flex-1 px-2!"><FlipHorizontal2 className="size-4 shrink-0" aria-hidden="true" />Honest Mirror</Link>
+            </div>
+          )}
           {points.length ? (
             <Section title="Running profit" action={isSample || !own.some((b) => b.result !== "pending" && !b.fromSampleData) ? undefined : <button type="button" className="btn" onClick={() => setSharing({ bet: null })}><Share className="size-4" aria-hidden="true" />Share</button>} note={points.length < 100 ? `Only ${points.length} settled ${points.length === 1 ? "bet" : "bets"}, so luck explains most of this.` : undefined}>
               <div className="card p-4"><ProfitChart points={points} /></div>
@@ -203,6 +207,7 @@ function BetRow({ bet, readOnly, onSettle, onEdit, onShare, onDelete }: {
         </ul>
       ) : null}
       {bet.legs && bet.result === "pending" && bet.legs.every((l) => l.result === "won" || l.result === "push") ? <p className="mt-2 text-sm text-warn">A pushed pick changes the payout. Check it with your sportsbook, then edit the odds and set the result.</p> : null}
+      {!readOnly && isOverdue(bet, now) ? <p className="mt-2 text-sm text-warn">No result found yet. If the game was postponed or canceled, check your sportsbook, then choose the result here.</p> : null}
       {!readOnly ? (
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {bet.result === "pending" ? (["won", "lost", "push"] as const).map((r) => (

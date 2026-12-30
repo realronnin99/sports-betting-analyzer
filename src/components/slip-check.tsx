@@ -51,7 +51,7 @@ export function SlipCheck() {
     const picks = (parlay ? picked : [fields]).map((p): CheckPick => ({ league: p.league, market: p.market, event: p.event.trim(), selection: p.selection.trim() }));
     setBusy(true);
     try {
-      const response = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ picks }) });
+      const response = await fetch("/api/check", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ picks }), signal: AbortSignal.timeout(40_000) });
       if (!response.ok) throw new Error(String(response.status));
       const { prices } = (await response.json()) as { prices: PickPrice[] };
       setChecked({ fields, legs: picked, picks, prices, odds, stake });

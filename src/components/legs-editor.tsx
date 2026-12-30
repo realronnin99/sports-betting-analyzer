@@ -11,7 +11,7 @@ export function LegsEditor({ legs, onChange, invalid, results = true }: { legs: 
     <fieldset className="grid min-w-0 gap-3">
       <legend className="mb-1.5 text-sm text-muted">Picks</legend>
       {legs.map((leg, i) => (
-        <div key={i} role="group" aria-label={`Pick ${i + 1}`} className="grid gap-2 rounded-lg border border-line p-3">
+        <div key={i} role="group" aria-label={`Pick ${i + 1}`} className="grid gap-2 rounded-xl border border-line p-3">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium">Pick {i + 1}</span>
             {legs.length > 2 ? <button type="button" aria-label={`Remove pick ${i + 1}`} className="-my-2 -mr-2 flex size-11 cursor-pointer items-center justify-center text-muted hover:text-loss" onClick={() => onChange(legs.filter((_, j) => j !== i))}><Trash2 className="size-4" /></button> : null}

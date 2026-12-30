@@ -56,16 +56,17 @@ export function OddsTable({ quotes, market, betMarket, sides, order = "ab", leag
                     <td key={q.bookId} className="px-0.5 py-2 text-center sm:px-1">
                       <Link
                         href={trackHref({ league, event, market: betMarket, selection: selection(side, line), book: q.bookName, odds: q[side], startsAt, fromSampleData: isSimulated })}
-                        aria-label={`${q.bookName}: ${selection(side, line)} at ${formatAmerican(q[side])}${isBest ? (market === "moneyline" ? ", best price" : ", best line") : ""}. Add to tracker.`}
                         className={`group relative flex min-h-16 flex-col items-center justify-center rounded-lg border text-sm tabular-nums ${
                           isBest ? "border-accent bg-accent-soft" : "border-line hover:border-muted"
                         }`}
                       >
+                        <span className="sr-only">{q.bookName}, {sides[side]} </span>
                         <span className={isBest ? "font-semibold text-accent" : ""}>
-                          {line !== undefined ? <span className="block text-ink sm:mr-1 sm:inline">{lineText(line)}</span> : null}
+                          {line !== undefined ? <span className="block text-ink sm:mr-1 sm:inline">{lineText(line)} </span> : null}
                           {formatAmerican(q[side])}
                         </span>
                         <span className="text-[11px] text-muted">{isBest ? (market === "moneyline" ? "Best" : "Best line") : pct(impliedProbability(q[side]))}</span>
+                        <span className="sr-only">. Add to tracker</span>
                         <Plus aria-hidden="true" className="absolute right-0.5 top-0.5 hidden size-3 text-muted group-hover:block" />
                       </Link>
                     </td>

@@ -12,7 +12,7 @@ import { PropList } from "@/components/prop-list";
 import { matchupTint, TeamBadge, WinBar } from "@/components/team";
 import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components/ui";
 import { getRequestProvider } from "@/lib/data/request";
-import { pct, shortDate, signed } from "@/lib/format";
+import { chance, pct, shortDate, signed } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
 import { compare, consensus, gameMarket, MARKET_KEYS } from "@/lib/market";
 import { homeCover, overTotal, projectDetail, teamForm } from "@/lib/model/game";
@@ -116,7 +116,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
                     <span>{label}: <strong><Probability value={gap.model} /></strong></span>
                     <span className="text-muted">{signed(gap.diff * 100, 1)} pts</span>
                   </div>
-                  <RangeBar label={label} range={gap.model} point={gap.model.p} min={0} max={1} format={(x) => pct(x)} marker={{ value: gap.market, label: "Market" }} />
+                  <RangeBar label={label} range={gap.model} point={gap.model.p} min={0} max={1} format={chance} marker={{ value: gap.market, label: "Market" }} />
                   <p className="mt-1 text-xs text-muted">{gap.withinUncertainty ? "Market is inside the model's range: no clear disagreement." : "Market is outside the model's range. Check what the model may be missing."}</p>
                 </div>
               ))}

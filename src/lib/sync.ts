@@ -17,7 +17,7 @@ const OFFLINE = "Couldn't reach sync. Your bets are safe here, and it'll try aga
 async function call(method: "GET" | "PUT" | "DELETE", keys: SyncKeys, body?: unknown) {
   let response: Response;
   try {
-    response = await fetch("/api/sync", { method, headers: { "x-sync-id": keys.id, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    response = await fetch("/api/sync", { method, headers: { "x-sync-id": keys.id, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(20_000) });
   } catch {
     throw new SyncError(OFFLINE);
   }

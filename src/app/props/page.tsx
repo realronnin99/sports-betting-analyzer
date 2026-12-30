@@ -17,7 +17,7 @@ async function Props({ searchParams }: { searchParams: PageProps<"/props">["sear
   let league = parseLeague((await searchParams).league);
   let props: PropMarket[] = [];
   let updated: string | undefined;
-  let problem = "";
+  let failed = false;
   try {
     if (league || isSimulated) props = await provider.listProps({ league });
     else {
@@ -30,18 +30,17 @@ async function Props({ searchParams }: { searchParams: PageProps<"/props">["sear
     }
     updated = league && (await provider.propsUpdatedAt?.(league));
   } catch (e) {
-    // Keep the league tabs usable, and say why: the owner may only have a phone to debug with.
-    console.error(e);
-    problem = e instanceof Error ? e.message : "Unknown error";
+    // Keep the league tabs usable. The reason is for the owner, in the host's logs.
+    console.error(e instanceof Error ? e.message : "Props request failed");
+    failed = true;
   }
   return (
     <>
       <LeagueTabs base="/props" current={league} all={isSimulated} />
       {updated ? <p className="mb-4 text-sm text-muted">Player prices as of <LocalTime iso={updated} />. Lines move often, so confirm with the sportsbook.</p> : null}
-      {problem ? (
+      {failed ? (
         <Empty title="Couldn't load these player props">
-          <p>Other leagues may still work.</p>
-          <p className="mt-2 break-words">Details: {problem}</p>
+          <p>The data source isn&apos;t answering right now. Try another league, or come back in a few minutes.</p>
         </Empty>
       ) : props.length ? <PropList key={league ?? "all"} rows={props.map(toPropRow)} searchable /> : <Empty title="No player props right now">Books usually post them within a day of the game. Try another league.</Empty>}
     </>

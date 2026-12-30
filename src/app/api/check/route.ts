@@ -1,11 +1,12 @@
+import { addressOf, isFlooding, readJson, tooMany } from "@/lib/data/guard";
 import { checkPicks } from "@/lib/data/check";
 import { getRequestProvider } from "@/lib/data/request";
 import { readPicks } from "@/lib/slip-check";
 
 /** Looks up today's prices for the picks on a slip. Nothing is stored. */
 export async function POST(request: Request) {
-  if (Number(request.headers.get("content-length")) > 20_000) return Response.json({ error: "Too large" }, { status: 413 });
-  const body = (await request.json().catch(() => null)) as { picks?: unknown } | null;
+  if (isFlooding(`check ${addressOf(request)}`, 30)) return tooMany();
+  const body = (await readJson(request, 20_000)) as { picks?: unknown } | null;
   const picks = readPicks(body?.picks);
   if (!picks) return Response.json({ error: "Bad request" }, { status: 400 });
   try {

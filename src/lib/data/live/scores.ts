@@ -1,7 +1,8 @@
 import { unstable_cache } from "next/cache";
 import { dayStart, isDayOver, MAX_DAYS_BACK, RESULT_LEAGUES, sportsDay, type GameResult } from "../../results";
 import type { LeagueId } from "../../types";
-import { once } from "./once";
+import { hasSpareGames } from "./budget";
+import { onceEverywhere } from "./once";
 import { leagueCode, nameFromId, obj, statLabel, text, type Json } from "./props-api";
 import { eventsOrThrow, propsKey, requestEvents } from "./sgo";
 
@@ -27,15 +28,20 @@ export function mapResults(data: unknown[]): GameResult[] {
   });
 }
 
+/** Recent days always load. Older ones wait when the month's allowance is running short. */
+const RECENT_DAYS = 3;
+
 async function download(league: LeagueId, day: string): Promise<GameResult[]> {
   const start = dayStart(day);
+  const limit = league === "ncaaf" ? 100 : 25;
+  if (day < sportsDay(Date.now() - RECENT_DAYS * 86_400_000) && !(await hasSpareGames(limit))) throw new Error(`Older ${league} results are paused to save this month's data`);
   const query = {
     leagueID: leagueCode(league),
     finalized: "true",
     startsAfter: new Date(start).toISOString(),
     startsBefore: new Date(start + 86_400_000).toISOString(),
   };
-  return mapResults(eventsOrThrow(league, await requestEvents(league, propsKey(), { ...query, limit: league === "ncaaf" ? "100" : "25" })));
+  return mapResults(eventsOrThrow(league, await requestEvents(league, propsKey(), { ...query, limit: String(limit) })));
 }
 
 /** A finished day never changes, so it's paid for once. `attempt` lets an empty day be tried again. */
@@ -46,8 +52,7 @@ export async function loadResults(league: LeagueId, day: string): Promise<GameRe
   // Bounds what a stranger's requests could use of the monthly allowance.
   const allowed = RESULT_LEAGUES.includes(league) && /^\d{4}-\d{2}-\d{2}$/.test(day) && isDayOver(day, now) && day >= sportsDay(now - MAX_DAYS_BACK * 86_400_000);
   if (!allowed) return [];
-  return once(`results ${league} ${day}`, async () => {
-    const games = await cached(league, day, "");
-    return games.length ? games : cached(league, day, `hour-${Math.floor(now / 3_600_000)}`);
-  });
+  const load = (attempt: string) => onceEverywhere(`results ${league} ${day} ${attempt}`, () => cached(league, day, attempt));
+  const games = await load("");
+  return games.length ? games : load(`hour-${Math.floor(now / 3_600_000)}`);
 }

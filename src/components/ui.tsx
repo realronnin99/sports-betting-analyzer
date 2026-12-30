@@ -3,7 +3,7 @@ import { LinkHint } from "./link-hint";
 import { LEAGUE_LIST } from "@/lib/leagues";
 import type { ProbabilityEstimate, Range } from "@/lib/model/game";
 import type { LeagueId } from "@/lib/types";
-import { pct } from "@/lib/format";
+import { chance, pct } from "@/lib/format";
 
 export function PageHeader({ title, action, children }: { title: string; action?: React.ReactNode; children?: React.ReactNode }) {
   return (
@@ -31,7 +31,7 @@ export function Section({ title, note, action, children }: { title: string; note
 
 export function MoreLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="flex min-h-11 shrink-0 items-center text-sm font-medium text-accent hover:underline">
+    <Link href={href} className="-my-2 flex min-h-11 shrink-0 items-center text-sm font-medium text-accent hover:underline">
       {children}
     </Link>
   );
@@ -108,11 +108,12 @@ export function RangeBar({ range, point, min, max, marker, format, label }: {
   );
 }
 
-/** Never show a model probability without its range. */
-export function Probability({ value }: { value: ProbabilityEstimate }) {
+/** Never show a model probability without its range. `counted` is for shares of past games, which can truly be 100%. */
+export function Probability({ value, counted = false }: { value: ProbabilityEstimate; counted?: boolean }) {
+  const show = counted ? pct : chance;
   return (
     <span className="tabular-nums">
-      {pct(value.p)} <span className="text-xs text-muted">({pct(value.lo)}–{pct(value.hi)})</span>
+      {show(value.p)} <span className="text-xs text-muted">({show(value.lo)}–{show(value.hi)})</span>
     </span>
   );
 }
