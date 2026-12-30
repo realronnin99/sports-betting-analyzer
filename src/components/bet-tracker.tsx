@@ -2,16 +2,16 @@
 
 import { Camera, Check, Download, Minus, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { deleteBet, importBets, parseBets, saveBet, useBets } from "@/lib/bet-store";
 import { parseDraft, type BetDraft } from "@/lib/bet-link";
 import { betProfit, betsToCsv, groupSummaries, profitHistory } from "@/lib/bets";
-import { settleBets, type GameResult } from "@/lib/results";
 import { sampleBets } from "@/lib/data/sample/bets";
 import { money, shortDate, signed } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
 import { formatAmerican, profitOnWin } from "@/lib/odds";
-import type { Bet, BetResult, LeagueId } from "@/lib/types";
+import type { Bet, BetResult } from "@/lib/types";
+import { useSettle } from "@/lib/use-settle";
 import { BetForm } from "./bet-form";
 import { BetStats } from "./bet-stats";
 import { Insights } from "./insights";
@@ -38,15 +38,6 @@ function download(name: string, text: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function loadDay(league: LeagueId, day: string): Promise<GameResult[] | null> {
-  try {
-    const response = await fetch(`/api/results?${new URLSearchParams({ league, day })}`);
-    return response.ok ? ((await response.json()) as { games: GameResult[] }).games : null;
-  } catch {
-    return null;
-  }
-}
-
 export function BetTracker({ autoSettle, canSync }: { autoSettle: boolean; canSync: boolean }) {
   const own = useBets();
   const router = useRouter();
@@ -57,24 +48,11 @@ export function BetTracker({ autoSettle, canSync }: { autoSettle: boolean; canSy
   const [message, setMessage] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const examples = useMemo(() => (own === null ? [] : sampleBets(new Date()).reverse()), [own]);
-  const checked = useRef(new Map<string, Promise<GameResult[] | null>>());
-  useEffect(() => {
-    if (!autoSettle || !own?.length) return;
-    let current = true;
-    const load = (league: LeagueId, day: string) => {
-      const key = `${league}|${day}`;
-      // Each day is asked for once per visit, even when it fails.
-      if (!checked.current.has(key)) checked.current.set(key, loadDay(league, day));
-      return checked.current.get(key)!;
-    };
-    settleBets(own, Date.now(), load).then((settled) => {
-      if (!current || !settled.length) return;
-      const saved = settled.filter(saveBet).filter((b) => b.result !== "pending");
-      if (settled.every((b) => b.result === "pending")) return;
-      setMessage(saved.length ? `Results are in: ${saved.map((b) => `${b.selection} ${RESULT[b.result].label.toLowerCase()}`).join(", ")}.` : SAVE_FAILED);
-    });
-    return () => { current = false; };
-  }, [autoSettle, own]);
+  useSettle(autoSettle, own, (settled) => {
+    const saved = settled.filter(saveBet).filter((b) => b.result !== "pending");
+    if (settled.every((b) => b.result === "pending")) return;
+    setMessage(saved.length ? `Results are in: ${saved.map((b) => `${b.selection} ${RESULT[b.result].label.toLowerCase()}`).join(", ")}.` : SAVE_FAILED);
+  });
   if (own === null) return <Loading />;
 
   const current = view ?? (own.length ? "mine" : "sample");

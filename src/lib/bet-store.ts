@@ -11,7 +11,7 @@ const listeners = new Set<() => void>();
 /** Called after changes made on this device, but not after changes that arrive by sync. */
 const localChange = new Set<() => void>();
 
-function createStore<T>(key: string, parse: (raw: string | null) => T) {
+export function createStore<T>(key: string, parse: (raw: string | null) => T) {
   let cache: { raw: string | null; value: T } = { raw: null, value: parse(null) };
   const read = (): T => {
     let raw: string | null = null;

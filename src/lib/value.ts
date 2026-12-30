@@ -1,0 +1,115 @@
+import { summarize, type BetSummary } from "./bets";
+import type { TeamColors } from "./color";
+import { gameMarket, MARKET_KEYS, type MarketKey, type TwoWay } from "./market";
+import { americanToDecimal, decimalToAmerican, expectedValue, formatLine, removeVig } from "./odds";
+import { MAX_DAYS_BACK } from "./results";
+import { mean } from "./stats";
+import { teamColors } from "./team-colors";
+import type { Bet, BetMarket, Game, GameDetail, LeagueId } from "./types";
+
+/** Leagues whose results fit the free data plan, so every pick shown can also be graded. */
+export const VALUE_LEAGUES: readonly LeagueId[] = ["nfl", "nba", "mlb", "nhl"];
+export const MIN_EDGE = 0.02;
+/** A price this far from every other book is usually a mistake or out of date. */
+export const MAX_EDGE = 0.08;
+export const MIN_OTHER_BOOKS = 3;
+export const MAX_PICKS = 5;
+export const RECORD_STAKE = 10;
+/** The average is least reliable for big favorites and long shots. */
+const MAX_ABS_ODDS = 250;
+const HOURS_AHEAD = 24;
+/** Sample games never start sooner than tomorrow. */
+export const SAMPLE_HOURS_AHEAD = 48;
+const MAX_RECORD = 1000;
+
+const MARKET: Record<MarketKey, BetMarket> = { moneyline: "Moneyline", spread: "Spread", total: "Total" };
+
+export interface ValuePick {
+  /** One pick per game, so this is the game's id. */
+  id: string;
+  league: LeagueId;
+  event: string;
+  startsAt: string;
+  market: BetMarket;
+  selection: string;
+  /** The team picked, or null for a total. */
+  team: { abbr: string; colors: TeamColors | null } | null;
+  book: string;
+  odds: number;
+  /** Average no-margin price of the other books. */
+  fairOdds: number;
+  otherBooks: number;
+  /** How much the price beats that average, per 1 staked. */
+  edge: number;
+}
+
+export function selectionText(game: Game, market: MarketKey, side: "a" | "b", line = 0): string {
+  if (market === "total") return `${side === "a" ? "Over" : "Under"} ${line}`;
+  const team = side === "a" ? game.home : game.away;
+  return market === "moneyline" ? team.abbr : `${team.abbr} ${formatLine(side === "a" ? line : -line)}`;
+}
+
+/** The best price on one side against the other books' average at the same line. */
+function edgeFor(quotes: TwoWay[], side: "a" | "b") {
+  const best = quotes.reduce((x, y) => (americanToDecimal(y[side]) > americanToDecimal(x[side]) ? y : x));
+  const others = quotes.filter((q) => q !== best);
+  if (others.length < MIN_OTHER_BOOKS) return null;
+  const fair = mean(others.map((q) => removeVig(q.a, q.b)[side]));
+  return { best, fair, edge: expectedValue(fair, best[side]), otherBooks: others.length };
+}
+
+/** The best-priced bets on games starting soon, at most one per game. */
+export function findValue(games: GameDetail[], now: number, hoursAhead = HOURS_AHEAD): ValuePick[] {
+  return games
+    .flatMap(({ game, odds }): ValuePick[] => {
+      const wait = Date.parse(game.startsAt) - now;
+      if (!VALUE_LEAGUES.includes(game.league) || !(wait > 0 && wait <= hoursAhead * 3_600_000)) return [];
+      const picks = MARKET_KEYS.flatMap((key) => {
+        const quotes = gameMarket(odds, key);
+        return [...new Set(quotes.map((q) => q.line))].flatMap((line) => (["a", "b"] as const).flatMap((side): ValuePick[] => {
+          const found = edgeFor(quotes.filter((q) => q.line === line), side);
+          if (!found || found.edge < MIN_EDGE || found.edge > MAX_EDGE || Math.abs(found.best[side]) > MAX_ABS_ODDS) return [];
+          const team = side === "a" ? game.home : game.away;
+          return [{
+            id: game.id, league: game.league, event: `${game.away.abbr} @ ${game.home.abbr}`, startsAt: game.startsAt,
+            market: MARKET[key], selection: selectionText(game, key, side, line),
+            team: key === "total" ? null : { abbr: team.abbr, colors: teamColors(team) },
+            book: found.best.bookName, odds: found.best[side], fairOdds: decimalToAmerican(1 / found.fair), otherBooks: found.otherBooks, edge: found.edge,
+          }];
+        }));
+      });
+      return picks.sort((x, y) => y.edge - x.edge).slice(0, 1);
+    })
+    .sort((x, y) => y.edge - x.edge || x.id.localeCompare(y.id))
+    .slice(0, MAX_PICKS);
+}
+
+/**
+ * Adds picks that aren't recorded yet, as made-up equal bets. A recorded pick is
+ * never replaced, so a later, better price can't improve the record. Returns the
+ * same array when nothing is new.
+ */
+export function recordPicks(record: Bet[], picks: ValuePick[], now: number): Bet[] {
+  const known = new Set(record.map((b) => b.id));
+  const added = picks.filter((p) => !known.has(p.id) && Date.parse(p.startsAt) > now).map((p): Bet => ({
+    id: p.id, league: p.league, event: p.event, market: p.market, selection: p.selection, book: p.book, odds: p.odds,
+    stake: RECORD_STAKE, result: "pending", placedAt: new Date(now).toISOString(), startsAt: p.startsAt,
+  }));
+  return added.length ? [...added, ...record].slice(0, MAX_RECORD) : record;
+}
+
+/** Results are only looked up for so long; after that a pick stays ungraded. */
+export const isUngraded = (pick: Bet, now: number) =>
+  pick.result === "pending" && Date.parse(pick.startsAt ?? pick.placedAt) < now - (MAX_DAYS_BACK + 1) * 86_400_000;
+
+export interface RecordSummary extends BetSummary {
+  waiting: number;
+  ungraded: number;
+}
+
+export function summarizeRecord(record: Bet[], now: number): RecordSummary {
+  const ungraded = record.filter((b) => isUngraded(b, now)).length;
+  const s = summarize(record);
+  return { ...s, waiting: s.pending - ungraded, ungraded };
+}
+
