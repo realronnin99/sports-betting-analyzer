@@ -83,6 +83,10 @@ Sync needs a small online database. Without one, the app hides it.
 
 There are no accounts. The code encrypts the bets before they leave the device, so the database holds only unreadable text. Copies unused for 400 days are deleted.
 
+## The shared pick record
+
+With real odds, player props and the database above, the app keeps one record of its "Best value" picks that every visitor sees. `vercel.json` checks for picks three times a day, which Vercel's free plan allows. These checks reuse each league's one daily price check, so they add at most one refresh per league per day.
+
 ## Adding another data source
 
 Every page reads through one interface, `SportsDataProvider` in `src/lib/data/provider.ts`.

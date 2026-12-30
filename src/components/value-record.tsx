@@ -1,27 +1,23 @@
-"use client";
-
 import { Check, Clock, Minus, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { connection } from "next/server";
 import { betProfit } from "@/lib/bets";
 import { money, pct, signed } from "@/lib/format";
 import { formatAmerican } from "@/lib/odds";
 import type { Bet } from "@/lib/types";
-import { useSettle } from "@/lib/use-settle";
-import { isUngraded, RECORD_STAKE, summarizeRecord, type ValuePick } from "@/lib/value";
-import { saveGrades, saveNewPicks, useValueRecord } from "@/lib/value-store";
+import { canKeepRecord, loadRecord } from "@/lib/data/pick-record";
+import { isUngraded, RECORD_STAKE, summarizeRecord } from "@/lib/value";
 import { LocalTime } from "./local-time";
-import { Empty, LeagueTag, Loading, MoreLink, Stat } from "./ui";
+import { Empty, LeagueTag, MoreLink, Stat } from "./ui";
 
 const tone = (x: number) => (x > 0 ? "text-gain" : x < 0 ? "text-loss" : "");
 const wins = (s: { won: number; lost: number; push: number }) => `${s.won}-${s.lost}${s.push ? `-${s.push}` : ""}`;
 
-/** Saves today's picks the first time they're seen, and shows how earlier ones did. */
-export function ValueRecordStrip({ picks, canGrade }: { picks: ValuePick[]; canGrade: boolean }) {
-  const record = useValueRecord();
-  const [now] = useState(() => Date.now());
-  useEffect(() => saveNewPicks(picks), [picks]);
-  useSettle(canGrade, record, saveGrades);
+/** The shared record in one line. Loading it also saves today's picks and grades earlier ones. */
+export async function ValueRecordStrip() {
+  await connection();
+  const record = await loadRecord();
   if (!record) return null;
+  const now = new Date().getTime();
   const s = summarizeRecord(record, now);
   const settled = s.won + s.lost + s.push;
   return (
@@ -58,14 +54,13 @@ function Row({ pick, now }: { pick: Bet; now: number }) {
   );
 }
 
-export function ValueHistory({ canGrade }: { canGrade: boolean }) {
-  const record = useValueRecord();
-  const [now] = useState(() => Date.now());
-  useSettle(canGrade, record, saveGrades);
-  if (!record) return <Loading />;
-  if (!record.length) {
-    return <Empty title="No picks tracked yet">{canGrade ? "Picks are saved when they appear on your dashboard. Results follow the day after each game." : "The record needs real prices and results, so it stays empty for now."}</Empty>;
-  }
+export async function ValueHistory() {
+  await connection();
+  const record = await loadRecord();
+  if (!record) return <Empty title="The record isn't available">{canKeepRecord() ? "It couldn't be loaded. Try again in a few minutes." : "It needs real prices, results and a database."}</Empty>;
+  if (!record.length) return <Empty title="No picks yet">The first one is saved as soon as a price stands out. Results follow the day after each game.</Empty>;
+  const now = new Date().getTime();
+  const since = record.map((b) => b.placedAt).sort()[0];
   const s = summarizeRecord(record, now);
   const decided = s.won + s.lost;
   const shown = [...record].sort((x, y) => (y.startsAt ?? "").localeCompare(x.startsAt ?? ""));
@@ -78,7 +73,10 @@ export function ValueHistory({ canGrade }: { canGrade: boolean }) {
         <Stat label="Win rate" value={s.winRate === null ? "–" : pct(s.winRate, 1)} detail={s.breakEven === null ? "No results yet" : `Needs ${pct(s.breakEven, 1)} to break even`} />
       </div>
       <p className="mt-3 text-sm text-muted">{decided < 200 ? `With ${decided} ${decided === 1 ? "result" : "results"}, this is mostly luck so far. It takes several hundred picks to tell skill from chance.` : "Past results don't predict the next pick."}</p>
-      <h2 className="mt-8 mb-3 text-lg font-semibold">Every pick</h2>
+      <div className="mt-8 mb-3">
+        <h2 className="text-lg font-semibold">Every pick</h2>
+        <p className="mt-0.5 text-sm text-muted">Since <LocalTime iso={since} /></p>
+      </div>
       <ul className="card divide-y divide-line overflow-hidden">{shown.map((p) => <Row key={p.id} pick={p} now={now} />)}</ul>
     </>
   );

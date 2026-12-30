@@ -7,6 +7,7 @@ import { Logo } from "@/components/logo";
 import { TeamBadge } from "@/components/team";
 import { ThemeButton } from "@/components/theme-button";
 import { ValueList } from "@/components/value-list";
+import { Welcome } from "@/components/welcome";
 import { Empty, LeagueTag, Loading, MoreLink, PageHeader, Probability, Section } from "@/components/ui";
 import { getProvider } from "@/lib/data";
 import { getRequestProvider } from "@/lib/data/request";
@@ -19,7 +20,7 @@ import { SAMPLE_HOURS_AHEAD, scanValue } from "@/lib/value";
 async function Slate() {
   const provider = await getRequestProvider();
   const games = await provider.listGames();
-  const { isSimulated, hasProps } = provider.info;
+  const { isSimulated } = provider.info;
   const scan = scanValue(games, new Date().getTime(), isSimulated ? SAMPLE_HOURS_AHEAD : undefined);
   const nextChecks = await Promise.all(scan.waiting.map(async (league) => ({ league, at: await provider.nextPriceCheck?.(league) })));
 
@@ -36,7 +37,7 @@ async function Slate() {
 
   return (
     <>
-      <ValueList scan={scan} nextChecks={nextChecks} isSimulated={isSimulated} canGrade={Boolean(provider.results) && hasProps} />
+      <ValueList scan={scan} nextChecks={nextChecks} isSimulated={isSimulated} />
       <Section title="Next up" action={<MoreLink href="/games">All games</MoreLink>}>
         <div className="grid gap-4 md:grid-cols-2">
           {games.slice(0, 6).map((d) => <GameCard key={d.game.id} detail={d} />)}
@@ -70,6 +71,7 @@ export default function DashboardPage() {
   return (
     <>
       <p className="enter mb-4 flex items-center gap-2 text-lg font-bold tracking-tight md:hidden"><Logo className="size-7" />BetOrbit</p>
+      <Suspense fallback={null}><Welcome /></Suspense>
       <PageHeader title="Dashboard" action={<ThemeButton />} />
       <DashboardPerformance settle={Boolean(results) && info.hasProps} prices={Boolean(pregamePrices)} />
       <Suspense fallback={<div className="mt-8"><Loading /></div>}>
