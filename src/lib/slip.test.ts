@@ -50,6 +50,9 @@ describe("parseSlip", () => {
     expect(slip("Oklahoma City Thunder @ Phoenix Suns").event).toBe("Oklahoma City Thunder @ Phoenix Suns");
     expect(slip("Marshall @ Maryland").event).toBe("Marshall @ Maryland");
   });
+  it("keeps part-of-game bets apart from full-game ones", () => {
+    expect(slip("KC Chiefs -1.5 -110", "Spread - 1st Half", "BUF Bills @ KC Chiefs").selection).toBe("KC Chiefs -1.5 (Spread - 1st Half)");
+  });
   it("copes with long junk", () => {
     const start = Date.now();
     parseSlip("a @ b vs c ".repeat(5000));

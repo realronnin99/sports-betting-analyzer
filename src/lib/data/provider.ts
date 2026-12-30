@@ -1,3 +1,4 @@
+import type { GameResult } from "../results";
 import type { GameDetail, LeagueId, PropMarket } from "../types";
 
 export interface ProviderInfo {
@@ -28,6 +29,8 @@ export interface SportsDataProvider {
   getProp(id: string): Promise<PropMarket | null>;
   /** Freshness of real data; simulated sources leave this out. */
   status?(): Promise<DataStatus>;
+  /** Finished games on one sports day, for settling tracked bets. */
+  results?(league: LeagueId, day: string): Promise<GameResult[]>;
   /** When a league's player props were last downloaded. */
   propsUpdatedAt?(league: LeagueId): Promise<string>;
 }

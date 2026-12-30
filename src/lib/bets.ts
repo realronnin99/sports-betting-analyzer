@@ -92,6 +92,7 @@ export function isBet(x: unknown): x is Bet {
     typeof b.stake === "number" && b.stake > 0 && Number.isFinite(b.stake) &&
     date(b.placedAt) &&
     (b.settledAt === undefined || date(b.settledAt)) &&
+    (b.startsAt === undefined || date(b.startsAt)) &&
     (b.closingOdds === undefined || (typeof b.closingOdds === "number" && isValidAmerican(b.closingOdds)))
   );
 }

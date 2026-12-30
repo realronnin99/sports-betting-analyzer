@@ -2,6 +2,7 @@ import { parseLeague } from "../../leagues";
 import { LEAGUE_IDS, type GameDetail, type LeagueId } from "../../types";
 import type { SportsDataProvider } from "../provider";
 import { loadProps, toMarkets } from "./props";
+import { loadResults } from "./scores";
 import { mapOdds, SPORT_KEYS, type OddsSnapshot } from "./odds-api";
 
 /**
@@ -92,6 +93,7 @@ export const liveProvider: SportsDataProvider = {
     if (!league || !this.info.hasProps) return null;
     return (await propsFor(league)).find((p) => p.id === id) ?? null;
   },
+  results: loadResults,
   propsUpdatedAt: async (league) => (await loadProps(league)).fetchedAt,
   async status() {
     const { snapshots, failed } = await loadMany(LEAGUE_IDS);

@@ -19,6 +19,15 @@ export function teamsIn(text: string): LeagueId[] {
   return LOOKUP.flatMap(({ league, teams }) => teams.filter((t) => padded.includes(` ${t.suffix.toLowerCase()} `)).map(() => league as LeagueId));
 }
 
+/** Abbreviation of the one pro team meant by "BUF", "BUF Bills" or "Buffalo Bills", else null. */
+export function proTeam(league: LeagueId, text: string): string | null {
+  const teams = LOOKUP.find((l) => l.league === league)?.teams ?? [];
+  const words = text.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const found = teams.filter((t) => words.endsWith(t.suffix.toLowerCase()) && /(^| )$/.test(words.slice(0, -t.suffix.length)));
+  if (found.length) return found.length === 1 ? found[0].abbr : null;
+  return teams.find((t) => t.abbr.toLowerCase() === words)?.abbr ?? null;
+}
+
 const TWO_WORD_MASCOT =
   /\s(Blue Devils|Tar Heels|Crimson Tide|Nittany Lions|Fighting \S+|Golden \S+|Red Raiders|Red Wolves|Red Storm|Red Foxes|Red Flash|Horned Frogs|Yellow Jackets|Demon Deacons|Sun Devils|Scarlet Knights|Green Wave|Mean Green|Black Knights|Black Bears|Blue Raiders|Blue Demons|Blue Hens|Blue Hose|Thundering Herd|Ragin' Cajuns|Rainbow Warriors|Wolf Pack|Big Red|Big Green|Great Danes|Purple Eagles|Purple Aces|Runnin' Bulldogs|Mountain Hawks|River Hawks|Delta Devils)$/i;
 

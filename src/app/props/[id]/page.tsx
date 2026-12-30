@@ -99,7 +99,7 @@ async function Prop({ params }: { params: PageProps<"/props/[id]">["params"] }) 
 
       <Section title="Sportsbook odds">
         <div className="card overflow-hidden">
-          <OddsTable quotes={quotes} market="total" betMarket="Player prop" sides={{ a: "Over", b: "Under" }} league={game.league} event={`${game.away.abbr} @ ${game.home.abbr}`} isSimulated={provider.info.isSimulated}
+          <OddsTable quotes={quotes} market="total" betMarket="Player prop" sides={{ a: "Over", b: "Under" }} league={game.league} event={`${game.away.abbr} @ ${game.home.abbr}`} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
             selection={(side, l) => `${player.name} ${side === "a" ? "over" : "under"} ${l} ${stat.toLowerCase()}`} />
         </div>
         <OddsNote />

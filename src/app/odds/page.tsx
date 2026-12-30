@@ -40,7 +40,7 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
                 <h2 className="text-sm font-medium"><Link href={`/games/${game.id}`} className="flex min-h-11 items-center hover:text-accent">{game.away.name} at {game.home.name}</Link></h2>
                 <span className="flex items-center gap-2 text-xs text-muted"><LeagueTag league={game.league} /><LocalTime iso={game.startsAt} /></span>
               </div>
-              <OddsTable quotes={gameMarket(odds, market)} market={market} betMarket={TITLES[market]} league={game.league} event={`${game.away.abbr} @ ${game.home.abbr}`} isSimulated={provider.info.isSimulated}
+              <OddsTable quotes={gameMarket(odds, market)} market={market} betMarket={TITLES[market]} league={game.league} event={`${game.away.abbr} @ ${game.home.abbr}`} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
                 order={market === "total" ? "ab" : "ba"}
                 sides={market === "total" ? { a: "Over", b: "Under" } : { a: game.home.abbr, b: game.away.abbr }}
                 selection={(side, line) => market === "total" ? `${side === "a" ? "Over" : "Under"} ${line}` : `${side === "a" ? game.home.abbr : game.away.abbr}${line !== undefined ? ` ${formatLine(line)}` : ""}`} />
