@@ -7,6 +7,7 @@ import type { SportsDataProvider } from "../provider";
 import { loadHistory, toLog } from "./history";
 import { loadProps, toMarkets } from "./props";
 import { priceWindow } from "./schedule";
+import { restAfterFailure } from "./rest";
 import { loadResults } from "./scores";
 import { loadUsage } from "./usage";
 import { mapOdds, SPORT_KEYS, type OddsSnapshot } from "./odds-api";
@@ -36,14 +37,17 @@ function apiKey(): string {
 async function loadStarts(league: LeagueId, now: Date): Promise<string[]> {
   const key = apiKey();
   try {
-    const response = await fetch(`https://api.the-odds-api.com/v4/sports/${SPORT_KEYS[league]}/events?${new URLSearchParams({ apiKey: key, dateFormat: "iso" })}`, {
-      headers: { "x-schedule-day": sportsDay(now.getTime()) },
-      cache: "force-cache",
-      next: { revalidate: KEEP_SECONDS },
-      signal: AbortSignal.timeout(5_000),
+    return await restAfterFailure(`schedule ${league}`, async () => {
+      const response = await fetch(`https://api.the-odds-api.com/v4/sports/${SPORT_KEYS[league]}/events?${new URLSearchParams({ apiKey: key, dateFormat: "iso" })}`, {
+        headers: { "x-schedule-day": sportsDay(now.getTime()) },
+        cache: "force-cache",
+        next: { revalidate: KEEP_SECONDS },
+        signal: AbortSignal.timeout(5_000),
+      });
+      const data: unknown = response.ok ? await response.json() : null;
+      if (!Array.isArray(data)) throw new Error("No schedule");
+      return data.flatMap((e) => (typeof e?.commence_time === "string" ? [e.commence_time as string] : []));
     });
-    const data: unknown = response.ok ? await response.json() : null;
-    if (Array.isArray(data)) return data.flatMap((e) => (typeof e?.commence_time === "string" ? [e.commence_time as string] : []));
   } catch {
     // Falls through: without a schedule, prices are checked at the usual morning time.
   }
@@ -53,7 +57,7 @@ async function loadStarts(league: LeagueId, now: Date): Promise<string[]> {
 
 async function load(league: LeagueId, now: Date, hoursAfterStart = 0): Promise<OddsSnapshot> {
   const { day } = priceWindow(now.getTime(), await loadStarts(league, now));
-  const { games, updatedAt } = await requestOdds(league, "h2h,spreads,totals", { "x-refresh-window": day }, now, hoursAfterStart);
+  const { games, updatedAt } = await restAfterFailure(`odds ${league}`, () => requestOdds(league, "h2h,spreads,totals", { "x-refresh-window": day }, now, hoursAfterStart));
   return { games: updatedAt ? games.map((g) => ({ ...g, pricesAt: updatedAt })) : games, updatedAt };
 }
 

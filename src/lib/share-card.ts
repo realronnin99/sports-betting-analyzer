@@ -1,5 +1,5 @@
 import { betProfit, profitHistory, summarize } from "./bets";
-import { money, pct, shortDate, signed } from "./format";
+import { money, pct, localDate, signed } from "./format";
 import { LEAGUES } from "./leagues";
 import { formatAmerican } from "./odds";
 import type { Bet, BetResult } from "./types";
@@ -31,7 +31,7 @@ export function betCard(bet: Bet, showMoney: boolean): CardData {
   return {
     eyebrow: bet.legs ? "Parlay" : `${LEAGUES[bet.league].label} · ${bet.market}`,
     title: `${bet.selection} ${formatAmerican(bet.odds)}`,
-    detail: [bet.event, bet.book, shortDate(bet.startsAt ?? bet.placedAt)].filter(Boolean).join(" · "),
+    detail: [bet.event, bet.book, localDate(bet.startsAt ?? bet.placedAt)].filter(Boolean).join(" · "),
     legs: (bet.legs ?? []).map((l) => ({ text: l.selection, result: l.result })),
     big: RESULT[bet.result], note: showMoney ? amounts : "", line: [], isSample: Boolean(bet.fromSampleData),
   };

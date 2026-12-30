@@ -6,7 +6,7 @@ import { findInsights } from "./insights";
 import { limitLevel, periodStart, staked } from "./limits";
 import { parlayResult, settleBets, type GameResult } from "./results";
 import { deriveKeys, newCode, open, parseCode, seal } from "./sync-crypto";
-import { mergeDocs, readDoc, type SyncDoc } from "./sync-doc";
+import { mergeDocs, readDoc, stampAuto, type SyncDoc } from "./sync-doc";
 import type { Bet, BetLeg } from "./types";
 
 vi.mock("next/cache", () => ({ unstable_cache: <T,>(f: T) => f }));
@@ -103,6 +103,13 @@ describe("sync", () => {
     const deleted = doc({ deleted: { "1": at(3) } });
     expect(mergeDocs(doc({ bets: [bet({ updatedAt: at(2) })] }), deleted).bets).toEqual([]);
     expect(mergeDocs(doc({ bets: [bet({ updatedAt: at(4) })] }), deleted)).toMatchObject({ bets: [{ id: "1" }], deleted: {} });
+  });
+  it("never lets an automatic result undo what the person did on another device", () => {
+    const before = bet({ updatedAt: at(1) });
+    const auto = { ...before, result: "won" as const, updatedAt: stampAuto(before) };
+    expect(mergeDocs(doc({ bets: [auto] }), doc({ bets: [before] })).bets[0].result).toBe("won");
+    expect(mergeDocs(doc({ bets: [auto] }), doc({ bets: [bet({ result: "lost", updatedAt: at(2) })] })).bets[0].result).toBe("lost");
+    expect(mergeDocs(doc({ bets: [auto] }), doc({ deleted: { "1": at(2) } })).bets).toEqual([]);
   });
   it("ignores junk", () => {
     expect(readDoc({ bets: [{ id: 1 }, bet()], deleted: { a: 5, b: "nope", c: at(1) }, limit: { amount: -1 } })).toEqual({ bets: [bet()], deleted: { c: at(1) }, limit: null });

@@ -10,9 +10,9 @@ export function ShareDialog({ bet, bets, onClose }: { bet: Bet | null; bets: Bet
   const dialog = useRef<HTMLDialogElement>(null);
   const [showMoney, setShowMoney] = useState(false);
   const [period, setPeriod] = useState<Period>("month");
-  const [picture, setPicture] = useState<{ file: File; url: string } | null>(null);
   const [error, setError] = useState("");
   const card = useMemo(() => (bet ? betCard(bet, showMoney) : resultsCard(bets, period, showMoney, new Date())), [bet, bets, period, showMoney]);
+  const [picture, setPicture] = useState<{ card: typeof card; file: File; url: string } | null>(null);
 
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
@@ -24,7 +24,7 @@ export function ShareDialog({ bet, bets, onClose }: { bet: Bet | null; bets: Bet
     drawCard(card, window.location.host).then((blob) => {
       if (!current) return;
       url = URL.createObjectURL(blob);
-      setPicture({ file: new File([blob], "betorbit.png", { type: "image/png" }), url });
+      setPicture({ card, file: new File([blob], "betorbit.png", { type: "image/png" }), url });
     }).catch(() => { if (current) setError("This browser couldn't make the picture."); });
     return () => { current = false; if (url) URL.revokeObjectURL(url); };
   }, [card]);
@@ -38,7 +38,8 @@ export function ShareDialog({ bet, bets, onClose }: { bet: Bet | null; bets: Bet
       if (!(e instanceof DOMException && e.name === "AbortError")) setError("Sharing didn't work. Hold down on the picture to save it instead.");
     }
   };
-  const ready = card && picture;
+  // Until a change is drawn, the old picture may still show amounts that were just turned off.
+  const ready = card && picture?.card === card;
 
   return (
     <dialog ref={dialog} onClose={onClose} aria-labelledby="share-title"
@@ -56,9 +57,9 @@ export function ShareDialog({ bet, bets, onClose }: { bet: Bet | null; bets: Bet
         </div>
       )}
       <div className="mx-auto mt-4 flex aspect-[4/5] w-full max-w-64 items-center justify-center overflow-hidden rounded-xl border border-line bg-page">
-        {ready ? (
+        {card && picture ? (
           // eslint-disable-next-line @next/next/no-img-element -- made on this device
-          <img src={picture.url} alt={`${card.title}, ${card.big.text}`} className="size-full" />
+          <img src={picture.url} alt={`${card.title}, ${card.big.text}`} className={`size-full ${ready ? "" : "opacity-40"}`} />
         ) : <p className="px-6 text-center text-sm text-muted">{card ? "Making the picture…" : "No bets have settled this month."}</p>}
       </div>
       <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm">

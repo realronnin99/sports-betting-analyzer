@@ -4,6 +4,7 @@ import { mapProps, matchGame, statLabel } from "./props-api";
 import { loadProps, propsWindow, toMarkets } from "./props";
 import { mapOdds } from "./odds-api";
 import { canSpare, liveProvider } from "./provider";
+import { forgetFailures, restAfterFailure } from "./rest";
 import { checkTime, priceWindow } from "./schedule";
 import { shortName } from "./teams";
 
@@ -17,6 +18,21 @@ const totals = { key: "totals", outcomes: [{ name: "Over", price: -105, point: 4
 const event = (over: object = {}) => ({
   id: "abc", commence_time: "2026-12-30T01:00:00Z", home_team: "Kansas City Chiefs", away_team: "Buffalo Bills",
   bookmakers: [book("fanduel", [h2h(-150, 130), spreads(-3, 3), totals]), book("bovada", [h2h(-140, 120)], "2026-12-29T11:59:00Z")], ...over,
+});
+
+afterEach(forgetFailures);
+
+it("leaves a source alone for a minute after it fails", async () => {
+  vi.useFakeTimers();
+  const task = vi.fn(async () => { throw new Error("down"); });
+  await expect(restAfterFailure("x", task)).rejects.toThrow("down");
+  await expect(restAfterFailure("x", task)).rejects.toThrow("down");
+  expect(task).toHaveBeenCalledTimes(1);
+  expect(await restAfterFailure("y", async () => 1)).toBe(1);
+  vi.advanceTimersByTime(61_000);
+  expect(await restAfterFailure("x", async () => 2)).toBe(2);
+  expect(await restAfterFailure("x", async () => 3)).toBe(3);
+  vi.useRealTimers();
 });
 
 describe("odds mapping", () => {
@@ -202,6 +218,7 @@ describe("player props", () => {
     await expect(loadProps("nba")).rejects.toThrow("SportsGameOdds answered 400 for nba: Bad thing for [key]");
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(Object.keys(Object.fromEntries(new URL(fetch.mock.calls[1][0]).searchParams))).toEqual(["leagueID", "oddsAvailable", "limit"]);
+    forgetFailures();
     fetch.mockClear();
     fetch.mockResolvedValueOnce(refuse()).mockResolvedValueOnce(Response.json({ data: [nba()] }));
     expect((await loadProps("nba")).props).toHaveLength(1);

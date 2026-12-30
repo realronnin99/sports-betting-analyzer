@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { ProfitPoint } from "@/lib/bets";
-import { money, shortDate } from "@/lib/format";
+import { money, localDate } from "@/lib/format";
 import { ticks, Tooltip, useWidth } from "./chart-frame";
 
 /** Running profit after each settled bet. */
@@ -41,15 +41,15 @@ export function ProfitChart({ points }: { points: ProfitPoint[] }) {
           <path d={line} fill="none" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" className={stroke} />
           {active !== null ? <line x1={x(active)} x2={x(active)} y1={m.top} y2={height - m.bottom} className="stroke-muted" /> : null}
           <circle cx={x(shown)} cy={y(totals[shown])} r={5} strokeWidth={2} className={`${fill} stroke-card`} />
-          <text x={m.left} y={height - 6} className="fill-muted text-[11px]">{shortDate(points[0].date)}</text>
-          <text x={width - m.right} y={height - 6} textAnchor="end" className="fill-muted text-[11px]">{shortDate(points[points.length - 1].date)}</text>
+          <text x={m.left} y={height - 6} className="fill-muted text-[11px]">{localDate(points[0].date)}</text>
+          <text x={width - m.right} y={height - 6} textAnchor="end" className="fill-muted text-[11px]">{localDate(points[points.length - 1].date)}</text>
         </svg>
       ) : null}
       {active !== null && points[active - 1] ? (
         <Tooltip x={x(active)} width={width}>
           <strong className="text-sm">{money(points[active - 1].total, true)}</strong> <span className="text-muted">running</span>
           <br />
-          <span className="text-muted">{shortDate(points[active - 1].date)}: {points[active - 1].label}, {money(points[active - 1].profit, true)}</span>
+          <span className="text-muted">{localDate(points[active - 1].date)}: {points[active - 1].label}, {money(points[active - 1].profit, true)}</span>
         </Tooltip>
       ) : null}
     </div>

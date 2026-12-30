@@ -14,7 +14,10 @@ async function latestVersion(): Promise<string | null> {
   }
 }
 
-/** Home Screen apps stay open for days, so load a new version when the person comes back. */
+/** After this long away, prices, start times and results on screen are out of date. */
+const AWAY_MS = 30 * 60_000;
+
+/** Home Screen apps stay open for days, so load what's new when the person comes back. */
 export function AutoUpdate() {
   const pathname = usePathname();
   const typed = useRef(false);
@@ -23,14 +26,22 @@ export function AutoUpdate() {
   useEffect(() => { typed.current = false; }, [pathname]);
   useEffect(() => {
     let running: string | null = null;
+    let leftAt: number | null = null;
+    // Never throw away something half entered.
+    const isBusy = () => typed.current || document.querySelector("dialog[open]") !== null;
     const check = async () => {
-      if (document.visibilityState !== "visible") return;
+      if (document.visibilityState !== "visible") {
+        leftAt = Date.now();
+        return;
+      }
+      const isStale = leftAt !== null && Date.now() - leftAt > AWAY_MS;
+      leftAt = null;
       const latest = await latestVersion();
       running ??= latest;
-      if (!latest || latest === running) return;
-      // Never throw away something half entered: offer a button instead.
-      if (typed.current || document.querySelector("dialog[open]")) setReady(true);
-      else location.reload();
+      // Offline: what's on screen beats an error page.
+      if (!latest) return;
+      if (isBusy()) setReady(latest !== running);
+      else if (isStale || latest !== running) location.reload();
     };
     const onInput = () => { typed.current = true; };
     void check();

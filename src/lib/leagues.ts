@@ -16,12 +16,12 @@ export interface LeagueInfo {
 }
 
 export const LEAGUES: Record<LeagueId, LeagueInfo> = {
-  nfl: { id: "nfl", label: "NFL", scoreUnit: "pts", spreadLabel: "Spread", avgScore: 22.5, marginSd: 13.5, totalSd: 13.5, homeAdvantage: 1.8 },
-  nba: { id: "nba", label: "NBA", scoreUnit: "pts", spreadLabel: "Spread", avgScore: 114, marginSd: 13, totalSd: 18, homeAdvantage: 2.2 },
+  nfl: { id: "nfl", label: "NFL", scoreUnit: "points", spreadLabel: "Spread", avgScore: 22.5, marginSd: 13.5, totalSd: 13.5, homeAdvantage: 1.8 },
+  nba: { id: "nba", label: "NBA", scoreUnit: "points", spreadLabel: "Spread", avgScore: 114, marginSd: 13, totalSd: 18, homeAdvantage: 2.2 },
   mlb: { id: "mlb", label: "MLB", scoreUnit: "runs", spreadLabel: "Run line", avgScore: 4.5, marginSd: 4.3, totalSd: 4.4, homeAdvantage: 0.2 },
   nhl: { id: "nhl", label: "NHL", scoreUnit: "goals", spreadLabel: "Puck line", avgScore: 3.1, marginSd: 2.5, totalSd: 2.4, homeAdvantage: 0.2 },
-  ncaaf: { id: "ncaaf", label: "NCAA Football", scoreUnit: "pts", spreadLabel: "Spread", avgScore: 27, marginSd: 16, totalSd: 17, homeAdvantage: 2.5 },
-  ncaab: { id: "ncaab", label: "NCAA Basketball", scoreUnit: "pts", spreadLabel: "Spread", avgScore: 73, marginSd: 11.5, totalSd: 16, homeAdvantage: 3 },
+  ncaaf: { id: "ncaaf", label: "NCAA Football", scoreUnit: "points", spreadLabel: "Spread", avgScore: 27, marginSd: 16, totalSd: 17, homeAdvantage: 2.5 },
+  ncaab: { id: "ncaab", label: "NCAA Basketball", scoreUnit: "points", spreadLabel: "Spread", avgScore: 73, marginSd: 11.5, totalSd: 16, homeAdvantage: 3 },
 };
 
 export const LEAGUE_LIST = LEAGUE_IDS.map((id) => LEAGUES[id]);

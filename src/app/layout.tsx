@@ -34,14 +34,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Suspense fallback={null}><AutoUpdate /></Suspense>
         <div className="md:pl-20 lg:pl-56">
           {info.isSimulated ? (
-            <div className="sticky top-0 z-20 border-b border-[#57471c] bg-warn-soft px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-xs text-warn sm:text-sm">
+            <div role="region" aria-label="Data status" className="sticky top-0 z-20 border-b border-[#57471c] bg-warn-soft px-4 pb-2 pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-xs text-warn sm:text-sm">
               <strong className="font-semibold">Sample data.</strong> Games, odds and stats are simulated, not real.{" "}
               <Link href="/methodology#data" className="whitespace-nowrap underline underline-offset-2">
                 Learn more
               </Link>
             </div>
           ) : (
-            <div className="sticky top-0 z-20 border-b border-line bg-card/85 px-4 pb-2 backdrop-blur-lg pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-xs text-muted sm:text-sm">
+            <div role="region" aria-label="Data status" className="sticky top-0 z-20 border-b border-line bg-card/85 px-4 pb-2 backdrop-blur-lg pt-[calc(0.5rem+env(safe-area-inset-top))] text-center text-xs text-muted sm:text-sm">
               <Suspense fallback="Checking odds…"><DataStatus /></Suspense>
             </div>
           )}
