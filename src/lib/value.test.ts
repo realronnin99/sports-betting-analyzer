@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { sampleProvider } from "./data/sample/provider";
 import { settleBets, type GameResult } from "./results";
 import type { BookOdds, GameDetail, LeagueId } from "./types";
-import { findValue, recordPicks, SAMPLE_HOURS_AHEAD, summarizeRecord } from "./value";
+import { recordPicks, SAMPLE_HOURS_AHEAD, scanValue, summarizeRecord } from "./value";
 
+const findValue = (...args: Parameters<typeof scanValue>) => scanValue(...args).picks;
 const NOW = Date.parse("2027-01-02T15:00:00Z");
 const HOUR = 3_600_000;
 const book = (n: number, home: number, away: number): BookOdds => ({ bookId: `b${n}`, bookName: `Book ${n}`, moneyline: { home, away } });
@@ -35,6 +36,18 @@ describe("findValue", () => {
     const same = [1, 2, 3].map((n) => spread(n, -3, -110, -110));
     expect(findValue([detail([...same, spread(4, -3.5, 106, -126)])], NOW)).toEqual([]);
     expect(findValue([detail([...same, spread(4, -3, -126, 106)])], NOW)[0]).toMatchObject({ market: "Spread", selection: "BAL +3", odds: 106 });
+  });
+  it("ignores old prices and says what it looked at", () => {
+    const at = (hours: number) => new Date(NOW - hours * HOUR).toISOString();
+    const good = [...even, book(4, 106, -126)];
+    const scan = scanValue([
+      { ...detail(good, { id: "nfl_old" }), pricesAt: at(9) },
+      { ...detail(good, { id: "nba_new", league: "nba" }), pricesAt: at(7) },
+      { ...detail(even.slice(1), { id: "nba_thin", league: "nba" }), pricesAt: at(7) },
+    ], NOW);
+    expect(scan).toMatchObject({ checked: 2, thin: 1, waiting: ["nfl"] });
+    expect(scan.picks.map((p) => p.id)).toEqual(["nba_new"]);
+    expect(scanValue([], NOW)).toEqual({ picks: [], checked: 0, thin: 0, waiting: [] });
   });
   it("has examples to show with sample data", async () => {
     const picks = findValue(await sampleProvider.listGames(), Date.now(), SAMPLE_HOURS_AHEAD);

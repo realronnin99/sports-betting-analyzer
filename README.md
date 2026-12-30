@@ -62,7 +62,7 @@ Real games and odds come from [The Odds API](https://the-odds-api.com), which ha
 2. Add `DATA_PROVIDER` with the value `live`, and `ODDS_API_KEY` with your key. Choose **Production** only, so previews don't use your credits.
 3. Open **Deployments**, choose the latest one, and select **Redeploy**.
 
-Each league refreshes at most once a day, when someone first visits after 15:00 UTC. That fits the free plan's 500 monthly credits. Only US-licensed books are shown. Projections stay hidden until a source of past results is connected.
+Each league refreshes at most once a day, when someone first visits from about four hours before most of its games. That fits the free plan's 500 monthly credits. Only US-licensed books are shown. Projections stay hidden until a source of past results is connected.
 
 ### Real player props
 

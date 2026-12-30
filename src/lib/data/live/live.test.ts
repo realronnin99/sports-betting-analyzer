@@ -3,7 +3,8 @@ import { LEAGUE_IDS } from "../../types";
 import { mapProps, matchGame, statLabel } from "./props-api";
 import { loadProps, propsWindow, toMarkets } from "./props";
 import { mapOdds } from "./odds-api";
-import { liveProvider, refreshWindow } from "./provider";
+import { liveProvider } from "./provider";
+import { checkTime, priceWindow } from "./schedule";
 import { shortName } from "./teams";
 
 vi.mock("next/cache", () => ({ unstable_cache: <T,>(f: T) => f }));
@@ -55,11 +56,12 @@ describe("live provider", () => {
     const fetch = vi.fn(async (...args: [string, RequestInit]) => { void args; return Response.json([future]); });
     vi.stubGlobal("fetch", fetch);
     expect(await liveProvider.listGames()).toHaveLength(LEAGUE_IDS.length);
-    expect(fetch).toHaveBeenCalledTimes(LEAGUE_IDS.length);
-    expect(fetch.mock.calls[0][1]).toMatchObject({ cache: "force-cache", next: { revalidate: 86_400 } });
+    const paid = () => fetch.mock.calls.filter(([url]) => url.includes("/odds?"));
+    expect(paid()).toHaveLength(LEAGUE_IDS.length);
+    for (const [, init] of fetch.mock.calls) expect(init).toMatchObject({ cache: "force-cache", next: { revalidate: 172_800 } });
     fetch.mockClear();
     expect((await liveProvider.getGame("nfl_abc"))?.game.id).toBe("nfl_abc");
-    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(paid()).toHaveLength(1);
     expect(await liveProvider.getGame("zzz")).toBeNull();
   });
   it("reports a failed league, fails when all do, and never logs the key", async () => {
@@ -77,9 +79,34 @@ describe("live provider", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(liveProvider.listGames("nfl")).rejects.toThrow("ODDS_API_KEY is not set");
   });
-  it("starts a new window once a day at 15:00 UTC", () => {
-    expect(refreshWindow(new Date("2026-12-29T15:00:00Z"))).toBe(refreshWindow(new Date("2026-12-30T14:59:59Z")));
-    expect(refreshWindow(new Date("2026-12-29T14:59:59Z"))).not.toBe(refreshWindow(new Date("2026-12-29T15:00:00Z")));
+  it("checks prices once a day, four hours before a typical start", () => {
+    const at = (t: string) => Date.parse(t);
+    const iso = (t: number) => new Date(t).toISOString();
+    // One matinee and three evening games, in US Eastern evening hours
+    const starts = ["2026-12-29T17:30:00Z", "2026-12-30T00:00:00Z", "2026-12-30T00:30:00Z", "2026-12-30T03:00:00Z", "2026-12-31T01:00:00Z"];
+    expect(iso(checkTime("2026-12-29", starts))).toBe("2026-12-29T20:00:00.000Z");
+    expect(iso(checkTime("2026-12-28", starts))).toBe("2026-12-28T15:00:00.000Z");
+    expect(iso(checkTime("2026-12-29", ["2026-12-29T14:30:00Z"]))).toBe("2026-12-29T14:00:00.000Z");
+    expect(priceWindow(at("2026-12-29T19:59:00Z"), starts)).toEqual({ day: "2026-12-28", next: at("2026-12-29T20:00:00Z") });
+    expect(priceWindow(at("2026-12-29T20:00:00Z"), starts)).toEqual({ day: "2026-12-29", next: at("2026-12-30T21:00:00Z") });
+    // Past midnight, and into the next morning, it's still the same check
+    expect(priceWindow(at("2026-12-30T12:00:00Z"), starts).day).toBe("2026-12-29");
+  });
+  it("never needs more than one paid check per league per day", () => {
+    for (const hour of [15, 18, 24, 30, 33]) {
+      const days = Array.from({ length: 10 }, (_, i) => new Date(Date.UTC(2026, 10, 1 + i, hour)).toISOString());
+      const seen = Array.from({ length: 24 * 12 * 8 }, (_, i) => priceWindow(Date.UTC(2026, 10, 2) + i * 300_000, days).day);
+      expect(seen.filter((d, i) => d !== seen[i - 1]).length).toBeLessThanOrEqual(9);
+      expect([...seen].sort()).toEqual(seen);
+    }
+  });
+  it("still loads prices when the schedule can't be read", async () => {
+    vi.stubEnv("ODDS_API_KEY", "secret-key");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { if (url.includes("/events")) throw new TypeError(`failed ${url}`); return Response.json([future]); }));
+    expect((await liveProvider.listGames("nfl"))[0].pricesAt).toBe("2026-12-29T11:00:00Z");
+    expect(Date.parse(await liveProvider.nextPriceCheck!("nfl"))).toBeGreaterThan(Date.now());
+    expect(JSON.stringify(log.mock.calls)).not.toContain("secret-key");
   });
 });
 

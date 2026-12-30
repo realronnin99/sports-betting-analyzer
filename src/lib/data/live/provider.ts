@@ -1,8 +1,10 @@
 import { parseLeague } from "../../leagues";
+import { sportsDay } from "../../results";
 import { LEAGUE_IDS, type GameDetail, type LeagueId } from "../../types";
 import type { SportsDataProvider } from "../provider";
 import { loadHistory, toLog } from "./history";
 import { loadProps, toMarkets } from "./props";
+import { priceWindow } from "./schedule";
 import { loadResults } from "./scores";
 import { mapOdds, SPORT_KEYS, type OddsSnapshot } from "./odds-api";
 
@@ -11,27 +13,51 @@ import { mapOdds, SPORT_KEYS, type OddsSnapshot } from "./odds-api";
  *
  * Credit budget: one league refresh costs 3 credits (3 markets x 1 region), and
  * leagues with no games cost nothing. Each league is fetched at most once per
- * 24-hour window, on the first visit that needs it. All six leagues every day
+ * sports day, on the first visit after its check is due. Schedules, which decide
+ * when that is, don't use credits. All six leagues every day
  * for 31 days would be 558 credits, but they are never all in season for a
  * full month; five leagues cost 465 of the free plan's 500.
  */
 const DAY_SECONDS = 86_400;
-/** Windows start at 15:00 UTC, late morning in the eastern US. */
-const WINDOW_OFFSET = 15 * 3600;
+/** Checks can be up to 33 hours apart, and an early expiry would cost an extra one. */
+const KEEP_SECONDS = 2 * DAY_SECONDS;
 
-export const refreshWindow = (now: Date) => String(Math.floor((now.getTime() / 1000 - WINDOW_OFFSET) / DAY_SECONDS));
-
-async function load(league: LeagueId, now: Date): Promise<OddsSnapshot> {
+function apiKey(): string {
   const key = process.env.ODDS_API_KEY;
   if (!key) throw new Error("ODDS_API_KEY is not set");
+  return key;
+}
+
+/** Start times of a league's upcoming games, looked up once per sports day. */
+async function loadStarts(league: LeagueId, now: Date): Promise<string[]> {
+  const key = apiKey();
+  try {
+    const response = await fetch(`https://api.the-odds-api.com/v4/sports/${SPORT_KEYS[league]}/events?${new URLSearchParams({ apiKey: key, dateFormat: "iso" })}`, {
+      headers: { "x-schedule-day": sportsDay(now.getTime()) },
+      cache: "force-cache",
+      next: { revalidate: KEEP_SECONDS },
+      signal: AbortSignal.timeout(5_000),
+    });
+    const data: unknown = response.ok ? await response.json() : null;
+    if (Array.isArray(data)) return data.flatMap((e) => (typeof e?.commence_time === "string" ? [e.commence_time as string] : []));
+  } catch {
+    // Falls through: without a schedule, prices are checked at the usual morning time.
+  }
+  console.error(`The Odds API schedule for ${league} is unavailable`);
+  return [];
+}
+
+async function load(league: LeagueId, now: Date): Promise<OddsSnapshot> {
+  const key = apiKey();
+  const { day } = priceWindow(now.getTime(), await loadStarts(league, now));
   const query = new URLSearchParams({ apiKey: key, regions: "us", markets: "h2h,spreads,totals", oddsFormat: "american", dateFormat: "iso" });
   let response: Response;
   try {
     response = await fetch(`https://api.the-odds-api.com/v4/sports/${SPORT_KEYS[league]}/odds?${query}`, {
       // Part of the cache key: a new window means a new request instead of old odds.
-      headers: { "x-refresh-window": refreshWindow(now) },
+      headers: { "x-refresh-window": day },
       cache: "force-cache",
-      next: { revalidate: DAY_SECONDS },
+      next: { revalidate: KEEP_SECONDS },
       signal: AbortSignal.timeout(10_000),
     });
   } catch (cause) {
@@ -39,7 +65,8 @@ async function load(league: LeagueId, now: Date): Promise<OddsSnapshot> {
     throw new Error(`The Odds API could not be reached for ${league} (${cause instanceof Error ? cause.name : "unknown"})`);
   }
   if (!response.ok) throw new Error(`The Odds API answered ${response.status} for ${league}`);
-  return mapOdds(league, await response.json(), now);
+  const { games, updatedAt } = mapOdds(league, await response.json(), now);
+  return { games: updatedAt ? games.map((g) => ({ ...g, pricesAt: updatedAt })) : games, updatedAt };
 }
 
 async function loadMany(leagues: readonly LeagueId[]) {
@@ -100,6 +127,10 @@ export const liveProvider: SportsDataProvider = {
     if (!league || !(await this.getProp(id))) return [];
     const [, , playerId, stat] = id.split("~");
     return toLog(await loadHistory(league, playerId), stat.replaceAll(".", "+"));
+  },
+  async nextPriceCheck(league) {
+    const now = new Date();
+    return new Date(priceWindow(now.getTime(), await loadStarts(league, now)).next).toISOString();
   },
   results: loadResults,
   propsUpdatedAt: async (league) => (await loadProps(league)).fetchedAt,

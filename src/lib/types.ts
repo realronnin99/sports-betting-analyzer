@@ -46,6 +46,8 @@ export interface GameDetail {
   odds: BookOdds[];
   homeLog: TeamGameLog[];
   awayLog: TeamGameLog[];
+  /** When real prices were last checked; simulated sources leave this out. */
+  pricesAt?: string;
 }
 
 export interface Player {
