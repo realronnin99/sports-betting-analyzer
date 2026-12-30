@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { sportsDay } from "../../results";
 import type { LeagueId, PlayerGameLog } from "../../types";
 import { leagueCode, obj, text } from "./props-api";
 import { eventsOrThrow, propsKey, requestEvents } from "./sgo";
@@ -54,7 +55,8 @@ export function toLog(games: PlayerGame[], stat: string): PlayerGameLog[] {
   return games.flatMap(({ stats, ...game }) => {
     const parts = stat.split("+").map((s) => stats[s]);
     const value = stats[stat] ?? (parts.length > 1 && parts.every((p) => p !== undefined) ? parts.reduce((a, b) => a + b, 0) : undefined);
-    return value === undefined ? [] : [{ ...game, value }];
+    // Night games start after midnight UTC, so use the US day they were played on.
+    return value === undefined ? [] : [{ ...game, date: sportsDay(game.date), value }];
   });
 }
 

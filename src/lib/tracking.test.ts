@@ -76,7 +76,7 @@ describe("player history", () => {
   });
   it("orders games, skips ones the player missed, and adds up combined stats", () => {
     const games = mapHistory("nba", "P", [event("2026-12-20T01:00:00Z", { points: 12, rebounds: 4 }), event("2026-12-26T01:00:00Z", { points: 0, rebounds: 7 }), event("2026-12-24T01:00:00Z", { points: 0, rebounds: 0 }), event("2026-12-27T01:00:00Z", { points: 9 }, { status: { finalized: false, startsAt: "2026-12-27T01:00:00Z" } }), null]);
-    expect(toLog(games, "points")).toEqual([{ date: "2026-12-26T01:00:00Z", opponent: "MEM", isHome: false, value: 0 }, { date: "2026-12-20T01:00:00Z", opponent: "MEM", isHome: false, value: 12 }]);
+    expect(toLog(games, "points")).toEqual([{ date: "2026-12-25", opponent: "MEM", isHome: false, value: 0 }, { date: "2026-12-19", opponent: "MEM", isHome: false, value: 12 }]);
     expect(toLog(games, "points+rebounds").map((g) => g.value)).toEqual([7, 16]);
     expect(toLog(games, "assists")).toEqual([]);
   });
