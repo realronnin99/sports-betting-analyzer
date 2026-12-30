@@ -7,7 +7,7 @@ import { formatAmerican, formatLine, impliedProbability } from "@/lib/odds";
 import type { BetMarket, LeagueId } from "@/lib/types";
 
 /** Every book's price for a two-way market, best number highlighted. */
-export function OddsTable({ quotes, market, betMarket, sides, order = "ab", league, event, selection, isSimulated }: {
+export function OddsTable({ quotes, market, betMarket, sides, order = "ab", league, event, startsAt, selection, isSimulated }: {
   quotes: TwoWay[];
   market: MarketKey;
   betMarket: BetMarket;
@@ -16,6 +16,7 @@ export function OddsTable({ quotes, market, betMarket, sides, order = "ab", leag
   order?: "ab" | "ba";
   league: LeagueId;
   event: string;
+  startsAt: string;
   selection: (side: "a" | "b", line?: number) => string;
   isSimulated: boolean;
 }) {
@@ -54,7 +55,7 @@ export function OddsTable({ quotes, market, betMarket, sides, order = "ab", leag
                   return (
                     <td key={q.bookId} className="px-0.5 py-2 text-center sm:px-1">
                       <Link
-                        href={trackHref({ league, event, market: betMarket, selection: selection(side, line), book: q.bookName, odds: q[side], fromSampleData: isSimulated })}
+                        href={trackHref({ league, event, market: betMarket, selection: selection(side, line), book: q.bookName, odds: q[side], startsAt, fromSampleData: isSimulated })}
                         aria-label={`${q.bookName}: ${selection(side, line)} at ${formatAmerican(q[side])}${isBest ? (market === "moneyline" ? ", best price" : ", best line") : ""}. Add to tracker.`}
                         className={`group relative flex min-h-16 flex-col items-center justify-center rounded-lg border text-sm tabular-nums ${
                           isBest ? "border-accent bg-accent-soft" : "border-line hover:border-muted"

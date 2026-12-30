@@ -102,6 +102,10 @@ export interface Bet {
   /** ISO timestamps */
   placedAt: string;
   settledAt?: string;
+  /** When the game starts, if known. */
+  startsAt?: string;
+  /** Who set the result. A result reopened by the person stays theirs to set. */
+  settledBy?: "app" | "you";
   /** Price at close, used for closing line value. */
   closingOdds?: number;
   /** True when the bet was started from a simulated price. */

@@ -121,7 +121,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
             return (
               <div key={key} className="card overflow-hidden">
                 <h3 className="px-3 pt-3 text-sm font-medium">{key === "spread" ? info.spreadLabel : title}</h3>
-                <OddsTable quotes={gameMarket(odds, key)} market={key} betMarket={title} league={league} event={event} isSimulated={provider.info.isSimulated}
+                <OddsTable quotes={gameMarket(odds, key)} market={key} betMarket={title} league={league} event={event} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
                   order={key === "total" ? "ab" : "ba"}
                   sides={key === "total" ? { a: "Over", b: "Under" } : { a: home.abbr, b: away.abbr }}
                   selection={(side, line) => key === "total" ? `${side === "a" ? "Over" : "Under"} ${line}` : `${side === "a" ? home.abbr : away.abbr}${line !== undefined ? ` ${formatLine(line)}` : ""}`} />

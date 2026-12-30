@@ -1,6 +1,6 @@
 "use client";
 
-import { ClipboardPaste, X } from "lucide-react";
+import { Camera, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BetDraft } from "@/lib/bet-link";
 import { money, pct } from "@/lib/format";
@@ -43,6 +43,9 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [pasting, setPasting] = useState(paste);
   const [slip, setSlip] = useState("");
+  const [reading, setReading] = useState<number | null>(null);
+  const [photoError, setPhotoError] = useState("");
+  const photo = useRef<HTMLInputElement>(null);
   const [review, setReview] = useState<{ found: boolean; lines: string[] } | null>(null);
   useEffect(() => {
     const el = dialog.current;
@@ -53,8 +56,28 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
   const odds = parseOdds(f.odds);
   const stake = /^\d+(\.\d{1,2})?$/.test(f.stake.trim()) ? Number(f.stake) : NaN;
 
-  const readSlip = () => {
-    const r = parseSlip(slip);
+  const pickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setPhotoError("");
+    setReview(null);
+    setReading(0);
+    try {
+      const { readPhoto } = await import("@/lib/read-photo");
+      const text = await readPhoto(file, setReading);
+      setSlip(text.slice(0, 5000));
+      readSlip(text);
+    } catch (cause) {
+      console.warn("Photo not read", cause);
+      setPhotoError("Couldn't read that photo. Try a screenshot instead, or paste the text below.");
+    } finally {
+      setReading(null);
+    }
+  };
+
+  const readSlip = (text: string) => {
+    const r = parseSlip(text);
     // Any words can pass for a selection, so ask for one more recognizable detail.
     const found = r.missing.length < 5;
     // Clears what wasn't found, so nothing from an earlier paste is left behind.
@@ -90,6 +113,8 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
       odds, stake, result: f.result,
       placedAt: existing?.placedAt ?? now,
       settledAt: f.result === "pending" ? undefined : existing?.settledAt ?? now,
+      startsAt: initial?.startsAt,
+      settledBy: existing && existing.result === f.result ? existing.settledBy : existing || f.result !== "pending" ? "you" : undefined,
       closingOdds: closing ?? undefined,
       fromSampleData: initial?.fromSampleData,
     });
@@ -117,14 +142,19 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
         {!initial ? (
           pasting ? (
             <div className="grid gap-3 rounded-lg border border-line p-3">
+              <button type="button" className="btn btn-primary" disabled={reading !== null} onClick={() => photo.current?.click()}>
+                <Camera className="size-4" aria-hidden="true" />{reading === null ? "Choose a photo" : `Reading ${Math.round(reading * 100)}%`}
+              </button>
+              <input ref={photo} type="file" accept="image/*" className="hidden" aria-label="Photo of a bet slip" onChange={pickPhoto} />
+              <p className="text-sm text-muted">A screenshot of one bet works best. It&apos;s read on this device and never uploaded.</p>
+              {photoError ? <p role="alert" className="text-sm text-loss">{photoError}</p> : null}
               <label className="grid gap-1.5 text-sm">
-                <span className="text-muted">Bet slip text</span>
+                <span className="text-muted">Or paste the slip&apos;s text</span>
                 <textarea className="field h-32 resize-y py-2" value={slip} maxLength={5000} onChange={(e) => setSlip(e.target.value)} placeholder="Paste here" />
               </label>
-              <p className="text-sm text-muted">Screenshot your bet, open it in Photos, hold down on the text, then Select All and Copy. The text stays on this device.</p>
-              <button type="button" className="btn btn-primary" disabled={!slip.trim()} onClick={readSlip}>Fill in the form</button>
+              <button type="button" className="btn" disabled={!slip.trim() || reading !== null} onClick={() => readSlip(slip)}>Fill in the form</button>
             </div>
-          ) : <button type="button" className="btn" onClick={() => setPasting(true)}><ClipboardPaste className="size-4" aria-hidden="true" />Paste my bet</button>
+          ) : <button type="button" className="btn" onClick={() => setPasting(true)}><Camera className="size-4" aria-hidden="true" />Scan a bet slip</button>
         ) : null}
         <div role="status" className="empty:hidden">
           {review ? (

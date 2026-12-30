@@ -38,7 +38,7 @@ Vercel publishes the `main` branch as your main site. Other branches get their o
 | Games | Matchups with projections, 80% ranges, recent form and every book's prices |
 | Props | Player history, hit rates and projections, with search |
 | Odds | Side-by-side moneyline, spread and total prices |
-| Bets | Paste text from a bet slip or add bets by hand, settle, edit and delete bets; see profit, win rate and closing line value; back up and restore |
+| Bets | Scan a photo of a bet slip or add bets by hand, settle, edit and delete bets; see profit, win rate and closing line value; back up and restore |
 | Calculator | Implied probability, the book's margin and expected value |
 | Methods | How each number is calculated and its limits |
 
@@ -66,7 +66,9 @@ Each league refreshes at most once a day, when someone first visits after 15:00 
 
 ### Real player props
 
-Props come from [SportsGameOdds](https://sportsgameodds.com), which also has a free plan. Add `SPORTSGAMEODDS_API_KEY` in the same place, then redeploy. Without it, the Props page is hidden. Each league is downloaded at most once a day, after 17:00 UTC, and only for games starting soon, to fit 2,500 games a month. College basketball is limited to 25 games a day.
+Props come from [SportsGameOdds](https://sportsgameodds.com), which also has a free plan. Add `SPORTSGAMEODDS_API_KEY` in the same place, then redeploy. Without it, the Props page is hidden. Each league is downloaded at most once a day, after 17:00 UTC, and only for games starting soon, to fit 2,500 games a month. College basketball is limited to 15 games a day.
+
+The same key settles tracked bets from final scores, the morning after each game. Only days with open bets are downloaded. College basketball and parlays are settled by hand.
 
 ## Adding another data source
 

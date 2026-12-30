@@ -76,13 +76,13 @@ export interface PropsSnapshot {
   props: CompactProp[];
 }
 
-type Json = Record<string, unknown>;
-const obj = (x: unknown): Json => (typeof x === "object" && x !== null && !Array.isArray(x) ? (x as Json) : {});
-const text = (x: unknown) => (typeof x === "string" && x ? x : null);
+export type Json = Record<string, unknown>;
+export const obj = (x: unknown): Json => (typeof x === "object" && x !== null && !Array.isArray(x) ? (x as Json) : {});
+export const text = (x: unknown) => (typeof x === "string" && x ? x : null);
 const number = (x: unknown) => (typeof x === "number" || (typeof x === "string" && x.trim() !== "") ? Number(x) : NaN);
 
 /** "LEBRON_JAMES_1_NBA" becomes "Lebron James" when the feed has no proper name. */
-function nameFromId(id: string) {
+export function nameFromId(id: string) {
   return id.replace(/_\d+_[A-Z]+$/, "").split("_").map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(" ");
 }
 

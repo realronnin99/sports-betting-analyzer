@@ -32,6 +32,7 @@ const LEAGUE_WORDS: [RegExp, LeagueId][] = [
 const PROP = /\b(passing|rushing|receiving|receptions|rebounds|assists|strikeouts|home runs?|hits|total bases|touchdowns?|tds?|threes|3-?pointers|three pointers|shots on goal|saves|goal\s?scorer|player)\b|(?<!total )\bpoints\b/i;
 const ODDS = /(?<![\w.,$])[+-]\s?\d{3,6}(?![\d.,]\d|\w)/g;
 const SAME_AS_LINE = /^(moneyline|money line|spread|point spread|run line|puck line|total|total points|total runs|total goals|game lines?)( \(.*\))?$/i;
+const PART = /\b(1st|2nd|3rd|4th|first|second|third|fourth) (half|quarter|period|\d* ?innings?)\b|\bteam total\b/i;
 const STATUS = /^(won|win|winner|lost|loss|open|pending|live|settled|push|pushed|void|voided|cashed out)[.!]?$/i;
 const NOISE = [
   STATUS, SAME_AS_LINE,
@@ -64,7 +65,7 @@ function readMoney(text: string) {
 }
 
 export function parseSlip(raw: string): SlipResult {
-  const text = raw.slice(0, 5000).replace(/[−–—]/g, "-").replace(/\u00a0/g, " ");
+  const text = raw.slice(0, 5000).replace(/[−–—]/g, "-").replace(/\u00a0/g, " ").replace(/ (?:[©®]|\(@\)|\(a\)) /gi, " @ ");
   const lines = text.split(/\r?\n/).map((l) => l.replace(/^[•·*✓✔✗✕\s]+/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
   const out: SlipResult = { missing: [], notes: [] };
 
@@ -130,6 +131,9 @@ export function parseSlip(raw: string): SlipResult {
     const stat = out.market === "Player prop" && !PROP.test(picks[0]) ? picks.slice(1).find((p) => PROP.test(p)) : undefined;
     out.selection = stat ? `${picks[0]}, ${stat}` : picks[0];
   }
+  // "1st Half Spread" is a different bet from the full game's.
+  const part = parlay ? undefined : other.map(strip).find((l) => PART.test(l));
+  if (part && out.selection && !out.selection.includes(part)) out.selection = `${out.selection} (${part})`;
   if (out.selection && out.selection.length > 120) out.selection = `${out.selection.slice(0, 119)}…`;
 
   if (wagers > 1) out.notes.push("This looks like more than one bet. Paste them one at a time.");

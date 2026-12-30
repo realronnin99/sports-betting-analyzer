@@ -1,16 +1,17 @@
 "use client";
 
-import { Check, ClipboardPaste, Download, Minus, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
+import { Camera, Check, Download, Minus, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { deleteBet, importBets, parseBets, saveBet, useBets } from "@/lib/bet-store";
 import { parseDraft, type BetDraft } from "@/lib/bet-link";
 import { betProfit, betsToCsv, groupSummaries, profitHistory } from "@/lib/bets";
+import { settleBets, type GameResult } from "@/lib/results";
 import { sampleBets } from "@/lib/data/sample/bets";
 import { money, shortDate, signed } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
 import { formatAmerican, profitOnWin } from "@/lib/odds";
-import type { Bet, BetResult } from "@/lib/types";
+import type { Bet, BetResult, LeagueId } from "@/lib/types";
 import { BetForm } from "./bet-form";
 import { BetStats } from "./bet-stats";
 import { ProfitChart } from "./profit-chart";
@@ -34,7 +35,16 @@ function download(name: string, text: string, type: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function BetTracker() {
+async function loadDay(league: LeagueId, day: string): Promise<GameResult[] | null> {
+  try {
+    const response = await fetch(`/api/results?${new URLSearchParams({ league, day })}`);
+    return response.ok ? ((await response.json()) as { games: GameResult[] }).games : null;
+  } catch {
+    return null;
+  }
+}
+
+export function BetTracker({ autoSettle }: { autoSettle: boolean }) {
   const own = useBets();
   const router = useRouter();
   const draft = parseDraft(useSearchParams());
@@ -44,6 +54,23 @@ export function BetTracker() {
   const [message, setMessage] = useState("");
   const file = useRef<HTMLInputElement>(null);
   const examples = useMemo(() => (own === null ? [] : sampleBets(new Date()).reverse()), [own]);
+  const checked = useRef(new Map<string, Promise<GameResult[] | null>>());
+  useEffect(() => {
+    if (!autoSettle || !own?.length) return;
+    let current = true;
+    const load = (league: LeagueId, day: string) => {
+      const key = `${league}|${day}`;
+      // Each day is asked for once per visit, even when it fails.
+      if (!checked.current.has(key)) checked.current.set(key, loadDay(league, day));
+      return checked.current.get(key)!;
+    };
+    settleBets(own, Date.now(), load).then((settled) => {
+      if (!current || !settled.length) return;
+      const saved = settled.filter(saveBet);
+      setMessage(saved.length ? `Results are in: ${saved.map((b) => `${b.selection} ${RESULT[b.result].label.toLowerCase()}`).join(", ")}.` : SAVE_FAILED);
+    });
+    return () => { current = false; };
+  }, [autoSettle, own]);
   if (own === null) return <Loading />;
 
   const current = view ?? (own.length ? "mine" : "sample");
@@ -64,7 +91,7 @@ export function BetTracker() {
     return null;
   };
   const settle = (bet: Bet, result: BetResult) => {
-    setMessage(saveBet({ ...bet, result, settledAt: new Date().toISOString() }) ? `Marked ${bet.selection} as ${RESULT[result].label.toLowerCase()}.` : SAVE_FAILED);
+    setMessage(saveBet({ ...bet, result, settledBy: "you", settledAt: new Date().toISOString() }) ? `Marked ${bet.selection} as ${RESULT[result].label.toLowerCase()}.` : SAVE_FAILED);
   };
   const remove = (bet: Bet) => {
     if (window.confirm(`Delete ${bet.selection} (${bet.event})? This can't be undone.`)) setMessage(deleteBet(bet.id) ? "Bet deleted." : SAVE_FAILED);
@@ -94,7 +121,7 @@ export function BetTracker() {
           ))}
         </div>
         <div className="flex flex-wrap gap-3">
-          <button type="button" className="btn" onClick={() => setForm({ initial: null, paste: true })}><ClipboardPaste className="size-4" aria-hidden="true" />Paste my bet</button>
+          <button type="button" className="btn" onClick={() => setForm({ initial: null, paste: true })}><Camera className="size-4" aria-hidden="true" />Scan slip</button>
           <button type="button" className="btn btn-primary" onClick={() => setForm({ initial: null })}><Plus className="size-4" aria-hidden="true" />Add bet</button>
         </div>
       </div>
@@ -119,7 +146,7 @@ export function BetTracker() {
               </div>
             </Section>
           ) : null}
-          <Section title="Bet history" action={
+          <Section title="Bet history" note={autoSettle && !isSample ? "Straight bets and most over/under props settle themselves the morning after the game. Settle parlays and college basketball yourself, and check results against your sportsbook." : undefined} action={
             <select aria-label="Filter by result" className="field w-32!" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
               <option value="all">All results</option><option value="pending">Open</option><option value="won">Won</option><option value="lost">Lost</option><option value="push">Push</option>
             </select>
@@ -178,6 +205,7 @@ function BetRow({ bet, readOnly, onSettle, onEdit, onDelete }: {
           <p className="font-medium break-words">{bet.selection} <span className="tabular-nums">{formatAmerican(bet.odds)}</span></p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
             <LeagueTag league={bet.league} /><span>{bet.event}</span><span>{bet.market}</span>{bet.book ? <span>{bet.book}</span> : null}<span>{shortDate(bet.placedAt)}</span>
+            {bet.settledBy === "app" ? <span title="Settled from the final score">Auto</span> : null}
             {bet.fromSampleData ? <span className="rounded bg-warn-soft px-1.5 py-0.5 text-warn">Sample</span> : null}
           </p>
         </div>
