@@ -86,7 +86,7 @@ export interface PropMarket {
 }
 
 export type BetResult = "pending" | "won" | "lost" | "push";
-export const BET_MARKETS = ["Moneyline", "Spread", "Total", "Player prop", "Other"] as const;
+export const BET_MARKETS = ["Moneyline", "Spread", "Total", "Player prop", "Parlay", "Other"] as const;
 export type BetMarket = (typeof BET_MARKETS)[number];
 
 export interface Bet {

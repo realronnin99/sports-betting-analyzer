@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Download, Minus, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
+import { Check, ClipboardPaste, Download, Minus, Pencil, Plus, Trash2, Upload, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 import { deleteBet, importBets, parseBets, saveBet, useBets } from "@/lib/bet-store";
@@ -39,7 +39,7 @@ export function BetTracker() {
   const router = useRouter();
   const draft = parseDraft(useSearchParams());
   const [view, setView] = useState<"mine" | "sample" | null>(null);
-  const [form, setForm] = useState<{ initial: Bet | null } | null>(null);
+  const [form, setForm] = useState<{ initial: Bet | null; paste?: boolean } | null>(null);
   const [filter, setFilter] = useState<"all" | BetResult>("all");
   const [message, setMessage] = useState("");
   const file = useRef<HTMLInputElement>(null);
@@ -80,7 +80,7 @@ export function BetTracker() {
     setMessage(added === null ? SAVE_FAILED : `Restored ${added} ${added === 1 ? "bet" : "bets"}.`);
   };
 
-  const open: { initial: Bet | BetDraft | null } | null = form ?? (draft ? { initial: draft } : null);
+  const open: { initial: Bet | BetDraft | null; paste?: boolean } | null = form ?? (draft ? { initial: draft } : null);
 
   return (
     <>
@@ -93,7 +93,10 @@ export function BetTracker() {
             </button>
           ))}
         </div>
-        <button type="button" className="btn btn-primary" onClick={() => setForm({ initial: null })}><Plus className="size-4" aria-hidden="true" />Add bet</button>
+        <div className="flex flex-wrap gap-3">
+          <button type="button" className="btn" onClick={() => setForm({ initial: null, paste: true })}><ClipboardPaste className="size-4" aria-hidden="true" />Paste my bet</button>
+          <button type="button" className="btn btn-primary" onClick={() => setForm({ initial: null })}><Plus className="size-4" aria-hidden="true" />Add bet</button>
+        </div>
       </div>
       <p role="status" className="text-sm text-accent empty:hidden [&:not(:empty)]:mb-4">{message}</p>
       {isSample ? <p className="mb-4 rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">These bets are invented to show how tracking looks. They never mix with yours.</p> : null}
@@ -138,7 +141,7 @@ export function BetTracker() {
           <input ref={file} type="file" accept="application/json,.json" className="hidden" aria-label="Backup file" onChange={restore} />
         </div>
       </Section>
-      {open ? <BetForm key={open.initial && "id" in open.initial ? open.initial.id : "new"} initial={open.initial} onSave={save} onClose={closeForm} /> : null}
+      {open ? <BetForm key={open.initial && "id" in open.initial ? open.initial.id : "new"} initial={open.initial} paste={open.paste} onSave={save} onClose={closeForm} /> : null}
     </>
   );
 }

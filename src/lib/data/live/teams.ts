@@ -13,6 +13,12 @@ const LOOKUP = Object.entries(PRO).map(([league, list]) => ({
   teams: list.split(",").map((t) => ({ suffix: t.slice(0, t.lastIndexOf(" ")), abbr: t.slice(t.lastIndexOf(" ") + 1) })),
 }));
 
+/** Leagues with a pro team named in the text, once per team. */
+export function teamsIn(text: string): LeagueId[] {
+  const padded = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
+  return LOOKUP.flatMap(({ league, teams }) => teams.filter((t) => padded.includes(` ${t.suffix.toLowerCase()} `)).map(() => league as LeagueId));
+}
+
 const TWO_WORD_MASCOT =
   /\s(Blue Devils|Tar Heels|Crimson Tide|Nittany Lions|Fighting \S+|Golden \S+|Red Raiders|Red Wolves|Red Storm|Red Foxes|Red Flash|Horned Frogs|Yellow Jackets|Demon Deacons|Sun Devils|Scarlet Knights|Green Wave|Mean Green|Black Knights|Black Bears|Blue Raiders|Blue Demons|Blue Hens|Blue Hose|Thundering Herd|Ragin' Cajuns|Rainbow Warriors|Wolf Pack|Big Red|Big Green|Great Danes|Purple Eagles|Purple Aces|Runnin' Bulldogs|Mountain Hawks|River Hawks|Delta Devils)$/i;
 
