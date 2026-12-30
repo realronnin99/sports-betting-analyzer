@@ -39,14 +39,15 @@ describe("one download across servers", () => {
     const kv = storage();
     await onceEverywhere("x", async () => 1);
     const [key] = [...kv.keys()];
-    expect(kv.get(key)).toBe("done");
+    expect(kv.get(key)).toMatch(/^done \d+$/);
     forgetSaved();
     kv.set(key, "busy");
     let started = false;
     const other = onceEverywhere("x", async () => { started = true; return 2; });
     await new Promise((r) => setTimeout(r, 100));
     expect(started).toBe(false);
-    kv.set(key, "done");
+    kv.set(key, `done ${Date.now() - 2_300}`);
+    await new Promise((r) => setTimeout(r, 300));
     expect(await other).toBe(2);
   });
   it("frees the claim when a download fails", async () => {

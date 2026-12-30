@@ -39,7 +39,7 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
         <div className="enter grid gap-4">
           {games.map(({ game, odds }) => (
             <article key={game.id} className="card overflow-hidden">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 px-3 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 px-3 py-2">
                 <h2 className="text-sm font-medium"><Link href={`/games/${game.id}`} className="flex min-h-14 items-center gap-2 hover:text-accent"><span className="flex shrink-0 gap-1"><TeamBadge abbr={game.away.abbr} colors={teamColors(game.away)} /><TeamBadge abbr={game.home.abbr} colors={teamColors(game.home)} /></span><span>{game.away.name} at {game.home.name}</span></Link></h2>
                 <span className="flex items-center gap-2 text-xs text-muted"><LeagueTag league={game.league} /><LocalTime iso={game.startsAt} /></span>
               </div>

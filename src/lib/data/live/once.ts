@@ -18,6 +18,9 @@ const KEEP_SECONDS = 2 * 86_400;
 /** Longer than any download may take, in case a server stops halfway. */
 const CLAIM_SECONDS = 40;
 const WAIT_MS = 15_000;
+/** The host writes to the shared cache in the background, so a new copy may take a moment to appear. */
+const SETTLE_MS = 2_500;
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Storage only prevents double payments, so it must never hold a page up for long. */
 const quick = (...args: (string | number)[]) =>
   Promise.race([command(...args), new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Storage is slow")), 1_500))]);
@@ -36,8 +39,13 @@ export function onceEverywhere<T>(name: string, task: () => Promise<T>): Promise
       const giveUp = Date.now() + WAIT_MS;
       for (let wait = 250; Date.now() < giveUp; wait = Math.min(wait * 1.5, 2_000)) {
         isMine = (await quick("SET", key, "busy", "NX", "EX", CLAIM_SECONDS)) === "OK";
-        if (isMine || (await quick("GET", key)) === "done") break;
-        await new Promise((resolve) => setTimeout(resolve, wait));
+        if (isMine) break;
+        const state = await quick("GET", key);
+        if (typeof state === "string" && state.startsWith("done")) {
+          await sleep(Math.min(SETTLE_MS, Number(state.slice(5)) + SETTLE_MS - Date.now()));
+          break;
+        }
+        await sleep(wait);
       }
     } catch {
       // Without storage, paying twice beats showing nothing.
@@ -46,7 +54,7 @@ export function onceEverywhere<T>(name: string, task: () => Promise<T>): Promise
       const result = await task();
       if (saved.size > 1_000) saved.clear();
       saved.add(name);
-      if (isMine) await quick("SET", key, "done", "EX", KEEP_SECONDS).catch(() => {});
+      if (isMine) await quick("SET", key, `done ${Date.now()}`, "EX", KEEP_SECONDS).catch(() => {});
       return result;
     } catch (error) {
       if (isMine) await quick("DEL", key).catch(() => {});

@@ -118,3 +118,10 @@ Before relying on projections, replace the assumptions in `src/lib/leagues.ts` w
 ## Responsible gambling
 
 Bet only where it's legal and only what you can afford to lose. In the US, call 1-800-GAMBLER for free, confidential help.
+
+## Running it
+
+- **Is it working?** `/api/health` answers 200 when prices and storage work, and 503 when they don't. Point a free uptime monitor at it to get an email when something breaks. It never uses up data allowance.
+- **Logs:** errors are in the host's logs. They never contain keys, bets or addresses.
+- **Undo a release:** in Vercel, open Deployments, choose the last good one, and select Instant Rollback. Bets live on each person's device, so a rollback doesn't touch them.
+- **Checks:** GitHub runs the linter, types, tests, build and a dependency audit on every pull request.
