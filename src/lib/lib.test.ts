@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseOdds } from "@/components/bet-form";
 import { parseDraft, trackHref } from "./bet-link";
 import { parseBets } from "./bet-store";
 import { betProfit, betsToCsv, isBet, profitHistory, summarize } from "./bets";
@@ -12,6 +11,7 @@ import { hitRate, projectProp } from "./model/prop";
 import { americanToDecimal, decimalToAmerican, expectedValue, impliedProbability, isValidAmerican, removeVig } from "./odds";
 import { countPmf, countSplit, normalCdf, normalSplit, wilson } from "./stats";
 import type { Bet } from "./types";
+import { parseMoney, parseOdds } from "./typed";
 
 vi.mock("next/cache", () => ({ unstable_cache: <T,>(f: T) => f }));
 
@@ -49,7 +49,10 @@ describe("odds", () => {
   it("parses typed odds", () => {
     expect(parseOdds(" +120 ")).toBe(120);
     expect(parseOdds("−110")).toBe(-110);
+    expect(parseOdds("Even")).toBe(100);
     for (const t of ["", "50", "1.91", "abc", "-1e5"]) expect(parseOdds(t)).toBeNull();
+    expect(["25", "$25.50", " 1,000 ", "$ 12,345.6", ".5"].map(parseMoney)).toEqual([25, 25.5, 1000, 12345.6, 0.5]);
+    for (const t of ["", "$", ".", "10,50", "1,00", "-5", "1e3", "5.123", "99,999,999"]) expect(parseMoney(t)).toBeNull();
   });
 });
 

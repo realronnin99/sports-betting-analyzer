@@ -8,7 +8,7 @@ import { parseDraft, type BetDraft } from "@/lib/bet-link";
 import { betProfit, betsToCsv, groupSummaries, profitHistory } from "@/lib/bets";
 import { closingEdge } from "@/lib/closing";
 import { sampleBets } from "@/lib/data/sample/bets";
-import { money, shortDate, signed } from "@/lib/format";
+import { money, localDate, signed } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
 import { formatAmerican, profitOnWin } from "@/lib/odds";
 import type { Bet, BetResult } from "@/lib/types";
@@ -192,7 +192,7 @@ function BetRow({ bet, readOnly, onSettle, onEdit, onShare, onDelete }: {
         <div className="min-w-0">
           <p className="font-medium break-words">{bet.selection} <span className="tabular-nums">{formatAmerican(bet.odds)}</span></p>
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-            {bet.legs ? null : <LeagueTag league={bet.league} />}<span>{bet.event}</span><span>{bet.market}</span>{bet.book ? <span>{bet.book}</span> : null}<span>{shortDate(bet.placedAt)}</span>
+            {bet.legs ? null : <LeagueTag league={bet.league} />}<span>{bet.event}</span><span>{bet.market}</span>{bet.book ? <span>{bet.book}</span> : null}<span>{localDate(bet.placedAt)}</span>
             {bet.settledBy === "app" ? <span title="Settled from the final score">Auto</span> : null}
             {bet.closingOdds !== undefined ? <span>{edge === null ? "Latest price" : "Closed at"} {formatAmerican(bet.closingOdds)}{edge ? <span className={edge > 0 ? "text-gain" : "text-loss"}> ({edge > 0 ? "you did better" : "you did worse"})</span> : null}</span> : null}
             {bet.fromSampleData ? <span className="rounded bg-warn-soft px-1.5 py-0.5 text-warn">Sample</span> : null}

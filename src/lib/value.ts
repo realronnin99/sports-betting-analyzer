@@ -108,11 +108,6 @@ export function scanValue(games: GameDetail[], now: number, hoursAhead = HOURS_A
   };
 }
 
-/**
- * Adds picks that aren't recorded yet, as made-up equal bets. A recorded pick is
- * never replaced, so a later, better price can't improve the record. Returns the
- * same array when nothing is new.
- */
 /** How a pick compared with the other books shortly before its game. */
 export interface PickClose {
   /** The pick was still better than their average price or line. */
@@ -156,6 +151,11 @@ export function summarizeClose(record: RecordedPick[]) {
   return closes.length ? { picks: closes.length, beat: closes.filter((c) => c.beat).length, average: edges.length ? mean(edges) : null } : null;
 }
 
+/**
+ * Adds picks that aren't recorded yet, as made-up equal bets. A recorded pick is
+ * never replaced, so a later, better price can't improve the record. Returns the
+ * same array when nothing is new.
+ */
 export function recordPicks(record: RecordedPick[], picks: ValuePick[], now: number): RecordedPick[] {
   const known = new Set(record.map((b) => b.id));
   const added = picks.filter((p) => !known.has(p.id) && Date.parse(p.startsAt) > now).map((p): Bet => ({

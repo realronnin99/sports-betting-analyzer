@@ -7,7 +7,7 @@ import { LinkHint } from "@/components/link-hint";
 import { TeamBadge } from "@/components/team";
 import { Empty, LeagueTabs, LeagueTag, Loading, PageHeader } from "@/components/ui";
 import { getProvider } from "@/lib/data";
-import { getRequestProvider } from "@/lib/data/request";
+import { getRequestProvider, listGamesOrNull } from "@/lib/data/request";
 import { parseLeague } from "@/lib/leagues";
 import { gameMarket, MARKET_KEYS } from "@/lib/market";
 import { formatLine } from "@/lib/odds";
@@ -23,7 +23,7 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
   const league = parseLeague(query.league);
   const market = MARKET_KEYS.find((k) => k === query.market) ?? "moneyline";
   const provider = await getRequestProvider();
-  const games = await provider.listGames(league);
+  const games = await listGamesOrNull(league);
   return (
     <>
       <nav aria-label="Market" className="mb-3 grid grid-cols-3 rounded-xl border border-line bg-card p-1 sm:max-w-sm">
@@ -35,7 +35,7 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
         ))}
       </nav>
       <LeagueTabs base="/odds" current={league} extra={`market=${market}`} />
-      {games.length ? (
+      {!games ? <Empty title="Couldn't load these odds">Try another league, or come back later. Your saved bets aren&apos;t affected.</Empty> : games.length ? (
         <div className="enter grid gap-4">
           {games.map(({ game, odds }) => (
             <article key={game.id} className="card overflow-hidden">

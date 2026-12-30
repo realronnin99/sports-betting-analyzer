@@ -11,6 +11,9 @@ export function money(x: number, withSign = false): string {
   return sign + body;
 }
 
-/** Date-only label in UTC, so server and browser always agree. */
+/** Date-only label in UTC, for game days, so server and browser always agree. */
 export const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+/** Date-only label in the person's own time zone, for their bets. Browser only: the server doesn't know the zone. */
+export const localDate = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });

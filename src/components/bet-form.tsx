@@ -5,21 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import type { BetDraft } from "@/lib/bet-link";
 import { money, pct } from "@/lib/format";
 import { LEAGUE_LIST } from "@/lib/leagues";
-import { formatAmerican, impliedProbability, isValidAmerican, profitOnWin } from "@/lib/odds";
+import { formatAmerican, impliedProbability, profitOnWin } from "@/lib/odds";
 import { useBets, useLimit } from "@/lib/bet-store";
 import { limitLevel, staked } from "@/lib/limits";
 import { parlayResult } from "@/lib/results";
 import { parseSlip } from "@/lib/slip";
+import { parseMoney, parseOdds } from "@/lib/typed";
 import { BET_MARKETS, type Bet, type BetLeg, type BetMarket, type BetResult, type LeagueId } from "@/lib/types";
 import { blankLeg, LegsEditor } from "./legs-editor";
-
-/** Accepts "+120", "120", "-110" and the typographic minus. */
-export function parseOdds(text: string): number | null {
-  const t = text.trim().replace("−", "-");
-  if (!/^[+-]?\d{3,6}$/.test(t)) return null;
-  const n = Number(t);
-  return isValidAmerican(n) ? n : null;
-}
 
 const ODDS_HELP = "Enter American odds such as -110 or +120.";
 
@@ -67,7 +60,7 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
   };
   const set = (key: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [key]: e.target.value });
   const odds = parseOdds(f.odds);
-  const stake = /^\d+(\.\d{1,2})?$/.test(f.stake.trim()) ? Number(f.stake) : NaN;
+  const stake = parseMoney(f.stake) ?? NaN;
 
   const pickPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { money, pct, signed } from "@/lib/format";
 import { americanToDecimal, expectedValue, impliedProbability, profitOnWin, removeVig } from "@/lib/odds";
-import { parseOdds } from "./bet-form";
+import { parseMoney, parseOdds } from "@/lib/typed";
 import { Stat } from "./ui";
 
 export function OddsCalculator() {
@@ -13,7 +13,7 @@ export function OddsCalculator() {
   const [chance, setChance] = useState("50");
   const oddsA = parseOdds(a);
   const oddsB = parseOdds(b);
-  const s = stake.trim() ? Number(stake) : NaN;
+  const s = parseMoney(stake) ?? NaN;
   const p = chance.trim() ? Number(chance) / 100 : NaN;
   const validStake = s > 0 && Number.isFinite(s);
   const validChance = p >= 0 && p <= 1;

@@ -31,6 +31,12 @@ export function canonical(x: unknown): string {
     typeof v === "object" && v !== null && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v);
 }
 
+/**
+ * Stamps a change the app made by itself just after the version it was based
+ * on, so it never outranks something the person did on another device.
+ */
+export const stampAuto = (b: Bet): string => new Date(time(b) + 1).toISOString();
+
 const time = (b: Bet) => Date.parse(b.updatedAt ?? b.placedAt);
 
 /** The latest change to each bet wins. Gives the same answer on every device, in either order. */

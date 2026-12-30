@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { saveLimit, useBets, useLimit } from "@/lib/bet-store";
 import { money } from "@/lib/format";
 import { limitLevel, staked, type SpendingLimit } from "@/lib/limits";
+import { parseMoney } from "@/lib/typed";
 
 const NAME = { week: "This week", month: "This month" } as const;
 const BAR = { ok: "bg-accent", near: "bg-warn", over: "bg-loss" } as const;
@@ -58,7 +59,7 @@ function LimitDialog({ limit, onClose }: { limit: SpendingLimit | null; onClose:
   };
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    const value = /^\d{1,7}(\.\d{1,2})?$/.test(amount.trim()) ? Number(amount) : 0;
+    const value = parseMoney(amount) ?? 0;
     if (value > 0) save(value);
     else setError("Enter an amount above 0, such as 50.");
   };

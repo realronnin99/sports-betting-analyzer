@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { isBet } from "./bets";
 import { isLimit, type SpendingLimit } from "./limits";
-import { canonical, mergeDocs, readDeleted, type SyncDoc } from "./sync-doc";
+import { canonical, mergeDocs, readDeleted, stampAuto, type SyncDoc } from "./sync-doc";
 import type { Bet } from "./types";
 
 /** Bets and settings live in this browser's localStorage; sync.ts can share them between devices. */
@@ -85,15 +85,15 @@ export const useSyncCode = (): string | null => useSyncExternalStore(subscribe, 
 
 const now = () => new Date().toISOString();
 
-export const saveBet = (bet: Bet) => {
+export const saveBet = (bet: Bet) => putBet({ ...bet, updatedAt: now() });
+function putBet(next: Bet) {
   const bets = betStore.read();
-  const next = { ...bet, updatedAt: now() };
-  return changed(betStore.write(bets.some((b) => b.id === bet.id) ? bets.map((b) => (b.id === bet.id ? next : b)) : [next, ...bets]));
-};
-/** Changes only the given fields of the bet as it's stored now, so two updates at once can't undo each other. */
+  return changed(betStore.write(bets.some((b) => b.id === next.id) ? bets.map((b) => (b.id === next.id ? next : b)) : [next, ...bets]));
+}
+/** For changes the app makes by itself. Touches only the given fields of the bet as it's stored now. */
 export const patchBet = (id: string, patch: Partial<Bet>): boolean => {
   const bet = betStore.read().find((b) => b.id === id);
-  return bet ? saveBet({ ...bet, ...patch }) : false;
+  return bet ? putBet({ ...bet, ...patch, updatedAt: stampAuto(bet) }) : false;
 };
 /** Stores a result found by the app, unless the bet was settled or deleted meanwhile. */
 export const saveSettled = ({ id, result, legs, settledAt, settledBy }: Bet): boolean =>

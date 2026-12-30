@@ -117,10 +117,12 @@ export function Probability({ value }: { value: ProbabilityEstimate }) {
   );
 }
 
-export function Empty({ title, children }: { title: string; children?: React.ReactNode }) {
+/** `isPage` when this is all there is, so the title becomes the page's heading. */
+export function Empty({ title, isPage = false, children }: { title: string; isPage?: boolean; children?: React.ReactNode }) {
+  const Title = isPage ? "h1" : "p";
   return (
     <div className="card px-6 py-10 text-center">
-      <p className="font-medium">{title}</p>
+      <Title className="font-medium">{title}</Title>
       {children ? <div className="mt-1 text-sm text-muted">{children}</div> : null}
     </div>
   );
