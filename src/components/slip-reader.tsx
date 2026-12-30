@@ -2,6 +2,7 @@
 
 import { Camera } from "lucide-react";
 import { useRef, useState } from "react";
+import { findShared } from "@/lib/shared-bet";
 import { parseSlip, type SlipResult } from "@/lib/slip";
 
 /** Reads a bet slip from a photo or pasted text, all on this device. */
@@ -39,10 +40,10 @@ export function SlipReader({ onRead }: { onRead: (result: SlipResult) => void })
       <p className="text-sm text-muted">A screenshot of one bet works best. It&apos;s read on this device and never uploaded.</p>
       {error ? <p role="alert" className="text-sm text-loss">{error}</p> : null}
       <label className="grid gap-1.5 text-sm">
-        <span className="text-muted">Or paste the slip&apos;s text</span>
+        <span className="text-muted">Or paste the slip&apos;s text, or a bet a friend sent</span>
         <textarea className="field h-32 resize-y py-2" value={text} maxLength={5000} onChange={(e) => setText(e.target.value)} placeholder="Paste here" />
       </label>
-      <button type="button" className="btn" disabled={!text.trim() || reading !== null} onClick={() => onRead(parseSlip(text))}>Fill in the form</button>
+      <button type="button" className="btn" disabled={!text.trim() || reading !== null} onClick={() => onRead(findShared(text) ?? parseSlip(text))}>Fill in the form</button>
     </div>
   );
 }

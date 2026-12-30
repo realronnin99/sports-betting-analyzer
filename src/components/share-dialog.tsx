@@ -1,9 +1,11 @@
 "use client";
 
 import { FILE_NAME } from "@/lib/brand";
-import { Download, Share, X } from "lucide-react";
+import { Download, Link2, Share, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { betCard, drawCard, PERIODS, resultsCard, settledCard, type Period } from "@/lib/share-card";
+import { formatAmerican } from "@/lib/odds";
+import { canTail, shareHref } from "@/lib/shared-bet";
 import type { Bet } from "@/lib/types";
 
 /** Previews a picture of one bet, or of overall results, then shares or saves it. */
@@ -39,6 +41,24 @@ export function ShareDialog({ bet, bets, week, onClose }: { bet: Bet | null; bet
       if (!(e instanceof DOMException && e.name === "AbortError")) setError("Sharing didn't work. Hold down on the picture to save it instead.");
     }
   };
+  const [now] = useState(() => Date.now());
+  const [copied, setCopied] = useState(false);
+  const link = bet && canTail(bet, now) ? shareHref(bet) : null;
+  const sendLink = async () => {
+    const url = `${window.location.origin}${link}`;
+    const text = `${bet!.selection} ${formatAmerican(bet!.odds)}`;
+    setError("");
+    try {
+      // Phones have a share menu worth using. On computers a copied link is quicker.
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ text, url });
+      else {
+        await navigator.clipboard.writeText(`${text}\n${url}`);
+        setCopied(true);
+      }
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) setError("Couldn't share the link. Try again.");
+    }
+  };
   // Until a change is drawn, the old picture may still show amounts that were just turned off.
   const ready = card && picture?.card === card;
 
@@ -69,9 +89,16 @@ export function ShareDialog({ bet, bets, week, onClose }: { bet: Bet | null; bet
       </label>
       {error ? <p role="alert" className="mt-2 text-sm text-loss">{error}</p> : null}
       <div className="mt-3 grid gap-3">
-        {canShare ? <button type="button" className="btn btn-primary" disabled={!ready} onClick={share}><Share className="size-4" aria-hidden="true" />Share</button> : null}
+        {canShare ? <button type="button" className="btn btn-primary" disabled={!ready} onClick={share}><Share className="size-4" aria-hidden="true" />{link ? "Share picture" : "Share"}</button> : null}
         {ready && !canShare ? <a href={picture.url} download={`${FILE_NAME}.png`} className="btn btn-primary"><Download className="size-4" aria-hidden="true" />Save picture</a> : null}
       </div>
+      {link ? (
+        <div className="mt-4 border-t border-line pt-4">
+          <button type="button" className="btn w-full" onClick={sendLink}><Link2 className="size-4 text-accent" aria-hidden="true" />{copied ? "Link copied" : "Send as a link"}</button>
+          <p className="mt-2 text-sm text-muted">Friends can check the price and add it to their own bets. Your stake is never included.</p>
+          <p role="status" className="sr-only">{copied ? "Link copied" : ""}</p>
+        </div>
+      ) : null}
     </dialog>
   );
 }

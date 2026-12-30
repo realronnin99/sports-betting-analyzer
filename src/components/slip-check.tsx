@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { saveBet } from "@/lib/bet-store";
 import { money, pct } from "@/lib/format";
 import { LEAGUE_LIST } from "@/lib/leagues";
 import { formatAmerican, formatLine, impliedProbability, profitOnWin } from "@/lib/odds";
+import type { SharedBet } from "@/lib/shared-bet";
 import type { SlipResult } from "@/lib/slip";
 import { reportSlip, type CheckPick, type PickPrice, type Verdict } from "@/lib/slip-check";
 import { parseMoney, parseOdds } from "@/lib/typed";
+import { useSharedBet } from "@/lib/use-shared-bet";
 import { BET_MARKETS, type BetLeg, type BetMarket, type LeagueId } from "@/lib/types";
 import { BetForm } from "./bet-form";
 import { blankLeg, LegsEditor } from "./legs-editor";
@@ -23,17 +25,25 @@ const EXAMPLE_STAKE = 10;
 
 interface Checked { fields: Fields; legs: BetLeg[]; picks: CheckPick[]; prices: PickPrice[]; odds: number; stake: number | null }
 
+/** Starts with the bet in the page's link, when it came from a shared bet. */
 export function SlipCheck() {
-  const [f, setF] = useState<Fields>(BLANK);
-  const [legs, setLegs] = useState<BetLeg[]>([]);
+  const shared = useSharedBet();
+  return <Checker key={shared?.code ?? ""} shared={shared?.bet ?? null} />;
+}
+
+function Checker({ shared }: { shared: SharedBet | null }) {
+  const [f, setF] = useState<Fields>(shared ? { league: shared.league, market: shared.market, event: shared.event, selection: shared.selection, book: shared.book, odds: formatAmerican(shared.odds), stake: "" } : BLANK);
+  const [legs, setLegs] = useState<BetLeg[]>(shared?.legs ?? []);
   const [review, setReview] = useState<SlipResult | null>(null);
-  const [typing, setTyping] = useState(false);
+  const [typing, setTyping] = useState(Boolean(shared));
   const [errors, setErrors] = useState<Partial<Record<"selection" | "odds" | "stake" | "legs" | "form", string>>>({});
   const [busy, setBusy] = useState(false);
   const [checked, setChecked] = useState<Checked | null>(null);
   const [tracking, setTracking] = useState(false);
   const [saved, setSaved] = useState(false);
   const report = useRef<HTMLDivElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (shared) form.current?.requestSubmit(); }, [shared]);
 
   const isParlay = f.market === "Parlay";
   const check = async (fields: Fields, picked: BetLeg[]) => {
@@ -112,7 +122,7 @@ export function SlipCheck() {
         </div>
       )}
       {typing ? (
-        <form noValidate className="card grid gap-4 p-4" onSubmit={(e) => { e.preventDefault(); void check(f, legs); }}>
+        <form ref={form} noValidate className="card grid gap-4 p-4" onSubmit={(e) => { e.preventDefault(); void check(f, legs); }}>
           <h2 className="font-semibold">{checked ? "Your bet" : "What's the bet?"}</h2>
           <SlipReview result={review} />
           <div className="grid grid-cols-2 gap-3">

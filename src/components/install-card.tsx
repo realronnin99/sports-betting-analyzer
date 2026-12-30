@@ -4,16 +4,12 @@ import { Smartphone, X } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createStore, notify, subscribe, useBets, useSyncCode } from "@/lib/bet-store";
 import { APP_NAME } from "@/lib/brand";
+import { isApple, isInstalled, isPhone } from "@/lib/device";
 import { useAgeConfirmed } from "./age-gate";
 
 const hiddenStore = createStore("betorbit.install.v1", (raw) => raw === "true");
 /** Chrome's own install prompt. Safari has no such thing, so people get the steps instead. */
 type InstallEvent = Event & { prompt: () => Promise<unknown> };
-
-const isInstalled = () => matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
-/** iPads say they're Macs, but no Mac has a touchscreen. */
-const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-const isPhone = () => isApple() || /Android/.test(navigator.userAgent);
 
 /** Phone browsers only: how to put the app on the Home Screen. */
 export function InstallCard() {
