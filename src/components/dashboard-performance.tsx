@@ -5,6 +5,7 @@ import { useBets } from "@/lib/bet-store";
 import { profitHistory } from "@/lib/bets";
 import { sampleBets } from "@/lib/data/sample/bets";
 import { BetStats } from "./bet-stats";
+import { LimitCard } from "./limit-card";
 import { ProfitChart } from "./profit-chart";
 import { MoreLink } from "./ui";
 
@@ -24,6 +25,7 @@ export function DashboardPerformance() {
         <MoreLink href="/bets">{isSample ? "Track a bet" : "All bets"}</MoreLink>
       </div>
       <BetStats bets={bets} />
+      {isSample ? null : <LimitCard compact />}
       {points.length ? (
         <div className="card mt-3 p-4"><h3 className="mb-2 text-sm font-medium">Running profit{isSample ? " (example)" : ""}</h3><ProfitChart points={points} /></div>
       ) : null}

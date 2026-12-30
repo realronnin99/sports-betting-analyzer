@@ -1,5 +1,5 @@
 import { isTeam, samePlayer, sameStat } from "./names";
-import type { Bet, BetResult, LeagueId } from "./types";
+import type { Bet, BetLeg, BetResult, LeagueId } from "./types";
 
 /** A finished game, with player statistics by name and then label. */
 export interface GameResult {
@@ -71,41 +71,78 @@ export function gradeBet(bet: Pick<Bet, "league" | "market" | "selection">, game
   return null;
 }
 
-/** Whether the bet's game, such as "BUF @ KC", is this one. */
-function isGame(bet: Bet, game: GameResult): boolean {
-  const sides = bet.event.split(/ (?:@|at|vs?\.?) /i);
+type Selection = Pick<Bet, "league" | "market" | "selection" | "event" | "placedAt" | "startsAt">;
+
+/** Whether the pick's game, such as "BUF @ KC", is this one. */
+function isGame(pick: Selection, game: GameResult): boolean {
+  const sides = pick.event.split(/ (?:@|at|vs?\.?) /i);
   if (sides.length !== 2) return false;
-  const pair = (x: string, y: string) => isTeam(bet.league, x, game.away) && isTeam(bet.league, y, game.home);
+  const pair = (x: string, y: string) => isTeam(pick.league, x, game.away) && isTeam(pick.league, y, game.home);
   return pair(sides[0], sides[1]) || pair(sides[1], sides[0]);
 }
 
-/** Days on which the bet's game may have been played, oldest first. */
-export function daysToCheck(bet: Bet, now: number): string[] {
-  if (bet.result !== "pending" || bet.fromSampleData || bet.settledBy === "you" || !RESULT_LEAGUES.includes(bet.league)) return [];
-  if (!["Moneyline", "Spread", "Total", "Player prop"].includes(bet.market)) return [];
+/** Days on which the pick's game may have been played, oldest first. */
+function candidateDays(pick: Selection, now: number): string[] {
+  if (!RESULT_LEAGUES.includes(pick.league) || !pick.event) return [];
+  if (!["Moneyline", "Spread", "Total", "Player prop"].includes(pick.market)) return [];
   const oldest = sportsDay(now - MAX_DAYS_BACK * 24 * HOUR);
   const usable = (day: string) => day >= oldest && isDayOver(day, now);
-  if (bet.startsAt) return [sportsDay(bet.startsAt)].filter(usable);
+  if (pick.startsAt) return [sportsDay(pick.startsAt)].filter(usable);
   // Baseball teams meet several days running, so the date has to be known.
-  if (bet.league === "mlb") return [];
-  const first = dayStart(sportsDay(bet.placedAt));
+  if (pick.league === "mlb") return [];
+  const first = dayStart(sportsDay(pick.placedAt));
   return Array.from({ length: 8 }, (_, i) => sportsDay(first + i * 24 * HOUR)).filter(usable);
 }
 
-/** Grades what it can. `load` returns null when a day's results aren't available. */
-export async function settleBets(bets: Bet[], now: number, load: (league: LeagueId, day: string) => Promise<GameResult[] | null>): Promise<Bet[]> {
-  const settled: Bet[] = [];
-  for (const bet of bets) {
-    for (const day of daysToCheck(bet, now)) {
-      const games = await load(bet.league, day);
-      // An unread day could hold the real game, so don't skip ahead to a later one.
-      if (!games) break;
-      const found = games.filter((g) => isGame(bet, g) && (bet.startsAt || Date.parse(g.startsAt) > Date.parse(bet.placedAt) - 6 * HOUR));
-      if (!found.length) continue;
-      const result = found.length === 1 ? gradeBet(bet, found[0]) : null;
-      if (result) settled.push({ ...bet, result, settledAt: new Date(now).toISOString(), settledBy: "app" });
-      break;
-    }
+const isOurs = (bet: Bet) => bet.result === "pending" && !bet.fromSampleData && bet.settledBy !== "you";
+/** A parlay's picks as separate bets. Their start times aren't known. */
+const legPicks = (bet: Bet) => (bet.legs ?? []).map((leg) => ({ ...leg, placedAt: bet.placedAt }));
+
+export function daysToCheck(bet: Bet, now: number): string[] {
+  if (!isOurs(bet)) return [];
+  if (bet.market !== "Parlay") return candidateDays(bet, now);
+  return [...new Set(legPicks(bet).filter((l) => l.result === "pending").flatMap((l) => candidateDays(l, now)))].sort();
+}
+
+type Load = (league: LeagueId, day: string) => Promise<GameResult[] | null>;
+
+async function gradePick(pick: Selection, now: number, load: Load) {
+  for (const day of candidateDays(pick, now)) {
+    const games = await load(pick.league, day);
+    // An unread day could hold the real game, so don't skip ahead to a later one.
+    if (!games) return null;
+    const found = games.filter((g) => isGame(pick, g) && (pick.startsAt || Date.parse(g.startsAt) > Date.parse(pick.placedAt) - 6 * HOUR));
+    if (found.length) return found.length === 1 ? gradeBet(pick, found[0]) : null;
   }
-  return settled;
+  return null;
+}
+
+/** One loss sinks a parlay. A pushed pick changes the payout, so that's left to the person. */
+export function parlayResult(legs: BetLeg[]): BetResult {
+  if (legs.some((l) => l.result === "lost")) return "lost";
+  return legs.length > 1 && legs.every((l) => l.result === "won") ? "won" : "pending";
+}
+
+/** Grades what it can and returns only the bets that changed. `load` returns null when a day isn't available. */
+export async function settleBets(bets: Bet[], now: number, load: Load): Promise<Bet[]> {
+  const changed: Bet[] = [];
+  for (const bet of bets.filter(isOurs)) {
+    let result: BetResult = "pending";
+    let legs = bet.legs;
+    if (bet.market === "Parlay") {
+      if (!legs?.length) continue;
+      const graded: BetLeg[] = [];
+      for (const [i, pick] of legPicks(bet).entries()) {
+        graded.push({ ...legs[i], result: pick.result !== "pending" ? pick.result : (await gradePick(pick, now, load)) ?? "pending" });
+      }
+      if (graded.every((l, i) => l.result === legs![i].result) && parlayResult(graded) === "pending") continue;
+      legs = graded;
+      result = parlayResult(graded);
+    } else {
+      result = (await gradePick(bet, now, load)) ?? "pending";
+      if (result === "pending") continue;
+    }
+    changed.push({ ...bet, ...(legs ? { legs } : {}), result, ...(result === "pending" ? {} : { settledAt: new Date(now).toISOString(), settledBy: "app" as const }) });
+  }
+  return changed;
 }

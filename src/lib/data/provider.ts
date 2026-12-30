@@ -1,5 +1,5 @@
 import type { GameResult } from "../results";
-import type { GameDetail, LeagueId, PropMarket } from "../types";
+import type { GameDetail, LeagueId, PlayerGameLog, PropMarket } from "../types";
 
 export interface ProviderInfo {
   name: string;
@@ -29,6 +29,8 @@ export interface SportsDataProvider {
   getProp(id: string): Promise<PropMarket | null>;
   /** Freshness of real data; simulated sources leave this out. */
   status?(): Promise<DataStatus>;
+  /** A prop's recent results, most recent first. Left out when they come with the prop itself. */
+  playerLog?(propId: string): Promise<PlayerGameLog[]>;
   /** Finished games on one sports day, for settling tracked bets. */
   results?(league: LeagueId, day: string): Promise<GameResult[]>;
   /** When a league's player props were last downloaded. */

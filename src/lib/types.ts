@@ -89,6 +89,16 @@ export type BetResult = "pending" | "won" | "lost" | "push";
 export const BET_MARKETS = ["Moneyline", "Spread", "Total", "Player prop", "Parlay", "Other"] as const;
 export type BetMarket = (typeof BET_MARKETS)[number];
 
+/** One pick inside a parlay. */
+export interface BetLeg {
+  league: LeagueId;
+  /** Empty when unknown; the pick then has to be settled by hand. */
+  event: string;
+  market: BetMarket;
+  selection: string;
+  result: BetResult;
+}
+
 export interface Bet {
   id: string;
   league: LeagueId;
@@ -102,6 +112,10 @@ export interface Bet {
   /** ISO timestamps */
   placedAt: string;
   settledAt?: string;
+  /** A parlay's picks. */
+  legs?: BetLeg[];
+  /** Last change on any device; decides which copy wins when syncing. */
+  updatedAt?: string;
   /** When the game starts, if known. */
   startsAt?: string;
   /** Who set the result. A result reopened by the person stays theirs to set. */

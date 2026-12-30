@@ -2,52 +2,70 @@
 
 import { useSyncExternalStore } from "react";
 import { isBet } from "./bets";
+import { isLimit, type SpendingLimit } from "./limits";
+import { canonical, mergeDocs, readDeleted, type SyncDoc } from "./sync-doc";
 import type { Bet } from "./types";
 
-/**
- * Bets live in this browser's localStorage. To sync across devices, replace
- * read/write here with calls to a backend; nothing else needs to change.
- */
-const KEY = "linescope.bets.v1";
+/** Bets and settings live in this browser's localStorage; sync.ts can share them between devices. */
 const listeners = new Set<() => void>();
-const NONE: Bet[] = [];
-let cache: { raw: string | null; bets: Bet[] } = { raw: null, bets: NONE };
+/** Called after changes made on this device, but not after changes that arrive by sync. */
+const localChange = new Set<() => void>();
+
+function createStore<T>(key: string, parse: (raw: string | null) => T) {
+  let cache: { raw: string | null; value: T } = { raw: null, value: parse(null) };
+  const read = (): T => {
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(key);
+    } catch {
+      return cache.value; // storage blocked: keep this visit's data in memory
+    }
+    if (raw !== cache.raw) cache = { raw, value: parse(raw) };
+    return cache.value;
+  };
+  /** Returns false when the browser refused to store the change. */
+  const write = (value: T): boolean => {
+    try {
+      const raw = value === null ? null : JSON.stringify(value);
+      if (raw === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, raw);
+      cache = { raw, value };
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  return { read, write };
+}
+
+const json = (raw: string | null): unknown => {
+  try {
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
 
 export function parseBets(raw: string | null): Bet[] {
-  if (!raw) return NONE;
-  try {
-    const data: unknown = JSON.parse(raw);
-    return Array.isArray(data) ? data.filter(isBet) : NONE;
-  } catch {
-    return NONE;
-  }
+  const data = json(raw);
+  return Array.isArray(data) ? data.filter(isBet) : [];
 }
 
-function read(): Bet[] {
-  let raw: string | null = null;
-  try {
-    raw = localStorage.getItem(KEY);
-  } catch {
-    return cache.bets; // storage blocked: keep this visit's bets in memory
+const betStore = createStore("linescope.bets.v1", parseBets);
+const deletedStore = createStore("linescope.deleted.v1", (raw) => readDeleted(json(raw)));
+const limitStore = createStore("linescope.limit.v1", (raw): SpendingLimit | null => { const x = json(raw); return isLimit(x) ? x : null; });
+export const codeStore = createStore("linescope.sync.v1", (raw): string | null => { const x = json(raw); return typeof x === "string" ? x : null; });
+
+export const notify = () => listeners.forEach((l) => l());
+function changed(ok: boolean) {
+  if (ok) {
+    notify();
+    localChange.forEach((l) => l());
   }
-  if (raw !== cache.raw) cache = { raw, bets: parseBets(raw) };
-  return cache.bets;
+  return ok;
 }
 
-/** Returns false when the browser refused to store the change. */
-function write(bets: Bet[]): boolean {
-  try {
-    const raw = JSON.stringify(bets);
-    localStorage.setItem(KEY, raw);
-    cache = { raw, bets };
-  } catch {
-    return false;
-  }
-  listeners.forEach((l) => l());
-  return true;
-}
-
-function subscribe(listener: () => void) {
+export function subscribe(listener: () => void) {
   listeners.add(listener);
   window.addEventListener("storage", listener);
   return () => {
@@ -55,22 +73,46 @@ function subscribe(listener: () => void) {
     window.removeEventListener("storage", listener);
   };
 }
-
-/** null while the page is still loading. */
-export function useBets(): Bet[] | null {
-  return useSyncExternalStore<Bet[] | null>(subscribe, read, () => null);
+export function onLocalChange(listener: () => void) {
+  localChange.add(listener);
+  return () => { localChange.delete(listener); };
 }
 
+/** null while the page is still loading. */
+export const useBets = (): Bet[] | null => useSyncExternalStore<Bet[] | null>(subscribe, betStore.read, () => null);
+export const useLimit = (): SpendingLimit | null => useSyncExternalStore(subscribe, limitStore.read, () => null);
+export const useSyncCode = (): string | null => useSyncExternalStore(subscribe, codeStore.read, () => null);
+
+const now = () => new Date().toISOString();
+
 export const saveBet = (bet: Bet) => {
-  const bets = read();
-  return write(bets.some((b) => b.id === bet.id) ? bets.map((b) => (b.id === bet.id ? bet : b)) : [bet, ...bets]);
+  const bets = betStore.read();
+  const next = { ...bet, updatedAt: now() };
+  return changed(betStore.write(bets.some((b) => b.id === bet.id) ? bets.map((b) => (b.id === bet.id ? next : b)) : [next, ...bets]));
 };
-export const deleteBet = (id: string) => write(read().filter((b) => b.id !== id));
+export const deleteBet = (id: string) =>
+  changed(deletedStore.write({ ...deletedStore.read(), [id]: now() }) && betStore.write(betStore.read().filter((b) => b.id !== id)));
+
+export const saveLimit = (amount: number, period: SpendingLimit["period"]) => changed(limitStore.write({ amount, period, updatedAt: now() }));
 
 /** Adds bets from a backup, keeping what's here when ids match. Returns how many were added, or null if saving failed. */
 export function importBets(incoming: Bet[]): number | null {
-  const bets = read();
+  const bets = betStore.read();
   const seen = new Set(bets.map((b) => b.id));
-  const added = incoming.filter((b) => !seen.has(b.id) && seen.add(b.id));
-  return write([...bets, ...added]) ? added.length : null;
+  // Stamped as new, so restoring a bet outranks having deleted it.
+  const added = incoming.filter((b) => !seen.has(b.id) && seen.add(b.id)).map((b) => ({ ...b, updatedAt: now() }));
+  return changed(betStore.write([...bets, ...added])) ? added.length : null;
+}
+
+export const readLocal = (): SyncDoc => ({ bets: betStore.read(), deleted: deletedStore.read(), limit: limitStore.read() });
+
+/** Folds in another device's copy and returns the result. Throws if the browser won't store it. */
+export function mergeLocal(remote: SyncDoc): SyncDoc {
+  const local = readLocal();
+  const merged = mergeDocs(local, remote);
+  if (canonical(merged) !== canonical(local)) {
+    if (!(betStore.write(merged.bets) && deletedStore.write(merged.deleted) && limitStore.write(merged.limit))) throw new Error("This browser refused to save the synced bets");
+    notify();
+  }
+  return merged;
 }

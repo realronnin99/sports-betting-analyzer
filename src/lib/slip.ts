@@ -1,6 +1,6 @@
-import { teamsIn } from "./data/live/teams";
-import { decimalToAmerican, isValidAmerican, profitOnWin } from "./odds";
-import type { BetMarket, BetResult, LeagueId } from "./types";
+import { proTeam, teamsIn } from "./data/live/teams";
+import { decimalToAmerican, formatAmerican, isValidAmerican, profitOnWin } from "./odds";
+import type { BetLeg, BetMarket, BetResult, LeagueId } from "./types";
 
 /**
  * Reads a bet from text copied out of a sportsbook screenshot. Layouts vary and
@@ -17,17 +17,19 @@ export interface SlipResult {
   odds?: number;
   stake?: number;
   result?: BetResult;
+  /** A parlay's picks, when at least two could be told apart. */
+  legs?: BetLeg[];
   missing: string[];
   notes: string[];
 }
 
 const BOOKS: [RegExp, string][] = [
   [/draft\s?kings|\bDK\d{8,}/i, "DraftKings"], [/fan\s?duel/i, "FanDuel"], [/bet\s?mgm/i, "BetMGM"], [/caesars/i, "Caesars"],
-  [/espn\s?bet/i, "ESPN BET"], [/fanatics/i, "Fanatics"], [/bet\s?rivers/i, "BetRivers"], [/bet365/i, "bet365"], [/hard rock/i, "Hard Rock Bet"],
+  [/espn\s?bet/i, "ESPN BET"], [/fanatics/i, "Fanatics"], [/bet\s?rivers/i, "BetRivers"], [/bet365/i, "bet365"], [/hard rock/i, "Hard Rock Bet"], [/\btailgate\b/i, "Tailgate"],
 ];
 const LEAGUE_WORDS: [RegExp, LeagueId][] = [
   [/\b(ncaaf|cfb|college football|ncaa football)\b/i, "ncaaf"], [/\b(ncaab|ncaam|cbb|college basketball|ncaa basketball)\b/i, "ncaab"],
-  [/\bnfl\b/i, "nfl"], [/\bnba\b/i, "nba"], [/\bmlb\b/i, "mlb"], [/\bnhl\b/i, "nhl"],
+  [/\b(nfl|pro football)\b/i, "nfl"], [/\b(nba|pro basketball)\b/i, "nba"], [/\b(mlb|pro baseball)\b/i, "mlb"], [/\b(nhl|pro hockey)\b/i, "nhl"],
 ];
 const PROP = /\b(passing|rushing|receiving|receptions|rebounds|assists|strikeouts|home runs?|hits|total bases|touchdowns?|tds?|threes|3-?pointers|three pointers|shots on goal|saves|goal\s?scorer|player)\b|(?<!total )\bpoints\b/i;
 const ODDS = /(?<![\w.,$])[+-]\s?\d{3,6}(?![\d.,]\d|\w)/g;
@@ -64,7 +66,117 @@ function readMoney(text: string) {
   return { ...found, wagers } as { stake?: number; profit?: number; payout?: number; wagers: number };
 }
 
-export function parseSlip(raw: string): SlipResult {
+const strip = (l: string) => l.replace(ODDS, "").replace(/\s+/g, " ").replace(/[\s:|-]+$/, "").trim();
+const isPick = (l: string) => /[a-z]/i.test(l) && !NOISE.some((re) => re.test(l));
+
+const majority = (leagues: LeagueId[]): LeagueId | undefined => {
+  const votes = new Map<LeagueId, number>();
+  for (const l of leagues) votes.set(l, (votes.get(l) ?? 0) + 1);
+  const ranked = [...votes].sort((a, b) => b[1] - a[1]);
+  return ranked.length && ranked[0][1] !== ranked[1]?.[1] ? ranked[0][0] : undefined;
+};
+
+/** Splits a parlay into picks. Slips name the game either above or below its picks. */
+function readLegs(lines: string[], eventOf: Map<string, string>, fallback: LeagueId | undefined): BetLeg[] {
+  const legs: { selection: string; label: string; event: string }[] = [];
+  const firstEvent = lines.findIndex((l) => eventOf.has(l));
+  const firstPick = lines.findIndex((l) => !eventOf.has(l) && isPick(strip(l)));
+  const eventFirst = firstEvent >= 0 && firstEvent < firstPick;
+  let event = "";
+  for (const line of lines) {
+    const game = eventOf.get(line);
+    if (game) {
+      if (eventFirst) event = game;
+      else for (const leg of legs) leg.event ||= game;
+      continue;
+    }
+    const text = strip(line);
+    const last = legs.at(-1);
+    if (last && PART.test(text) && !/\b(over|under)\b|[+-]\d/i.test(text)) last.selection += ` (${text})`;
+    else if (last && !last.label && SAME_AS_LINE.test(text)) last.label = text;
+    else if (!isPick(text)) continue;
+    // "Josh Allen 250+", then "Passing Yards" on its own line
+    else if (last && PROP.test(text) && !PROP.test(last.selection) && !/\d/.test(text) && !last.label) last.selection += `, ${text}`;
+    else legs.push({ selection: text, label: "", event });
+  }
+  const only = new Set(eventOf.values()).size === 1 ? [...eventOf.values()][0] : "";
+  return legs.map((leg): BetLeg => {
+    const at = leg.event || only;
+    const market: BetMarket = PROP.test(leg.selection) ? "Player prop"
+      : /money/i.test(leg.label) ? "Moneyline" : /spread|run line|puck line/i.test(leg.label) ? "Spread" : /total/i.test(leg.label) || /^(over|under)\b/i.test(leg.selection) ? "Total"
+      : /[+-]\d{1,2}(\.5)?$/.test(leg.selection) ? "Spread" : "Moneyline";
+    return { league: majority(teamsIn(at)) ?? fallback ?? "nfl", event: at.slice(0, 120), market, selection: leg.selection.slice(0, 120), result: "pending" };
+  });
+}
+
+const NAMES = { league: "league", market: "bet type", event: "game", selection: "selection", odds: "odds", stake: "stake" } as const;
+const listMissing = (out: SlipResult) => {
+  for (const key of Object.keys(NAMES) as (keyof typeof NAMES)[]) if (out[key] === undefined) out.missing.push(NAMES[key]);
+  return out;
+};
+
+/** "$37.17 @ -194 = $54.86", with room for symbols the reader drops */
+const TAILGATE_PRICE = /\$\s?([\d,]+(?:\.\d{1,2})?)\s*(?:@|[©®]|\(@\))?\s*([+-]\s?\d{3,6})\s*(?:=|[^\s\w$]{1,3})?\s*(?:[^\s\w$]{1,3}\s*)?\$\s?([\d,]+(?:\.\d{1,2})?)/;
+export const isTailgate = (text: string) => /\b(open|closed|settled) position\b/i.test(text) || (TAILGATE_PRICE.test(text) && /buy more|cashout/i.test(text));
+
+/** Tailgate shows a price as a sum and puts each team on its own side of the score. */
+function parseTailgate(text: string, sparse: string): SlipResult {
+  const out: SlipResult = { book: "Tailgate", missing: [], notes: [] };
+  const lines = text.split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  out.league = LEAGUE_WORDS.find(([re]) => re.test(text))?.[1];
+
+  const price = TAILGATE_PRICE.exec(text) ?? TAILGATE_PRICE.exec(sparse);
+  if (price) {
+    const amount = (s: string) => Number(s.replaceAll(",", ""));
+    const shown = Number(price[2].replace(/\s/g, ""));
+    let [stake, payout] = [amount(price[1]), amount(price[3])];
+    if (isValidAmerican(shown)) {
+      // Amounts always have cents, so a missing point is a misreading. Trust the repair only if the sum works.
+      const fits = (s: number, p: number) => p > s && Math.abs(s + profitOnWin(shown, s) - p) <= p * 0.12;
+      const options = [[stake, payout], [stake / 100, payout], [stake, payout / 100], [stake / 100, payout / 100]];
+      const best = options.find(([s, p], i) => fits(s, p) && (!(i & 1) || !price[1].includes(".")) && (i < 2 || !price[3].includes(".")));
+      if (best) {
+        [stake, payout] = best;
+        out.stake = stake;
+        const real = Math.round(decimalToAmerican(payout / stake));
+        // The payout already has fees taken out, so it gives the price that was really paid.
+        const differs = Math.abs(stake + profitOnWin(shown, stake) - payout) > Math.max(0.02, payout * 0.005);
+        out.odds = differs && isValidAmerican(real) ? real : shown;
+        if (out.odds !== shown) out.notes.push(`The slip shows ${formatAmerican(shown)}, but its payout works out to ${formatAmerican(out.odds)}, probably because of fees. Your profit uses the payout.`);
+      } else out.odds = shown;
+    }
+  }
+
+  // The pick sits between the position's heading and its price.
+  const heading = lines.findIndex((l) => /\bposition\b/i.test(l));
+  const until = lines.findIndex((l, i) => i > heading && /\$/.test(l));
+  const pick = lines.slice(heading + 1, until < 0 ? undefined : until).map((l) => {
+    // A round badge repeats the start of a name: "CAS Stephon Castle"
+    const badge = /^([A-Z]{2,4}) (.+)$/.exec(l);
+    return badge && badge[2].toLowerCase().split(" ").some((w) => w.startsWith(badge[1].toLowerCase())) ? badge[2] : l;
+  }).filter((l) => /[a-z]{3}/i.test(l)).join(" ").trim();
+  if (heading >= 0 && pick) {
+    out.selection = pick.slice(0, 120);
+    out.market = PROP.test(pick) && /[a-z]{2,} .*\b(over|under)\b|\d\+/i.test(pick) ? "Player prop" : /^(over|under)\b/i.test(pick) ? "Total" : /[+-]\d{1,2}(\.5)?$/.test(pick) ? "Spread" : "Moneyline";
+  }
+  const status = /\b(open|won|lost)\b/i.exec(lines[heading] ?? "")?.[1].toLowerCase();
+  if (status) out.result = status === "open" ? "pending" : (status as BetResult);
+
+  if (out.league) {
+    const league = out.league;
+    const teams = (source: string) => {
+      const header = /\b(?:pro|college) \w+\b([\s\S]*?)\b(?:open|closed|settled|won|lost) position/i.exec(source)?.[1] ?? "";
+      return [...new Set((header.match(/\b[A-Z][A-Za-z]{1,3}\b/g) ?? []).map((w) => proTeam(league, w)).filter((t) => t !== null))];
+    };
+    const found = [teams(sparse), teams(text), [...new Set([...teams(sparse), ...teams(text)])]].find((t) => t.length === 2);
+    if (found) out.event = found.join(" @ ");
+  }
+  return listMissing(out);
+}
+
+/** `sparse` is a second reading of a photo that finds scattered words better. */
+export function parseSlip(raw: string, sparse = ""): SlipResult {
+  if (isTailgate(raw)) return parseTailgate(raw.slice(0, 5000).replace(/[−–—]/g, "-"), sparse.slice(0, 5000).replace(/[−–—]/g, "-"));
   const text = raw.slice(0, 5000).replace(/[−–—]/g, "-").replace(/\u00a0/g, " ").replace(/ (?:[©®]|\(@\)|\(a\)) /gi, " @ ");
   const lines = text.split(/\r?\n/).map((l) => l.replace(/^[•·*✓✔✗✕\s]+/, "").replace(/\s+/g, " ").trim()).filter(Boolean);
   const out: SlipResult = { missing: [], notes: [] };
@@ -106,15 +218,11 @@ export function parseSlip(raw: string): SlipResult {
   if (named.length === 1) out.league = named[0];
   else {
     // City rivals share names across leagues, so take a league only when it clearly leads.
-    const votes = new Map<LeagueId, number>();
-    for (const league of (events.length ? events : lines).flatMap((l) => teamsIn(l))) votes.set(league, (votes.get(league) ?? 0) + 1);
-    const ranked = [...votes].sort((a, b) => b[1] - a[1]);
-    if (ranked.length && ranked[0][1] !== ranked[1]?.[1]) out.league = ranked[0][0];
+    out.league = majority((events.length ? events : lines).flatMap((l) => teamsIn(l)));
   }
 
   const other = lines.filter((l) => !games.some((g) => g.line === l));
-  const strip = (l: string) => l.replace(ODDS, "").replace(/\s+/g, " ").replace(/[\s:|-]+$/, "").trim();
-  const picks = [...new Set(other.map(strip).filter((l) => /[a-z]/i.test(l) && !NOISE.some((re) => re.test(l))))];
+  const picks = [...new Set(other.map(strip).filter(isPick))];
   const body = other.join("\n");
   if (parlay) out.market = "Parlay";
   else if (PROP.test(body)) out.market = "Player prop";
@@ -124,8 +232,15 @@ export function parseSlip(raw: string): SlipResult {
   else if (picks.some((p) => /[+-]\d{1,2}(\.5)?$/.test(p))) out.market = "Spread";
 
   if (parlay) {
-    const legs = /\b(\d+)[ -]*(pick|leg|team)/i.exec(text)?.[1];
-    out.selection = `${legs ? `${legs}-leg parlay` : "Parlay"}${picks.length ? `: ${picks.join(", ")}` : ""}`;
+    const count = /\b(\d+)[ -]*(pick|leg|team)/i.exec(text)?.[1];
+    const legs = readLegs(lines, new Map(games.map((g) => [g.line, g.event])), out.league);
+    if (legs.length > 1 && legs.length <= 30) {
+      out.legs = legs;
+      // A mixed parlay has no single league; the first pick's is as good as any.
+      out.league ??= events.length ? legs[0].league : undefined;
+    }
+    if (count && Number(count) !== legs.length) out.notes.push(`The slip says ${count} picks, but ${legs.length} ${legs.length === 1 ? "was" : "were"} found.`);
+    out.selection = `${count ? `${count}-leg parlay` : "Parlay"}${picks.length ? `: ${picks.join(", ")}` : ""}`;
   } else if (picks.length) {
     // Props name the statistic on its own line: "Josh Allen Over 249.5" / "Passing Yards O/U"
     const stat = out.market === "Player prop" && !PROP.test(picks[0]) ? picks.slice(1).find((p) => PROP.test(p)) : undefined;
@@ -139,7 +254,5 @@ export function parseSlip(raw: string): SlipResult {
   if (wagers > 1) out.notes.push("This looks like more than one bet. Paste them one at a time.");
   if (/cashed out/i.test(text)) out.notes.push("This bet looks cashed out, which the tracker can't record exactly.");
   if (/\b(bonus|free) bet\b/i.test(text)) out.notes.push("This looks like a bonus bet. If it lost, the tracker would count the stake as your own money.");
-  const names = { league: "league", market: "bet type", event: "game", selection: "selection", odds: "odds", stake: "stake" } as const;
-  for (const key of Object.keys(names) as (keyof typeof names)[]) if (out[key] === undefined) out.missing.push(names[key]);
-  return out;
+  return listMissing(out);
 }
