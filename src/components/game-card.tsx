@@ -3,9 +3,10 @@ import { pct } from "@/lib/format";
 import { consensus, gameMarket } from "@/lib/market";
 import { flip, projectDetail } from "@/lib/model/game";
 import { formatLine } from "@/lib/odds";
+import { teamColors } from "@/lib/team-colors";
 import type { GameDetail } from "@/lib/types";
 import { LocalTime } from "./local-time";
-import { TeamBadge, WinBar } from "./team";
+import { matchupTint, TeamBadge, WinBar } from "./team";
 import { LeagueTag, Probability } from "./ui";
 
 export function GameCard({ detail }: { detail: GameDetail }) {
@@ -14,9 +15,10 @@ export function GameCard({ detail }: { detail: GameDetail }) {
   const ml = consensus(gameMarket(odds, "moneyline"));
   const spread = consensus(gameMarket(odds, "spread"));
   const total = consensus(gameMarket(odds, "total"));
+  const [awayColors, homeColors] = [teamColors(game.away), teamColors(game.home)];
   const rows = [
-    { team: game.away, model: projection && flip(projection.homeWin), market: ml && 1 - ml.a },
-    { team: game.home, model: projection?.homeWin, market: ml?.a },
+    { team: game.away, colors: awayColors, model: projection && flip(projection.homeWin), market: ml && 1 - ml.a },
+    { team: game.home, colors: homeColors, model: projection?.homeWin, market: ml?.a },
   ];
   const facts = [
     { label: "Spread", value: spread?.line !== undefined ? `${game.home.abbr} ${formatLine(spread.line)}` : "–" },
@@ -24,16 +26,16 @@ export function GameCard({ detail }: { detail: GameDetail }) {
     ...(projection ? [{ label: "Projected", value: `${projection.awayScore.toFixed(1)}–${projection.homeScore.toFixed(1)}` }] : []),
   ];
   return (
-    <Link href={`/games/${game.id}`} className="card card-link block p-4">
+    <Link href={`/games/${game.id}`} className="card card-link block p-4" style={matchupTint(awayColors, homeColors)}>
       <div className="flex items-center justify-between gap-3 text-xs text-muted">
         <LeagueTag league={game.league} />
         <LocalTime iso={game.startsAt} />
       </div>
       <p className="mt-3 text-right text-xs text-muted">Market win chance</p>
       <div className="mt-1 grid gap-3">
-        {rows.map(({ team, model, market }) => (
+        {rows.map(({ team, colors, model, market }) => (
           <div key={team.id} className="flex items-center gap-3">
-            <TeamBadge league={game.league} abbr={team.abbr} />
+            <TeamBadge abbr={team.abbr} colors={colors} />
             <div className="min-w-0 flex-1">
               <p className="font-medium leading-snug">{team.name}</p>
               <p className="mt-0.5 text-xs text-muted">{team.id === game.home.id ? "Home" : "Away"}{model ? <> · Model <Probability value={model} /></> : null}</p>
@@ -42,7 +44,7 @@ export function GameCard({ detail }: { detail: GameDetail }) {
           </div>
         ))}
       </div>
-      {ml ? <div className="mt-3"><WinBar away={game.away} home={game.home} homeChance={ml.a} /></div> : null}
+      {ml ? <div className="mt-3"><WinBar away={{ name: game.away.name, colors: awayColors }} home={{ name: game.home.name, colors: homeColors }} homeChance={ml.a} /></div> : null}
       <dl className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         {facts.map((f) => <div key={f.label}><dt className="text-xs text-muted">{f.label}</dt><dd className="mt-0.5 font-medium tabular-nums">{f.value}</dd></div>)}
       </dl>

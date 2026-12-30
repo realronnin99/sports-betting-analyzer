@@ -1,6 +1,8 @@
+import type { TeamColors } from "./color";
 import { bestBooks, consensus, propMarket } from "./market";
 import { hitRate, projectProp } from "./model/prop";
 import type { ProbabilityEstimate } from "./model/game";
+import { teamColors } from "./team-colors";
 import type { LeagueId, PropMarket } from "./types";
 
 /** The slim version of a prop sent to the browser for lists. */
@@ -9,6 +11,7 @@ export interface PropRow {
   player: string;
   position: string;
   team: string;
+  colors: TeamColors | null;
   matchup: string;
   league: LeagueId;
   stat: string;
@@ -42,6 +45,7 @@ export function toPropRow(p: PropMarket): PropRow {
     player: p.player.name,
     position: p.player.position,
     team: p.player.team?.abbr ?? "",
+    colors: p.player.team ? teamColors(p.player.team) : null,
     matchup: `${p.game.away.abbr} @ ${p.game.home.abbr}`,
     league: p.game.league,
     stat: p.stat,
