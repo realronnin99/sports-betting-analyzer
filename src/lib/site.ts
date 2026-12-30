@@ -1,2 +1,2 @@
-/** The app's public address. The host fills this in; a custom domain takes over once it's the main one. */
-export const siteUrl = () => (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
+/** The app's public address, used in link previews, the sitemap and robots.txt. If the domain ever changes, change it here. */
+export const siteUrl = () => (process.env.VERCEL ? "https://oddsorbit.app" : "http://localhost:3000");
