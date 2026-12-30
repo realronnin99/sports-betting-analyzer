@@ -5,11 +5,8 @@ import { useAgeConfirmed } from "./age-gate";
 import { Camera, Check, Pencil, Scale, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createStore, notify, subscribe, useBets, useSyncCode } from "@/lib/bet-store";
+import { useEffect, useRef, useState } from "react";
 import { Logo } from "./logo";
-
-const seenStore = createStore("betorbit.welcome.v1", (raw) => raw !== null);
 
 function Example({ children }: { children: React.ReactNode }) {
   return (
@@ -96,21 +93,11 @@ function WelcomeDialog({ onDone }: { onDone: (leaving: boolean) => void }) {
   );
 }
 
-/** Opens once for newcomers on the dashboard, and again from the "Take the tour" link. */
+/** Opens from the "Take the tour" link. */
 export function Welcome() {
   const router = useRouter();
   const asked = useSearchParams().has("tour");
-  const seen = useSyncExternalStore(subscribe, seenStore.read, () => true);
-  const bets = useBets();
-  const code = useSyncCode();
   const isAdult = useAgeConfirmed();
-  if (!isAdult) return null;
-  if (!asked && (seen || !bets || bets.length || code)) return null;
-  return (
-    <WelcomeDialog onDone={(leaving) => {
-      seenStore.write(true);
-      notify();
-      if (asked && !leaving) router.replace("/", { scroll: false });
-    }} />
-  );
+  if (!isAdult || !asked) return null;
+  return <WelcomeDialog onDone={(leaving) => { if (!leaving) router.replace("/", { scroll: false }); }} />;
 }

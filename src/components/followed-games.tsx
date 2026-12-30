@@ -12,24 +12,10 @@ import { LocalTime } from "./local-time";
 import { TeamBadge } from "./team";
 import { LeagueTag, MoreLink, Section } from "./ui";
 
-const useFollowedKeys = () => {
+export const useFollowedKeys = () => {
   const follows = useFollows();
   return useMemo(() => new Set(follows?.map(teamKey)), [follows]);
 };
-
-/** Game cards with followed teams' games on top. */
-export function GamesByTeam({ items }: { items: { id: string; teams: TeamRef[]; card: React.ReactNode }[] }) {
-  const [mine, rest] = splitByFollowed(items, useFollowedKeys(), (i) => i.teams);
-  const grid = (list: typeof items) => <div className="enter grid gap-4 md:grid-cols-2">{list.map((i) => <div key={i.id} className="grid">{i.card}</div>)}</div>;
-  if (!mine.length) return grid(rest);
-  return (
-    <>
-      <h2 className="mb-3 text-lg font-semibold">Your teams</h2>
-      {grid(mine)}
-      {rest.length ? <><h2 className="mt-8 mb-3 text-lg font-semibold">Other games</h2>{grid(rest)}</> : null}
-    </>
-  );
-}
 
 type Side = TeamRef & { name: string; colors: TeamColors | null };
 export interface SlimGame {

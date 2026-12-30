@@ -15,6 +15,7 @@ import { LEAGUES } from "@/lib/leagues";
 import { formatAmerican, profitOnWin } from "@/lib/odds";
 import type { Bet, BetResult } from "@/lib/types";
 import { useUpkeep } from "@/lib/use-upkeep";
+import { announceWins } from "@/lib/wins";
 import { BetForm } from "./bet-form";
 import { BetStats, Breakdown, ClosingCard } from "./bet-stats";
 import { Insights } from "./insights";
@@ -75,7 +76,10 @@ export function BetTracker({ autoSettle, hasPrices, canSync, canProve }: { autoS
     return null;
   };
   const settle = (bet: Bet, result: BetResult) => {
-    setMessage(saveBet({ ...bet, result, settledBy: "you", settledAt: new Date().toISOString() }) ? `Marked ${bet.selection} as ${RESULT[result].label.toLowerCase()}.` : SAVE_FAILED);
+    const next: Bet = { ...bet, result, settledBy: "you", settledAt: new Date().toISOString() };
+    const saved = saveBet(next);
+    if (saved) announceWins([next]);
+    setMessage(saved ? `Marked ${bet.selection} as ${RESULT[result].label.toLowerCase()}.` : SAVE_FAILED);
   };
   const remove = (bet: Bet) => {
     if (window.confirm(`Delete ${bet.selection} (${bet.event})? This can't be undone.`)) setMessage(deleteBet(bet.id) ? "Bet deleted." : SAVE_FAILED);

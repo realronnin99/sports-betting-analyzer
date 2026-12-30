@@ -5,6 +5,7 @@ import { patchBet, saveSettled } from "./bet-store";
 import { leaguesNeeded, priceUpdate } from "./closing";
 import type { Bet, GameDetail, LeagueId } from "./types";
 import { useSettle } from "./use-settle";
+import { announceWins } from "./wins";
 
 export interface Upkeep {
   /** Final scores are available. */
@@ -28,6 +29,7 @@ async function loadPrices(league: LeagueId): Promise<GameDetail[]> {
 export function useUpkeep({ settle, prices }: Upkeep, bets: Bet[] | null, onMessage: (text: string) => void) {
   useSettle(settle, bets, (settled) => {
     const saved = settled.filter(saveSettled).filter((b) => b.result !== "pending");
+    announceWins(saved);
     if (saved.length) onMessage(`Results are in: ${saved.map((b) => `${b.selection} ${WORD[b.result]}`).join(", ")}.`);
     else if (settled.some((b) => b.result !== "pending")) onMessage("This browser refused to save new results. Private browsing or full storage can cause this.");
   });
