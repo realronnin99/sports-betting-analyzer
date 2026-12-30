@@ -40,7 +40,7 @@ async function Allowance() {
 export default function OwnerPage() {
   return (
     <>
-      <PageHeader title="Data allowance">For the app&apos;s owner. Everyone who uses the app shares this, and prices are saved after each check, so more visitors don&apos;t use it up faster.</PageHeader>
+      <PageHeader title="Data allowance">For the app&apos;s owner. Everyone who uses the app shares this. Odds are checked once a day however many people visit, but more visitors can use up player props faster.</PageHeader>
       <Suspense fallback={<Loading />}><Allowance /></Suspense>
     </>
   );
