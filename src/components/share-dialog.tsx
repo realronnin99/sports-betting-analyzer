@@ -1,5 +1,6 @@
 "use client";
 
+import { FILE_NAME } from "@/lib/brand";
 import { Download, Share, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { betCard, drawCard, PERIODS, resultsCard, settledCard, type Period } from "@/lib/share-card";
@@ -24,7 +25,7 @@ export function ShareDialog({ bet, bets, week, onClose }: { bet: Bet | null; bet
     drawCard(card, window.location.host).then((blob) => {
       if (!current) return;
       url = URL.createObjectURL(blob);
-      setPicture({ card, file: new File([blob], "betorbit.png", { type: "image/png" }), url });
+      setPicture({ card, file: new File([blob], `${FILE_NAME}.png`, { type: "image/png" }), url });
     }).catch(() => { if (current) setError("This browser couldn't make the picture."); });
     return () => { current = false; if (url) URL.revokeObjectURL(url); };
   }, [card]);
@@ -69,7 +70,7 @@ export function ShareDialog({ bet, bets, week, onClose }: { bet: Bet | null; bet
       {error ? <p role="alert" className="mt-2 text-sm text-loss">{error}</p> : null}
       <div className="mt-3 grid gap-3">
         {canShare ? <button type="button" className="btn btn-primary" disabled={!ready} onClick={share}><Share className="size-4" aria-hidden="true" />Share</button> : null}
-        {ready && !canShare ? <a href={picture.url} download="betorbit.png" className="btn btn-primary"><Download className="size-4" aria-hidden="true" />Save picture</a> : null}
+        {ready && !canShare ? <a href={picture.url} download={`${FILE_NAME}.png`} className="btn btn-primary"><Download className="size-4" aria-hidden="true" />Save picture</a> : null}
       </div>
     </dialog>
   );

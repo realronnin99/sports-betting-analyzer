@@ -1,3 +1,4 @@
+import { APP_NAME } from "./brand";
 import { betProfit, profitHistory, summarize } from "./bets";
 import { money, pct, localDate, signed } from "./format";
 import { LEAGUES } from "./leagues";
@@ -120,7 +121,7 @@ export async function drawCard(card: CardData, site: string): Promise<Blob> {
   g.strokeStyle = color("ink");
   g.stroke(new Path2D("M34 60l11-12.5 9.5 7.5L79 23"));
   g.restore();
-  write("BetOrbit", EDGE + 108, 138, 50, 700, "ink");
+  write(APP_NAME, EDGE + 108, 138, 50, 700, "ink");
 
   let y = block(card.eyebrow, 230, 36, 500, "muted", 1) + 14;
   y = block(card.title, y, card.title.length > 28 ? 68 : 84, 700, "ink", 3) + 22;

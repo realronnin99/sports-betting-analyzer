@@ -1,5 +1,7 @@
 "use client";
 
+import { APP_NAME } from "@/lib/brand";
+import { useAgeConfirmed } from "./age-gate";
 import { Camera, Check, Pencil, Scale, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -21,7 +23,7 @@ function Example({ children }: { children: React.ReactNode }) {
 const STEPS = [
   {
     title: "Find the best price",
-    text: "Sportsbooks often pay different amounts for the same bet. BetOrbit lines them up and points out the ones that pay clearly more.",
+    text: `Sportsbooks often pay different amounts for the same bet. ${APP_NAME} lines them up and points out the ones that pay clearly more.`,
     picture: (
       <Example>
         <ul className="grid gap-1.5 text-sm tabular-nums">
@@ -74,7 +76,7 @@ function WelcomeDialog({ onDone }: { onDone: (leaving: boolean) => void }) {
     <dialog ref={dialog} onClose={() => onDone(false)} aria-labelledby="welcome-title"
       className="m-auto max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-2xl border border-line bg-card p-5 text-ink">
       <div className="flex items-center justify-between">
-        <p className="flex items-center gap-2 font-bold tracking-tight"><Logo className="size-7" />BetOrbit</p>
+        <p className="flex items-center gap-2 font-bold tracking-tight"><Logo className="size-7" />{APP_NAME}</p>
         <button type="button" aria-label="Close" className="-mr-2 flex size-11 cursor-pointer items-center justify-center text-muted hover:text-ink" onClick={() => dialog.current?.close()}><X className="size-5" /></button>
       </div>
       <div key={step} className="enter mt-3 flex min-h-80 flex-col" aria-live="polite">
@@ -101,6 +103,8 @@ export function Welcome() {
   const seen = useSyncExternalStore(subscribe, seenStore.read, () => true);
   const bets = useBets();
   const code = useSyncCode();
+  const isAdult = useAgeConfirmed();
+  if (!isAdult) return null;
   if (!asked && (seen || !bets || bets.length || code)) return null;
   return (
     <WelcomeDialog onDone={(leaving) => {
