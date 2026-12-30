@@ -34,7 +34,7 @@ Vercel publishes the `main` branch as your main site. Other branches get their o
 
 | Page | What it does |
 | --- | --- |
-| Dashboard | Your results, upcoming games, price differences and model disagreements |
+| Dashboard | Your results, upcoming games, price differences and model disagreements; switch between five color themes |
 | Games | Matchups with projections, 80% ranges, recent form and every book's prices |
 | Props | Player history, hit rates and projections, with search |
 | Odds | Side-by-side moneyline, spread and total prices |

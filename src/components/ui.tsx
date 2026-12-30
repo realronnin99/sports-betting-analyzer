@@ -1,13 +1,14 @@
 import Link from "next/link";
+import { LinkHint } from "./link-hint";
 import { LEAGUE_LIST } from "@/lib/leagues";
 import type { ProbabilityEstimate, Range } from "@/lib/model/game";
 import type { LeagueId } from "@/lib/types";
 import { pct } from "@/lib/format";
 
-export function PageHeader({ title, children }: { title: string; children?: React.ReactNode }) {
+export function PageHeader({ title, action, children }: { title: string; action?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <header className="mb-5">
-      <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+    <header className="enter mb-5">
+      <div className="flex items-center justify-between gap-4"><h1 className="text-3xl font-bold tracking-tight">{title}</h1>{action}</div>
       {children ? <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">{children}</p> : null}
     </header>
   );
@@ -15,7 +16,7 @@ export function PageHeader({ title, children }: { title: string; children?: Reac
 
 export function Section({ title, note, action, children }: { title: string; note?: React.ReactNode; action?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="mt-8">
+    <section className="enter mt-8">
       <div className="mb-3 flex items-end justify-between gap-4">
         <div>
           <h2 className="text-lg font-semibold">{title}</h2>
@@ -40,7 +41,7 @@ export function Stat({ label, value, detail, tone }: { label: string; value: str
   return (
     <div className="card p-4">
       <p className="text-sm text-muted">{label}</p>
-      <p className={`mt-1 text-2xl font-semibold ${tone === "gain" ? "text-accent" : tone === "loss" ? "text-loss" : ""}`}>{value}</p>
+      <p className={`mt-1 text-2xl font-semibold ${tone === "gain" ? "text-gain" : tone === "loss" ? "text-loss" : ""}`}>{value}</p>
       {detail ? <p className="mt-1 text-xs leading-relaxed text-muted">{detail}</p> : null}
     </div>
   );
@@ -64,11 +65,11 @@ export function LeagueTabs({ base, current, extra = "", all = true }: { base: st
             key={t.label}
             href={query.size ? `${base}?${query}` : base}
             aria-current={active ? "true" : undefined}
-            className={`flex min-h-11 shrink-0 items-center rounded-lg border px-3.5 text-sm font-medium ${
+            className={`relative flex min-h-11 shrink-0 items-center rounded-full border transition active:scale-95 px-3.5 text-sm font-medium ${
               active ? "border-accent bg-accent-soft text-accent" : "border-line bg-card text-muted hover:text-ink"
             }`}
           >
-            {t.label}
+            {t.label}<LinkHint />
           </Link>
         );
       })}
@@ -95,7 +96,7 @@ export function RangeBar({ range, point, min, max, marker, format, label }: {
         className="relative h-6"
       >
         <div className="absolute inset-x-0 top-2.5 h-1 rounded-full bg-raised" />
-        <div className="absolute top-1.5 h-3 rounded-full bg-mark/45" style={{ left: `${at(range.lo)}%`, width: `${at(range.hi) - at(range.lo)}%` }} />
+        <div className="absolute top-1.5 h-3 rounded-full bg-accent/40" style={{ left: `${at(range.lo)}%`, width: `${at(range.hi) - at(range.lo)}%` }} />
         {marker ? <div className="absolute top-0 h-6 w-0.5 -translate-x-1/2 bg-ink" style={{ left: `${at(marker.value)}%` }} /> : null}
         <div className="absolute top-1.5 size-3 -translate-x-1/2 rounded-full bg-accent ring-2 ring-card" style={{ left: `${at(point)}%` }} />
       </div>

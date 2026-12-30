@@ -5,6 +5,7 @@ import { useState } from "react";
 import { pct } from "@/lib/format";
 import { formatAmerican } from "@/lib/odds";
 import type { PropRow } from "@/lib/prop-row";
+import { TeamBadge } from "./team";
 import { Empty, LeagueTag, Probability } from "./ui";
 
 const PAGE = 24;
@@ -31,17 +32,18 @@ export function PropList({ rows, searchable = false }: { rows: PropRow[]; search
         </div>
       ) : null}
       {matches.length ? (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <div className="enter grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {matches.slice(0, limit).map((r) => (
-            <Link key={r.id} href={`/props/${encodeURIComponent(r.id)}`} className="card block p-4 transition-colors hover:border-muted">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
+            <Link key={r.id} href={`/props/${encodeURIComponent(r.id)}`} className="card card-link block p-4">
+              <div className="flex items-center gap-3">
+                {r.team ? <TeamBadge league={r.league} abbr={r.team} /> : null}
+                <div className="min-w-0 flex-1">
                   <p className="truncate font-medium">{r.player}</p>
                   <p className="mt-0.5 text-xs text-muted">{[r.position, r.team].filter(Boolean).join(", ")}{r.position || r.team ? " · " : ""}{r.matchup}</p>
                 </div>
                 <LeagueTag league={r.league} />
               </div>
-              <p className="mt-3 text-sm">{r.stat} <strong className="ml-1 text-base">{r.line ?? "no line"}</strong></p>
+              <p className="mt-3 flex items-baseline justify-between gap-3 text-sm"><span>{r.stat}</span> <strong className="text-2xl font-semibold tabular-nums">{r.line ?? "no line"}</strong></p>
               <dl className="mt-3 grid gap-1.5 border-t border-line pt-3 text-sm">
                 {r.projection !== null ? <div className="flex justify-between gap-3"><dt className="text-muted">Projected average</dt><dd className="tabular-nums">{r.projection.toFixed(1)}</dd></div> : null}
                 {r.modelOver ? <div className="flex justify-between gap-3"><dt className="text-muted">Model over (80% range)</dt><dd><Probability value={r.modelOver} /></dd></div> : null}

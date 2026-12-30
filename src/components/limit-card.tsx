@@ -6,7 +6,7 @@ import { money } from "@/lib/format";
 import { limitLevel, staked, type SpendingLimit } from "@/lib/limits";
 
 const NAME = { week: "This week", month: "This month" } as const;
-const BAR = { ok: "bg-mark", near: "bg-warn", over: "bg-loss" } as const;
+const BAR = { ok: "bg-accent", near: "bg-warn", over: "bg-loss" } as const;
 
 /** Progress toward the person's own spending limit. `compact` hides itself until one is set. */
 export function LimitCard({ compact = false }: { compact?: boolean }) {

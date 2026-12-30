@@ -19,6 +19,8 @@ export function ProfitChart({ points }: { points: ProfitPoint[] }) {
   const y = (v: number) => m.top + ((hi - v) / (hi - lo)) * (height - m.top - m.bottom);
   const line = totals.map((t, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(t).toFixed(1)}`).join("");
   const last = totals.length - 1;
+  // Colored by where things stand now, matching the headline number.
+  const [fill, stroke] = totals[last] < 0 ? ["fill-mark-loss", "stroke-mark-loss"] : ["fill-mark", "stroke-mark"];
   const shown = active ?? last;
   const move = (e: React.PointerEvent<HTMLDivElement>) => {
     const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
@@ -35,10 +37,10 @@ export function ProfitChart({ points }: { points: ProfitPoint[] }) {
               <text x={m.left - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-muted text-[11px] tabular-nums">{t < 0 ? "−" : ""}${Math.abs(t).toLocaleString("en-US")}</text>
             </g>
           ))}
-          <path d={`${line}L${x(last)},${y(0)}L${x(0)},${y(0)}Z`} className="fill-mark" opacity={0.1} />
-          <path d={line} fill="none" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" className="stroke-mark" />
+          <path d={`${line}L${x(last)},${y(0)}L${x(0)},${y(0)}Z`} className={fill} opacity={0.14} />
+          <path d={line} fill="none" strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" className={stroke} />
           {active !== null ? <line x1={x(active)} x2={x(active)} y1={m.top} y2={height - m.bottom} className="stroke-muted" /> : null}
-          <circle cx={x(shown)} cy={y(totals[shown])} r={5} strokeWidth={2} className="fill-mark stroke-card" />
+          <circle cx={x(shown)} cy={y(totals[shown])} r={5} strokeWidth={2} className={`${fill} stroke-card`} />
           <text x={m.left} y={height - 6} className="fill-muted text-[11px]">{shortDate(points[0].date)}</text>
           <text x={width - m.right} y={height - 6} textAnchor="end" className="fill-muted text-[11px]">{shortDate(points[points.length - 1].date)}</text>
         </svg>

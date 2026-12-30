@@ -22,7 +22,7 @@ import { Empty, LeagueTag, Loading, Section } from "./ui";
 
 const RESULT = {
   pending: { label: "Open", icon: null, style: "text-warn" },
-  won: { label: "Won", icon: Check, style: "text-accent" },
+  won: { label: "Won", icon: Check, style: "text-gain" },
   lost: { label: "Lost", icon: X, style: "text-loss" },
   push: { label: "Push", icon: Minus, style: "text-muted" },
 } as const;
@@ -190,7 +190,7 @@ function Breakdown({ title, rows }: { title: string; rows: ReturnType<typeof gro
             <tr key={r.key} className="border-b border-line last:border-0">
               <th scope="row" className="td text-left font-medium">{r.key}</th>
               <td className="td text-right tabular-nums">{r.won}-{r.lost}{r.push ? `-${r.push}` : ""}</td>
-              <td className={`td text-right tabular-nums ${r.profit > 0 ? "text-accent" : r.profit < 0 ? "text-loss" : ""}`}>{money(r.profit, true)}</td>
+              <td className={`td text-right tabular-nums ${r.profit > 0 ? "text-gain" : r.profit < 0 ? "text-loss" : ""}`}>{money(r.profit, true)}</td>
               <td className="td text-right tabular-nums">{r.roi === null ? "–" : signed(r.roi * 100, 1, "%")}</td>
             </tr>
           ))}

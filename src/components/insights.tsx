@@ -15,7 +15,7 @@ function List({ title, items, none }: { title: string; items: Insight[]; none: s
                 <p className="font-medium break-words">{i.label}</p>
                 <p className="mt-0.5 text-xs text-muted">{i.kind} · {i.settled} bets · {i.notable ? "Probably more than luck" : "Could easily be luck"}</p>
               </div>
-              <p className={`shrink-0 font-semibold tabular-nums ${i.profit > 0 ? "text-accent" : "text-loss"}`}>{money(i.profit, true)}</p>
+              <p className={`shrink-0 font-semibold tabular-nums ${i.profit > 0 ? "text-gain" : "text-loss"}`}>{money(i.profit, true)}</p>
             </li>
           ))}
         </ul>
