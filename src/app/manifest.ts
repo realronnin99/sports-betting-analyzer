@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "LineScope",
-    short_name: "LineScope",
+    name: "BetOrbit",
+    short_name: "BetOrbit",
     description: "Sports odds, projections and bet tracking",
     start_url: "/",
     display: "standalone",

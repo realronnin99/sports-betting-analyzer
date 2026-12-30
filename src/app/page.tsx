@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { DashboardPerformance } from "@/components/dashboard-performance";
 import { GameCard } from "@/components/game-card";
 import { LocalTime } from "@/components/local-time";
+import { Logo } from "@/components/logo";
 import { TeamBadge } from "@/components/team";
 import { ThemeButton } from "@/components/theme-button";
 import { Empty, LeagueTag, Loading, MoreLink, PageHeader, Probability, Section } from "@/components/ui";
@@ -47,7 +48,7 @@ async function Slate() {
           {games.slice(0, 6).map((d) => <GameCard key={d.game.id} detail={d} />)}
         </div>
       </Section>
-      <div className="grid gap-x-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-6 lg:grid-cols-2">
         <Section title="Where prices differ most" note="Moneylines with the widest payout difference between books.">
           <ul className="card overflow-hidden divide-y divide-line">
             {shopping.map((s) => (
@@ -94,6 +95,7 @@ async function Slate() {
 export default function DashboardPage() {
   return (
     <>
+      <p className="enter mb-4 flex items-center gap-2 text-lg font-bold tracking-tight md:hidden"><Logo className="size-7" />BetOrbit</p>
       <PageHeader title="Dashboard" action={<ThemeButton />} />
       <DashboardPerformance />
       <Suspense fallback={<div className="mt-8"><Loading /></div>}>
