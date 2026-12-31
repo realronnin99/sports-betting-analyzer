@@ -35,7 +35,7 @@ export function OpenBets({ bets, stake }: { bets: Bet[]; stake: number }) {
               <p className="text-sm font-medium break-words">{b.selection} <span className="tabular-nums">{formatAmerican(b.odds)}</span></p>
               <p className="mt-1 text-xs leading-relaxed text-muted">{b.legs ? null : <><LeagueTag league={b.league} /> </>}{b.event}<br /><Status bet={b} now={now} /></p>
             </div>
-            <p className="shrink-0 text-sm text-muted tabular-nums">{money(b.stake)}</p>
+            <p className="shrink-0 text-sm text-muted tabular-nums">{money(b.stake)}{b.isBonus ? " bonus" : ""}</p>
           </li>
         ))}
       </ul>

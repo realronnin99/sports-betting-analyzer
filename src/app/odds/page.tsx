@@ -1,11 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BooksLink } from "@/components/book-picker";
 import { GameBrowser } from "@/components/game-browser";
 import { LocalTime } from "@/components/local-time";
-import { ParlaySwitch } from "@/components/parlay-bar";
-import { PriceAlertSwitch } from "@/components/price-alert";
+import { PriceTools } from "@/components/price-tools";
 import { PriceAge } from "@/components/price-age";
 import { PricesDue } from "@/components/prices-due";
 import { MovesNote } from "@/components/price-move";
@@ -49,7 +47,7 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
         ))}
       </nav>
       <LeagueTabs base="/odds" current={league} extra={`market=${market}`} />
-      <div className="mb-3 flex flex-wrap gap-2"><BooksLink /><ParlaySwitch />{canProve() ? <PriceAlertSwitch /> : null}</div>
+      <PriceTools canAlert={canProve()} className="mb-4" />
       {games?.some((g) => g.previous) ? <MovesNote /> : null}
       {!games ? <Empty title="Couldn't load these odds">Try another league, or come back later. Your saved bets aren&apos;t affected.</Empty> : games.length ? (
         <GameBrowser wide now={new Date().getTime()} items={games.map(({ game, odds, previous, pricesAt, pricesDue }) => ({

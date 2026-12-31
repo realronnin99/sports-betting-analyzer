@@ -19,25 +19,33 @@ const EXTRA = [
   { href: "/check", label: "Slip Check", icon: ShieldCheck },
   { href: "/parlay", label: "Parlay", icon: Layers },
   { href: "/promos", label: "Promos", icon: Gift },
+  { href: "/calculator", label: "Calculator", icon: Calculator },
   { href: "/sportsbooks", label: "My books", icon: Landmark },
   { href: "/friends", label: "Friends", icon: UsersRound },
   { href: "/alerts", label: "Alerts", icon: Bell },
-  { href: "/calculator", label: "Calculator", icon: Calculator },
   { href: "/methodology", label: "Methods", icon: BookOpen },
 ];
+/** A thin line above these splits the side menu into groups. */
+const STARTS_GROUP = ["/check", "/sportsbooks", "/methodology"];
 
-/** What doesn't fit in the phone's bottom bar, in the order people are likely to want it. */
+/** What doesn't fit in the phone's bottom bar. */
 const MORE = [
-  { href: "/parlay", label: "Parlay builder", icon: Layers },
-  { href: "/check", label: "Slip Check", icon: ShieldCheck },
-  { href: "/promos", label: "Promo helper", icon: Gift },
-  { href: "/friends", label: "Friends", icon: UsersRound },
-  { href: "/alerts", label: "Alerts", icon: Bell },
-  { href: "/sportsbooks", label: "My sportsbooks", icon: Landmark },
-  { href: "/teams", label: "My teams", icon: Star },
-  { href: "/calculator", label: "Calculator", icon: Calculator },
-  { href: "/methodology", label: "How it works", icon: BookOpen },
-  { href: "/?tour", label: "Take the tour", icon: Sparkles },
+  { title: "Before you bet", items: [
+    { href: "/check", label: "Slip Check", icon: ShieldCheck },
+    { href: "/parlay", label: "Parlay builder", icon: Layers },
+    { href: "/promos", label: "Promo helper", icon: Gift },
+    { href: "/calculator", label: "Calculator", icon: Calculator },
+  ] },
+  { title: "Yours", items: [
+    { href: "/sportsbooks", label: "My sportsbooks", icon: Landmark },
+    { href: "/teams", label: "My teams", icon: Star },
+    { href: "/friends", label: "Friends", icon: UsersRound },
+    { href: "/alerts", label: "Alerts", icon: Bell },
+  ] },
+  { title: "Help", items: [
+    { href: "/methodology", label: "How it works", icon: BookOpen },
+    { href: "/?tour", label: "Take the tour", icon: Sparkles },
+  ] },
 ];
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
@@ -73,7 +81,7 @@ export function SideNav({ hasProps }: NavProps) {
             aria-current={active ? "page" : undefined}
             className={`relative flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl px-1 text-[11px] font-medium whitespace-nowrap lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-sm ${
               active ? "bg-accent-soft text-accent" : "text-muted hover:bg-raised hover:text-ink"
-            }`}
+            } ${STARTS_GROUP.includes(href) ? "mt-3 before:absolute before:inset-x-3 before:-top-2 before:border-t before:border-line" : ""}`}
           >
             <Icon className="size-5" aria-hidden="true" />
             {label}
@@ -111,7 +119,7 @@ export function BottomNav({ hasProps }: NavProps) {
 
 function MoreMenu({ path }: { path: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const isHere = MORE.some((i) => !i.href.includes("?") && isActive(path, i.href));
+  const isHere = MORE.flatMap((g) => g.items).some((i) => !i.href.includes("?") && isActive(path, i.href));
   const close = () => dialog.current?.close();
   useEffect(() => {
     // Turning a small tablet hides this bar. A menu left open inside it would be invisible yet still block every tap.
@@ -132,12 +140,17 @@ function MoreMenu({ path }: { path: string }) {
         className="more-menu mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-card text-ink">
         <div className="px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <div className="flex items-center justify-between"><h2 className="text-lg font-semibold">More</h2><button type="button" aria-label="Close" onClick={close} className="-mr-2 flex size-11 cursor-pointer items-center justify-center text-muted hover:text-ink"><X className="size-5" aria-hidden="true" /></button></div>
-          <ul className="mt-1 grid grid-cols-2 gap-2">
-            {MORE.map(({ href, label, icon: Icon }) => {
+          {MORE.map(({ title, items }) => (
+            <section key={title} aria-label={title} className="mt-3 first-of-type:mt-0">
+              <h3 className="mb-1.5 text-sm text-muted">{title}</h3>
+              <ul className="grid grid-cols-2 gap-2">
+            {items.map(({ href, label, icon: Icon }) => {
               const active = !href.includes("?") && isActive(path, href);
-              return <li key={href} className="grid last:odd:col-span-2"><Link href={href} onClick={() => { slide(path, href); close(); }} aria-current={active ? "page" : undefined} className={`flex min-h-14 items-center gap-3 rounded-xl border px-3 text-sm font-medium ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-raised"}`}><Icon className={`size-5 shrink-0 ${active ? "" : "text-muted"}`} aria-hidden="true" />{label}</Link></li>;
+              return <li key={href} className="grid"><Link href={href} onClick={() => { slide(path, href); close(); }} aria-current={active ? "page" : undefined} className={`flex min-h-14 items-center gap-3 rounded-xl border px-3 text-sm font-medium ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-raised"}`}><Icon className={`size-5 shrink-0 ${active ? "" : "text-muted"}`} aria-hidden="true" />{label}</Link></li>;
             })}
-          </ul>
+              </ul>
+            </section>
+          ))}
         </div>
       </dialog>
     </>

@@ -44,6 +44,7 @@ export function BetForm({ initial, paste = false, onSave, onClose, onParlay }: {
     result: (existing?.result ?? "pending") as BetResult,
     closing: existing?.closingOdds !== undefined ? String(existing.closingOdds) : "",
   });
+  const [isBonus, setIsBonus] = useState(Boolean(existing?.isBonus));
   const [legs, setLegs] = useState<BetLeg[]>(initial?.legs ?? []);
   const bets = useBets();
   const limit = useLimit();
@@ -77,6 +78,7 @@ export function BetForm({ initial, paste = false, onSave, onClose, onParlay }: {
         odds: r.odds === undefined ? "" : formatAmerican(r.odds), stake: r.stake === undefined ? "" : String(r.stake), result: r.result ?? "pending", closing: "",
       });
       setLegs(r.legs ?? []);
+      setIsBonus(false);
       setMoved(false);
       setErrors({});
       setWarned(false);
@@ -86,7 +88,7 @@ export function BetForm({ initial, paste = false, onSave, onClose, onParlay }: {
   };
 
   // Only new bets, since an old one being edited has already been placed.
-  const used = !existing && bets && limit && limit.amount > 0 && stake > 0 ? staked(bets, limit.period, new Date()) + stake : null;
+  const used = !existing && !isBonus && bets && limit && limit.amount > 0 && stake > 0 ? staked(bets, limit.period, new Date()) + stake : null;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -124,6 +126,7 @@ export function BetForm({ initial, paste = false, onSave, onClose, onParlay }: {
       closingOdds: byApp && !sameBet ? undefined : closing ?? undefined,
       closingBy: byApp && sameBet ? "app" : undefined,
       fromSampleData: initial?.fromSampleData,
+      ...(isBonus ? { isBonus } : {}),
     };
     const repeats = existing || warned ? [] : bets?.filter((b) => isRepeat(bet, b)) ?? [];
     if (repeats.length) {
@@ -190,8 +193,12 @@ export function BetForm({ initial, paste = false, onSave, onClose, onParlay }: {
           {input("odds", "Odds", { placeholder: "-110" })}
           {input("stake", "Stake ($)", { placeholder: "25", inputMode: "decimal" })}
         </div>
+        <label className="-my-1 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+          <input type="checkbox" className="size-5 shrink-0 accent-accent" checked={isBonus} onChange={(e) => setIsBonus(e.target.checked)} />
+          <span>Bonus bet<span className="text-muted">{isBonus ? ". Counts as $0 if it loses." : " (optional)"}</span></span>
+        </label>
         <p className="min-h-5 text-sm text-muted" aria-live="polite">
-          {odds !== null ? <>Breaks even at {pct(impliedProbability(odds), 1)}.{stake > 0 ? ` Wins ${money(profitOnWin(odds, stake))} profit.` : ""}</> : null}
+          {odds !== null ? <>{isBonus ? "" : `Breaks even at ${pct(impliedProbability(odds), 1)}.`}{stake > 0 ? ` Wins ${money(profitOnWin(odds, stake))} profit.` : ""}</> : null}
         </p>
         {used !== null && limit && limitLevel(used, limit.amount) !== "ok" ? (
           <p role="status" className={`rounded-lg px-3 py-2 text-sm ${used > limit.amount ? "bg-raised text-loss" : "bg-warn-soft text-warn"}`}>

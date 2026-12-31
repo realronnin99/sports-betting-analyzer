@@ -202,6 +202,7 @@ function BetRow({ bet, readOnly, onSettle, onEdit, onShare, onDelete }: {
             {bet.legs ? null : <LeagueTag league={bet.league} />}<span>{bet.event}</span><span>{bet.market}</span>{bet.book ? <span>{bet.book}</span> : null}<span>{localDate(bet.placedAt)}</span>
             {bet.settledBy === "app" ? <span title="Settled from the final score">Auto</span> : null}
             {bet.closingOdds !== undefined ? <span>{edge === null ? "Latest price" : "Closed at"} {formatAmerican(bet.closingOdds)}{edge ? <span className={edge > 0 ? "text-gain" : "text-loss"}> ({edge > 0 ? "you did better" : "you did worse"})</span> : null}</span> : null}
+            {bet.isBonus ? <span className="rounded bg-accent-soft px-1.5 py-0.5 text-accent">Bonus</span> : null}
             {bet.fromSampleData ? <span className="rounded bg-warn-soft px-1.5 py-0.5 text-warn">Sample</span> : null}
           </p>
         </div>

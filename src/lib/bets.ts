@@ -4,9 +4,12 @@ import { BET_MARKETS, LEAGUE_IDS, type Bet, type BetLeg, type BetResult } from "
 
 const cents = (x: number) => Math.round(x * 100) / 100;
 
+/** The person's own money on a bet. */
+export const ownStake = (bet: Bet): number => (bet.isBonus ? 0 : bet.stake);
+
 export function betProfit(bet: Bet): number {
   if (bet.result === "won") return cents(profitOnWin(bet.odds, bet.stake));
-  return bet.result === "lost" ? -bet.stake : 0;
+  return bet.result === "lost" ? 0 - ownStake(bet) : 0;
 }
 
 /** The final price before the game, once there is one. Until the start, a price found by the app is only the latest. */
@@ -20,7 +23,7 @@ export const isOverdue = (bet: Bet, now: number): boolean =>
 
 /** The same bet entered twice, as when a slip is scanned again. Settled ones count for two weeks, since a game that's over is easy to scan again. */
 export const isRepeat = (a: Bet, b: Bet): boolean =>
-  (b.result === "pending" || Math.abs(Date.parse(a.placedAt) - Date.parse(b.placedAt)) < 14 * DAY) && a.id !== b.id && a.league === b.league && a.market === b.market && a.odds === b.odds && a.stake === b.stake && a.book === b.book &&
+  (b.result === "pending" || Math.abs(Date.parse(a.placedAt) - Date.parse(b.placedAt)) < 14 * DAY) && a.id !== b.id && a.league === b.league && a.market === b.market && a.odds === b.odds && a.stake === b.stake && Boolean(a.isBonus) === Boolean(b.isBonus) && a.book === b.book &&
   a.event === b.event && a.selection === b.selection && (a.legs ?? []).map((l) => l.selection).join("|") === (b.legs ?? []).map((l) => l.selection).join("|");
 
 export interface BetSummary {
@@ -29,10 +32,13 @@ export interface BetSummary {
   push: number;
   pending: number;
   openStake: number;
-  /** Total settled stake, pushes included. */
+  /** Own money on settled bets, pushes included. */
   staked: number;
   profit: number;
+  /** Per dollar of their own money. Bonus bets don't count, since winning one takes none. */
   roi: number | null;
+  /** Settled bonus bets. */
+  bonus: number;
   winRate: number | null;
   winRateRange: { lo: number; hi: number };
   /** Average win rate needed to break even at the prices taken. */
@@ -44,17 +50,18 @@ export function summarize(bets: Bet[]): BetSummary {
   const [won, lost, push, pending] = [by("won"), by("lost"), by("push"), by("pending")];
   const decided = [...won, ...lost];
   const settled = [...decided, ...push];
-  const staked = cents(settled.reduce((a, b) => a + b.stake, 0));
+  const staked = cents(settled.reduce((a, b) => a + ownStake(b), 0));
   const profit = cents(settled.reduce((a, b) => a + betProfit(b), 0));
   return {
     won: won.length,
     lost: lost.length,
     push: push.length,
     pending: pending.length,
-    openStake: cents(pending.reduce((a, b) => a + b.stake, 0)),
+    openStake: cents(pending.reduce((a, b) => a + ownStake(b), 0)),
     staked,
     profit,
-    roi: staked ? profit / staked : null,
+    roi: staked ? settled.reduce((a, b) => a + (b.isBonus ? 0 : betProfit(b)), 0) / staked : null,
+    bonus: settled.filter((b) => b.isBonus).length,
     winRate: decided.length ? won.length / decided.length : null,
     winRateRange: wilson(won.length, decided.length),
     breakEven: decided.length ? mean(decided.map((b) => impliedProbability(b.odds))) : null,
@@ -84,7 +91,7 @@ export function profitHistory(bets: Bet[]): ProfitPoint[] {
 export function groupSummaries<K extends string>(bets: Bet[], key: (b: Bet) => K) {
   const groups = new Map<K, Bet[]>();
   for (const b of bets) groups.set(key(b), [...(groups.get(key(b)) ?? []), b]);
-  return [...groups].map(([k, list]) => ({ key: k, ...summarize(list) })).filter((g) => g.staked > 0);
+  return [...groups].map(([k, list]) => ({ key: k, ...summarize(list) })).filter((g) => g.won + g.lost + g.push > 0);
 }
 
 export function isLeg(x: unknown): x is BetLeg {
@@ -115,6 +122,7 @@ export function isBet(x: unknown): x is Bet {
     (b.updatedAt === undefined || date(b.updatedAt)) &&
     (b.legs === undefined || (Array.isArray(b.legs) && b.legs.length <= 30 && b.legs.every(isLeg))) &&
     (b.startsAt === undefined || date(b.startsAt)) &&
+    (b.isBonus === undefined || typeof b.isBonus === "boolean") &&
     (b.closingBy === undefined || b.closingBy === "app") &&
     (b.closingOdds === undefined || (typeof b.closingOdds === "number" && isValidAmerican(b.closingOdds)))
   );
@@ -129,9 +137,9 @@ function csvCell(v: string | number | undefined): string {
 }
 
 export function betsToCsv(bets: Bet[], now = Date.now()): string {
-  const header = "placed,league,event,market,selection,book,odds,stake,result,profit,closing_odds,from_sample_data,picks";
+  const header = "placed,league,event,market,selection,book,odds,stake,result,profit,closing_odds,from_sample_data,picks,bonus_bet";
   const rows = bets.map((b) =>
-    [b.placedAt, b.league, b.event, b.market, b.selection, b.book, b.odds, b.stake, b.result, betProfit(b), closingPrice(b, now), b.fromSampleData ? "yes" : "no", b.legs?.map((l) => l.selection).join("; ")]
+    [b.placedAt, b.league, b.event, b.market, b.selection, b.book, b.odds, b.stake, b.result, betProfit(b), closingPrice(b, now), b.fromSampleData ? "yes" : "no", b.legs?.map((l) => l.selection).join("; "), b.isBonus ? "yes" : "no"]
       .map(csvCell).join(","),
   );
   return [header, ...rows].join("\n");

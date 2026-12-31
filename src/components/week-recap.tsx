@@ -78,7 +78,7 @@ export function WeekRecap({ settle, prices }: Upkeep) {
               <button type="button" className="btn -my-1" onClick={() => setSharing(settled)}><Share className="size-4" aria-hidden="true" />Share</button>
             </div>
             <p className={`mt-1 text-5xl font-bold tracking-tight tabular-nums ${toneOf(s.profit)}`}>{money(s.profit, true)}</p>
-            <p className="mt-2 text-sm text-muted">{recordText(s)} record, {signed((s.roi ?? 0) * 100, 1, "%")} return on {money(s.staked)}</p>
+            <p className="mt-2 text-sm text-muted">{recordText(s)} record, {s.roi === null ? "all bonus bets" : `${signed(s.roi * 100, 1, "%")} return on ${money(s.staked)}`}</p>
             {hadBefore ? <p className="mt-1 text-sm text-muted">The week before: {recordText(before)}, {money(before.profit, true)}</p> : null}
             <div className="mt-4">
               <h3 className="sr-only">Profit by day</h3>

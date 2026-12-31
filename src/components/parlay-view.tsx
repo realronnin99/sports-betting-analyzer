@@ -48,7 +48,7 @@ export function ParlayView() {
   }, [key]);
 
   if (!picks.length) {
-    return <Empty title="No picks yet">Turn on <strong className="text-ink">Build a parlay</strong> on any game, then tap the prices you like. <span className="mt-4 block"><Link href="/games" className="btn btn-primary" onClick={() => setBuilding(true)}>Start with a game</Link></span></Empty>;
+    return <Empty title="No picks yet">On the Odds page or any game, open <strong className="text-ink">Parlays, alerts and more</strong>, choose Build a parlay, then tap the prices you like. <span className="mt-4 block"><Link href="/games" className="btn btn-primary" onClick={() => setBuilding(true)}>Start with a game</Link></span></Empty>;
   }
 
   const prices = loaded?.key === key ? loaded.prices : undefined;
