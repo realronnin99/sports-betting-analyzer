@@ -277,6 +277,17 @@ describe("player props", () => {
     expect(toMarkets("nba", s, [], NOW)[0].game.id).toBe("nba_evt1");
     expect(toMarkets("nba", s, [game], new Date("2026-12-30T01:00:00Z"))).toEqual([]);
   });
+  it("links college games when one feed leaves out the mascot", () => {
+    const team = (name: string) => ({ id: name, league: "ncaaf" as const, name, abbr: name });
+    const game = (id: string, away: string, home: string) => ({ id, league: "ncaaf" as const, startsAt: "2026-12-31T20:00:00Z", home: team(home), away: team(away) });
+    const games = [game("fsu", "Florida State Seminoles", "Nebraska Cornhuskers"), game("uf", "Florida Gators", "Nebraska Cornhuskers"), game("usc", "USC Trojans", "Ole Miss Rebels"), game("mia", "Miami (OH) RedHawks", "Troy Trojans")];
+    const find = (away: string, home: string) => matchGame({ id: "e", startsAt: "2026-12-31T20:00:00Z", home, away }, games)?.id;
+    expect(find("Florida", "Nebraska")).toBe("uf");
+    expect(find("Florida State", "Nebraska")).toBe("fsu");
+    expect(find("USC", "Ole Miss")).toBe("usc");
+    expect(find("Miami", "Troy")).toBeUndefined();
+    expect(find("Nowhere College", "Troy")).toBeUndefined();
+  });
   it("reads each book's other lines, skipping closed, repeated and bad ones", () => {
     const alt = (overUnder: string, odds: string, extra: object = {}) => ({ overUnder, odds, available: true, ...extra });
     const odds = {
