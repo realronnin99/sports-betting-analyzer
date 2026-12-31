@@ -29,8 +29,10 @@ export const LEAGUES: Record<LeagueId, LeagueInfo> = {
 
 /** In the order they're shown. */
 export const LEAGUE_LIST = (["nfl", "nba", "mlb", "nhl", "mma", "ncaaf", "ncaab", "wnba"] as const).map((id) => LEAGUES[id]);
-/** Leagues played in games by teams, which have scores and player props. */
+/** Leagues played in games by teams. */
 export const TEAM_LEAGUES = LEAGUE_LIST.filter((l) => l.id !== "mma");
+/** The free SportsGameOdds plan, which props and final scores come from, leaves out the WNBA. */
+export const PROP_LEAGUES = TEAM_LEAGUES.filter((l) => l.id !== "wnba");
 
 export function parseLeague(value: unknown): LeagueId | undefined {
   return LEAGUE_IDS.find((id) => id === value);

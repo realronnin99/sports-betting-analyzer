@@ -5,7 +5,7 @@ import { PropList } from "@/components/prop-list";
 import { Empty, LeagueTabs, Loading, PageHeader } from "@/components/ui";
 import { getProvider } from "@/lib/data";
 import { getRequestProvider } from "@/lib/data/request";
-import { parseLeague, TEAM_LEAGUES } from "@/lib/leagues";
+import { parseLeague, PROP_LEAGUES } from "@/lib/leagues";
 import { toPropRow } from "@/lib/prop-row";
 import type { PropMarket } from "@/lib/types";
 
@@ -15,7 +15,7 @@ async function Props({ searchParams }: { searchParams: PageProps<"/props">["sear
   const provider = await getRequestProvider();
   const { isSimulated } = provider.info;
   let league = parseLeague((await searchParams).league);
-  if (!TEAM_LEAGUES.some((l) => l.id === league)) league = undefined;
+  if (!PROP_LEAGUES.some((l) => l.id === league)) league = undefined;
   let props: PropMarket[] = [];
   let updated: string | undefined;
   let failed = false;
@@ -23,7 +23,7 @@ async function Props({ searchParams }: { searchParams: PageProps<"/props">["sear
     if (league || isSimulated) props = await provider.listProps({ league });
     else {
       // Real feeds have thousands of props, so open on the first league that has any.
-      for (const { id } of TEAM_LEAGUES) {
+      for (const { id } of PROP_LEAGUES) {
         league = id;
         props = await provider.listProps({ league });
         if (props.length) break;
@@ -37,7 +37,7 @@ async function Props({ searchParams }: { searchParams: PageProps<"/props">["sear
   }
   return (
     <>
-      <LeagueTabs base="/props" current={league} all={isSimulated} leagues={TEAM_LEAGUES} />
+      <LeagueTabs base="/props" current={league} all={isSimulated} leagues={PROP_LEAGUES} />
       {updated ? <p className="mb-4 text-sm text-muted">Player prices as of <LocalTime iso={updated} />. Lines move often, so confirm with the sportsbook.</p> : null}
       {failed ? (
         <Empty title="Couldn't load these player props">
