@@ -2,6 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useMyBooks } from "@/lib/use-books";
+import { atMine, bookLabel } from "@/lib/books";
 import { saveBet } from "@/lib/bet-store";
 import { money, pct } from "@/lib/format";
 import { LEAGUE_LIST } from "@/lib/leagues";
@@ -233,7 +235,8 @@ const WHY = {
 };
 
 function PriceRow({ pick, price, slipOdds, stake }: { pick: CheckPick; price: PickPrice; slipOdds: number | null; stake: number }) {
-  const best = price.found ? price.quotes[0] : null;
+  const mine = useMyBooks() ?? [];
+  const best = price.found ? atMine(price.quotes, mine, (q) => q.book)[0] : null;
   const extra = best && slipOdds !== null ? profitOnWin(best.odds, stake) - profitOnWin(slipOdds, stake) : 0;
   return (
     <li className="px-4 py-3">
@@ -241,7 +244,7 @@ function PriceRow({ pick, price, slipOdds, stake }: { pick: CheckPick; price: Pi
       <p className="mt-1 text-xs leading-relaxed text-muted"><LeagueTag league={pick.league} /> {price.found ? <>{price.event} · <LocalTime iso={price.startsAt} /></> : pick.event}</p>
       {price.found && best ? (
         <>
-          <p className="mt-2 text-sm">{extra >= 0.005 ? <><strong className="text-gain">{best.book} pays {formatAmerican(best.odds)}</strong>, {money(extra)} more if {money(stake)} wins.</> : slipOdds !== null ? "No other listed book pays more." : <>Best single price: <strong>{formatAmerican(best.odds)}</strong> at {best.book}.{price.fair === null ? "" : ` Fair chance ${pct(price.fair)}.`}</>}</p>
+          <p className="mt-2 text-sm">{extra >= 0.005 ? <><strong className="text-gain">{bookLabel(best.book, mine)} pays {formatAmerican(best.odds)}</strong>, {money(extra)} more if {money(stake)} wins.</> : slipOdds !== null ? mine.length ? "None of your sportsbooks pays more." : "No other listed book pays more." : <>Best single price: <strong>{formatAmerican(best.odds)}</strong> at {bookLabel(best.book, mine)}.{price.fair === null ? "" : ` Fair chance ${pct(price.fair)}.`}</>}</p>
           {price.fair === null ? <p className="mt-1 text-xs text-muted">Books only price one side of this line, so its fair chance can&apos;t be worked out.</p> : price.books < 3 ? <p className="mt-1 text-xs text-muted">Only {price.books} {price.books === 1 ? "book lists" : "books list"} this line, so the estimate is rough.</p> : null}
           {price.quotes.length > 1 ? (
             <details className="mt-1 text-sm">

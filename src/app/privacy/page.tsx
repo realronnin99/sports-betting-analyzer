@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Privacy policy" };
 /** Describes what the code really does. Change it together with the code. */
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy policy" updated="December 30, 2026" intro="In short: your bets stay on your device unless you choose to sync, share or get alerts about them. There are no accounts, ads or trackers.">
+    <LegalPage title="Privacy policy" updated="December 31, 2026" intro="In short: your bets stay on your device unless you choose to sync, share or get alerts about them. There are no accounts, ads or trackers.">
       <LegalBlock title="What stays on your device">
         <ul>
           <li>Your bets, spending limit, followed teams and friends, color choice and your answer to the age question.</li>
@@ -29,7 +29,7 @@ export default function PrivacyPage() {
       <LegalBlock title="Visitor information">
         <p>Like any website, our host receives your internet address and basic browser details when you visit, and may keep them in its logs for a time.</p>
         <p>To stop abuse, sync, proven records and alerts count requests using a scrambled form of your internet address. Those counts are deleted within a day.</p>
-        <p>We don&apos;t set cookies, run ads, use analytics, or sell or rent anyone&apos;s information.</p>
+        <p>If you pick your sportsbooks, one cookie remembers them on your device, so prices load with yours first. We don&apos;t store them or use any other cookies. We don&apos;t run ads, use analytics, or sell or rent anyone&apos;s information.</p>
       </LegalBlock>
       <LegalBlock title="Companies that help run the app">
         <p>Vercel hosts the app, and Upstash holds synced copies, proven records and what alerts need. Odds and results come from The Odds API and SportsGameOdds, which don&apos;t receive any information about you from us.</p>

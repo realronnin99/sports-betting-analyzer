@@ -6,6 +6,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { BooksLink } from "@/components/book-picker";
 import { BarChart } from "@/components/bar-chart";
 import { InjurySource, injuryTone } from "@/components/injury-report";
 import { ParlaySwitch } from "@/components/parlay-bar";
@@ -15,6 +16,7 @@ import { OddsNote, OddsTable } from "@/components/odds-table";
 import { TeamBadge } from "@/components/team";
 import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components/ui";
 import { PendingLink } from "@/components/pending-link";
+import { getMyBooks } from "@/lib/data/my-books";
 import { getRequestProvider } from "@/lib/data/request";
 import { chance, shortDate } from "@/lib/format";
 import { lineOptions } from "@/lib/lines";
@@ -31,6 +33,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
   const provider = await getRequestProvider();
   const prop = await provider.getProp(decodeURIComponent((await params).id));
   if (!prop) notFound();
+  const mine = await getMyBooks();
   const { player, game, stat, kind } = prop;
   let { log } = prop;
   let historyNote = "";
@@ -74,10 +77,10 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
       {injury ? <p className="card mt-4 px-4 py-3 text-sm"><span className={`font-medium ${injuryTone(injury)}`}>{injuryLabel(injury)}{injury.reason ? ` (${injury.reason.toLowerCase()})` : ""}</span> <span className="text-muted">on this week&apos;s injury report{report?.updatedAt ? <>, as of <LocalTime iso={report.updatedAt} /></> : null}. Check for late news before betting. <InjurySource />.</span></p> : null}
       {updated ? <p className="mt-2 text-sm text-muted">Player prices as of <LocalTime iso={updated} />. Lines move often, so confirm with the sportsbook.</p> : null}
 
-      <ParlaySwitch className="mt-4" />
+      <div className="mt-4 flex flex-wrap gap-2"><BooksLink /><ParlaySwitch /></div>
       {line !== undefined && lines.length > 1 ? (
         <Section title="Move the line" note="Tap plus or minus to see what books pay at each number. Tap a price to add it to your bets.">
-          <LinePicker options={lines} usual={line} subject={{ kind: "prop", player: player.name, stat }} recent={log.slice(0, 10).map((g) => g.value)} league={game.league} event={versus} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />
+          <LinePicker options={lines} usual={line} subject={{ kind: "prop", player: player.name, stat }} recent={log.slice(0, 10).map((g) => g.value)} league={game.league} event={versus} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} mine={mine} />
         </Section>
       ) : null}
 
@@ -144,10 +147,10 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
 
       <Section title="Sportsbook odds">
         <div className="card overflow-hidden">
-          <OddsTable quotes={quotes} market="total" betMarket="Player prop" sides={{ a: "Over", b: "Under" }} league={game.league} event={versus} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
+          <OddsTable quotes={quotes} market="total" betMarket="Player prop" sides={{ a: "Over", b: "Under" }} league={game.league} event={versus} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} mine={mine}
             selection={(side, l) => `${player.name} ${side === "a" ? "over" : "under"} ${l} ${stat.toLowerCase()}`} />
         </div>
-        <OddsNote />
+        <OddsNote mine={mine} />
       </Section>
     </>
   );

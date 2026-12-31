@@ -2,6 +2,7 @@ import { Plus } from "lucide-react";
 import Link from "next/link";
 import { trackHref } from "@/lib/bet-link";
 import { pct } from "@/lib/format";
+import { atMine, isMine, mineFirst } from "@/lib/books";
 import { bestBooks, consensus, type MarketKey, type TwoWay } from "@/lib/market";
 import { formatAmerican, formatLine, impliedProbability } from "@/lib/odds";
 import { priceMove } from "@/lib/moves";
@@ -9,7 +10,7 @@ import type { BetMarket, LeagueId } from "@/lib/types";
 import { PriceMove } from "./price-move";
 
 /** Every book's price for a two-way market, best number highlighted. */
-export function OddsTable({ quotes, before = [], market, betMarket, sides, order = "ab", league, event, startsAt, selection, isSimulated }: {
+export function OddsTable({ quotes: listed, before = [], market, betMarket, sides, order = "ab", league, event, startsAt, selection, isSimulated, mine = [] }: {
   quotes: TwoWay[];
   /** The same prices at the previous daily check. */
   before?: TwoWay[];
@@ -23,7 +24,11 @@ export function OddsTable({ quotes, before = [], market, betMarket, sides, order
   startsAt: string;
   selection: (side: "a" | "b", line?: number) => string;
   isSimulated: boolean;
+  /** The visitor's sportsbooks, which come first and are the only ones that can be best. */
+  mine?: readonly string[];
 }) {
+  const quotes = mineFirst(listed, mine, (q) => q.bookName);
+  const own = atMine(quotes, mine, (q) => q.bookName);
   const fair = consensus(quotes);
   if (!fair) return <p className="px-4 py-6 text-sm text-muted">No prices available for this market.</p>;
   const rows = order === "ab" ? (["a", "b"] as const) : (["b", "a"] as const);
@@ -39,13 +44,13 @@ export function OddsTable({ quotes, before = [], market, betMarket, sides, order
         <thead>
           <tr className="border-b border-line">
             <th scope="col" className={`th sticky left-0 z-10 bg-card sm:w-24 ${isVeryLong ? "w-[6.5rem]" : isLong ? "w-[5.25rem]" : "w-18"}`}>Side</th>
-            {quotes.map((q) => <th key={q.bookId} scope="col" className="th px-0.5! text-center">{q.bookName}</th>)}
+            {quotes.map((q) => <th key={q.bookId} scope="col" className={`th px-0.5! text-center ${mine.length && isMine(q.bookName, mine) ? "text-accent!" : ""}`}>{q.bookName}{mine.length && isMine(q.bookName, mine) ? <span className="sr-only">, yours</span> : null}</th>)}
             <th scope="col" className="th hidden w-28 text-right sm:table-cell">Fair price</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((side) => {
-            const best = bestBooks(quotes, side, market);
+            const best = bestBooks(own, side, market);
             const p = side === "a" ? fair.a : 1 - fair.a;
             const fairLine = sideLine(side, fair.line);
             return (
@@ -56,7 +61,7 @@ export function OddsTable({ quotes, before = [], market, betMarket, sides, order
                 </th>
                 {quotes.map((q) => {
                   // When every book ties, no single one is worth pointing out.
-                  const isBest = best.has(q.bookId) && best.size < quotes.length;
+                  const isBest = best.has(q.bookId) && best.size < own.length;
                   const line = sideLine(side, q.line);
                   const move = priceMove(q, before.find((x) => x.bookId === q.bookId), side, market);
                   const oldLine = sideLine(side, move?.was.line);
@@ -94,10 +99,10 @@ export function OddsTable({ quotes, before = [], market, betMarket, sides, order
   );
 }
 
-export function OddsNote() {
+export function OddsNote({ mine = [] }: { mine?: readonly string[] }) {
   return (
     <p className="mt-3 max-w-3xl text-xs leading-relaxed text-muted">
-      Percentages under a price are its implied probability: the win rate needed to break even. Fair price averages the books at the most common line, or the middle one when they all differ, after removing their margin. On spreads, totals and props, &ldquo;best line&rdquo; is the
+      {mine.length ? <>Your sportsbooks come first, with their names in color, and only they can be marked best. </> : null}Percentages under a price are its implied probability: the win rate needed to break even. Fair price averages the books at the most common line, or the middle one when they all differ, after removing their margin. On spreads, totals and props, &ldquo;best line&rdquo; is the
       most favorable number, even when its price is worse, so check both. Select a
       price to add it to your tracker.
     </p>

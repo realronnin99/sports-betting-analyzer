@@ -1,3 +1,4 @@
+import { isMine } from "./books";
 import { matchup } from "./matchup";
 import { summarize, type BetSummary } from "./bets";
 import { marketSide } from "./closing";
@@ -53,21 +54,21 @@ export function selectionText(game: Game, market: MarketKey, side: "a" | "b", li
 }
 
 /** The best price on one side against the other books' average at the same line. */
-function edgeFor(quotes: TwoWay[], side: "a" | "b") {
-  const best = quotes.reduce((x, y) => (americanToDecimal(y[side]) > americanToDecimal(x[side]) ? y : x));
+function edgeFor(quotes: TwoWay[], side: "a" | "b", mine: readonly string[]) {
+  const best = quotes.filter((q) => isMine(q.bookName, mine)).reduce<TwoWay | null>((x, y) => (!x || americanToDecimal(y[side]) > americanToDecimal(x[side]) ? y : x), null);
   const others = quotes.filter((q) => q !== best);
-  if (others.length < MIN_OTHER_BOOKS) return null;
+  if (!best || others.length < MIN_OTHER_BOOKS) return null;
   const fair = mean(others.map((q) => removeVig(q.a, q.b)[side]));
   return { best, fair, edge: expectedValue(fair, best[side]), otherBooks: others.length };
 }
 
 /** Best-priced bets on one game, best first. `compared` is false when too few books share a line. */
-function gamePicks({ game, odds }: GameDetail): { picks: ValuePick[]; compared: boolean } {
+function gamePicks({ game, odds }: GameDetail, mine: readonly string[]): { picks: ValuePick[]; compared: boolean } {
   let compared = false;
   const picks = MARKET_KEYS.flatMap((key) => {
     const quotes = gameMarket(odds, key);
     return [...new Set(quotes.map((q) => q.line))].flatMap((line) => (["a", "b"] as const).flatMap((side): ValuePick[] => {
-      const found = edgeFor(quotes.filter((q) => q.line === line), side);
+      const found = edgeFor(quotes.filter((q) => q.line === line), side, mine);
       if (!found) return [];
       compared = true;
       if (found.edge < MIN_EDGE || found.edge > MAX_EDGE || Math.abs(found.best[side]) > MAX_ABS_ODDS) return [];
@@ -94,13 +95,14 @@ export interface ValueScan {
   waiting: LeagueId[];
 }
 
-export function scanValue(games: GameDetail[], now: number, hoursAhead = HOURS_AHEAD): ValueScan {
+/** With `mine`, only finds prices at those sportsbooks, still judged against everyone else's. */
+export function scanValue(games: GameDetail[], now: number, hoursAhead = HOURS_AHEAD, mine: readonly string[] = []): ValueScan {
   const soon = games.filter(({ game, odds }) => {
     const wait = Date.parse(game.startsAt) - now;
     return odds.length > 0 && VALUE_LEAGUES.includes(game.league) && wait > 0 && wait <= hoursAhead * 3_600_000;
   });
   const isRecent = (d: GameDetail) => !d.pricesAt || now - Date.parse(d.pricesAt) <= MAX_PRICE_AGE_HOURS * 3_600_000;
-  const recent = soon.filter(isRecent).map(gamePicks);
+  const recent = soon.filter(isRecent).map((d) => gamePicks(d, mine));
   return {
     picks: recent.flatMap((g) => g.picks.slice(0, 1)).sort((x, y) => y.edge - x.edge || x.id.localeCompare(y.id)).slice(0, MAX_PICKS),
     checked: recent.length,

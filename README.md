@@ -39,6 +39,7 @@ Vercel publishes the `main` branch as your main site. Other branches get their o
 | Props | Player history, hit rates and projections, with search, and buttons that move the line up and down |
 | Odds | Side-by-side moneyline, spread and total prices |
 | Bets | Scan a photo of a bet slip or add bets by hand, including parlays pick by pick; set a spending limit; see profit, win rate and where you win and lose; look back week by week; back up, restore and sync |
+| My sportsbooks | Pick the ones you use, and best prices only count those |
 | Slip Check | Scan or type a bet before placing it to see its average cost, fair chance and which book pays more |
 | Parlay builder | Tap prices anywhere to combine them, then see which sportsbook pays the most and the fair chance |
 | Leaderboard | Ranks you and the friends you follow by locked picks |

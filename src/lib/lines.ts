@@ -1,3 +1,4 @@
+import { atMine, bookKey } from "./books";
 import { consensus, gameMarket } from "./market";
 import { americanToDecimal, removeVig } from "./odds";
 import { mean } from "./stats";
@@ -17,9 +18,6 @@ export interface LineOption {
   line: number;
   prices: LinePrice[];
 }
-
-/** Two feeds can spell a book differently, such as "ESPN BET" and "ESPNBet". */
-export const bookKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** Every line any book offers for a prop, lowest first. */
 export function lineOptions({ odds, alts = [] }: Pick<PropMarket, "odds" | "alts">): LineOption[] {
@@ -47,9 +45,9 @@ export function usualLine(odds: BookOdds[], key: "spread" | "total", more?: Game
   return firsts.length ? firsts.reduce((best, l) => (votes(l) > votes(best) ? l : best), firsts[Math.floor(firsts.length / 2)]) : null;
 }
 
-/** The best price on one side, or null when nobody offers it. */
-export function bestPrice(prices: LinePrice[], side: "over" | "under"): { book: string; odds: number } | null {
-  const offered = prices.flatMap((p) => { const odds = p[side]; return odds === null ? [] : [{ book: p.book, odds }]; });
+/** The best price on one side, or null when nobody offers it. With `mine`, other sportsbooks only count when none of those does. */
+export function bestPrice(prices: LinePrice[], side: "over" | "under", mine: readonly string[] = []): { book: string; odds: number } | null {
+  const offered = atMine(prices.flatMap((p) => { const odds = p[side]; return odds === null ? [] : [{ book: p.book, odds }]; }), mine, (p) => p.book);
   return offered.reduce<{ book: string; odds: number } | null>((best, p) => (!best || americanToDecimal(p.odds) > americanToDecimal(best.odds) ? p : best), null);
 }
 

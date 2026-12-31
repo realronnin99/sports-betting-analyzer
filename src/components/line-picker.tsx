@@ -4,6 +4,7 @@ import { Minus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { trackHref } from "@/lib/bet-link";
+import { atMine, isMine, mineFirst } from "@/lib/books";
 import { pct } from "@/lib/format";
 import { fairOver, type LineOption } from "@/lib/lines";
 import { americanToDecimal, formatAmerican, formatLine } from "@/lib/odds";
@@ -14,7 +15,7 @@ import { LinkHint } from "./link-hint";
 export type LineSubject = { kind: "prop"; player: string; stat: string } | { kind: "total" } | { kind: "spread"; home: string; away: string };
 
 /** Moves a line up and down through the ones books really offer. */
-export function LinePicker({ options, usual, subject, recent = [], isBare = false, league, event, startsAt, isSimulated }: {
+export function LinePicker({ options, usual, subject, recent = [], isBare = false, mine = [], league, event, startsAt, isSimulated }: {
   options: LineOption[];
   /** The line most books use. */
   usual: number;
@@ -23,6 +24,8 @@ export function LinePicker({ options, usual, subject, recent = [], isBare = fals
   recent?: number[];
   /** Already inside a card. */
   isBare?: boolean;
+  /** The visitor's sportsbooks, which come first and are the only ones that can be best. */
+  mine?: readonly string[];
   league: LeagueId;
   event: string;
   startsAt: string;
@@ -30,9 +33,14 @@ export function LinePicker({ options, usual, subject, recent = [], isBare = fals
 }) {
   const start = Math.max(0, options.findIndex((o) => o.line === usual));
   const [at, setAt] = useState(start);
-  const { line, prices } = options[at];
+  const { line } = options[at];
+  const prices = mineFirst(options[at].prices, mine, (p) => p.book);
   const fair = fairOver(prices);
-  const best = (side: "over" | "under") => Math.max(...prices.map((p) => (p[side] === null ? 0 : americanToDecimal(p[side]))));
+  const best = (side: "over" | "under") => {
+    const own = atMine(prices.filter((p) => p[side] !== null), mine, (p) => p.book);
+    const top = Math.max(...own.map((p) => americanToDecimal(p[side]!)));
+    return new Set(prices.length > 1 ? own.filter((p) => americanToDecimal(p[side]!) === top) : []);
+  };
   const top = { over: best("over"), under: best("under") };
   const isSpread = subject.kind === "spread";
   const label = (side: "over" | "under") => (isSpread ? (side === "over" ? `${subject.home} ${formatLine(line)}` : `${subject.away} ${formatLine(0 - line)}`) : `${side === "over" ? "Over" : "Under"} ${line}`);
@@ -63,11 +71,11 @@ export function LinePicker({ options, usual, subject, recent = [], isBare = fals
       <ul className="mt-3 divide-y divide-line border-t border-line">
         {prices.map((p) => (
           <li key={p.book} className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-2 py-2.5 text-sm">
-            <span className="break-words">{p.book}</span>
+            <span className={`break-words ${mine.length && isMine(p.book, mine) ? "font-medium text-accent" : ""}`}>{p.book}</span>
             {(["over", "under"] as const).map((side) => {
               const odds = p[side];
               if (odds === null) return <span key={side} className="text-center text-muted"><span aria-hidden="true">–</span><span className="sr-only">No price for {label(side)}</span></span>;
-              const isBest = prices.length > 1 && americanToDecimal(odds) === top[side];
+              const isBest = top[side].has(p);
               return (
                 <Link key={side} href={trackHref({ league, event, market: subject.kind === "prop" ? "Player prop" : isSpread ? "Spread" : "Total", selection: subject.kind === "prop" ? propSelection(subject.player, side, line, subject.stat) : label(side), book: p.book, odds, startsAt, fromSampleData: isSimulated })}
                   className={`relative flex min-h-12 flex-col items-center justify-center rounded-lg border tabular-nums ${isBest ? "border-accent bg-accent-soft" : "border-line hover:border-muted"}`}>

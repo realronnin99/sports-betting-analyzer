@@ -4,6 +4,7 @@ import { ChevronDown, Minus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { trackHref } from "@/lib/bet-link";
+import { bookLabel } from "@/lib/books";
 import { injuryLabel } from "@/lib/injuries";
 import { formatAmerican } from "@/lib/odds";
 import { groupByPlayer, propSelection } from "@/lib/player-props";
@@ -16,7 +17,7 @@ import { Empty } from "./ui";
 const PAGE = 15;
 
 /** Every player with a prop in one game, with the best over and under price for each statistic. */
-export function PlayerPropList({ rows, startsAt, isSimulated }: { rows: PropRow[]; startsAt: string; isSimulated: boolean }) {
+export function PlayerPropList({ rows, startsAt, isSimulated, mine }: { rows: PropRow[]; startsAt: string; isSimulated: boolean; mine: readonly string[] }) {
   const [query, setQuery] = useState("");
   const [team, setTeam] = useState("");
   const [stat, setStat] = useState("");
@@ -57,7 +58,7 @@ export function PlayerPropList({ rows, startsAt, isSimulated }: { rows: PropRow[
                   {name}<ChevronDown className={`size-5 shrink-0 text-muted transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
                 </button>
               )}</h2>
-              {isOpen ? <ul className="divide-y divide-line px-4 pb-2">{p.props.map((r) => <Row key={r.id} row={r} startsAt={startsAt} isSimulated={isSimulated} />)}</ul> : null}
+              {isOpen ? <ul className="divide-y divide-line px-4 pb-2">{p.props.map((r) => <Row key={r.id} row={r} startsAt={startsAt} isSimulated={isSimulated} mine={mine} />)}</ul> : null}
             </li>
           );
         })}
@@ -68,7 +69,7 @@ export function PlayerPropList({ rows, startsAt, isSimulated }: { rows: PropRow[
   );
 }
 
-function Row({ row, startsAt, isSimulated }: { row: PropRow; startsAt: string; isSimulated: boolean }) {
+function Row({ row, startsAt, isSimulated, mine }: { row: PropRow; startsAt: string; isSimulated: boolean; mine: readonly string[] }) {
   const lines = row.lines ?? [];
   const [at, setAt] = useState(() => Math.max(0, lines.findIndex(([line]) => line === row.line)));
   const chosen = lines[at];
@@ -91,7 +92,7 @@ function Row({ row, startsAt, isSimulated }: { row: PropRow; startsAt: string; i
                 className="relative flex min-h-14 flex-col items-center justify-center rounded-lg border border-line px-1 py-1 text-center text-sm tabular-nums hover:border-muted">
                 <span className="text-xs text-muted"><span className="capitalize">{side}</span> <span className="text-ink">{chosen[0]}</span></span>
                 <span className="font-semibold text-accent">{formatAmerican(odds)}</span>
-                <span className="max-w-full truncate text-[11px] text-muted">{book}</span>
+                <span className="max-w-full text-[11px] leading-tight break-words text-muted">{bookLabel(book, mine)}</span>
                 <span className="sr-only">. Add to tracker</span><LinkHint />
               </Link>
             );
