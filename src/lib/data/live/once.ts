@@ -15,8 +15,8 @@ export function once<T>(name: string, task: () => Promise<T>): Promise<T> {
 /** Downloads known to be in the shared cache, so storage is asked about each only once per server. */
 const saved = new Set<string>();
 const KEEP_SECONDS = 2 * 86_400;
-/** Longer than any download may take, in case a server stops halfway. */
-const CLAIM_SECONDS = 40;
+/** Longer than any download may take, retries included, in case a server stops halfway. */
+const CLAIM_SECONDS = 90;
 const WAIT_MS = 15_000;
 /** The host writes to the shared cache in the background, so a new copy may take a moment to appear. */
 const SETTLE_MS = 2_500;

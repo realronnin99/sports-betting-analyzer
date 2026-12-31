@@ -1,11 +1,12 @@
 import { FollowButton } from "@/components/follow-button";
 import { teamRef } from "@/lib/follows";
-import { ChevronLeft } from "lucide-react";
+import { ChevronDown, ChevronLeft } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BarChart } from "@/components/bar-chart";
+import { LinePicker } from "@/components/line-picker";
 import { LocalTime } from "@/components/local-time";
 import { PriceAge } from "@/components/price-age";
 import { PricesDue } from "@/components/prices-due";
@@ -19,6 +20,7 @@ import { getRequestProvider } from "@/lib/data/request";
 import { chance, pct, shortDate, signed } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
 import { isFight, matchup, matchupName } from "@/lib/matchup";
+import { gameLineOptions, usualLine } from "@/lib/lines";
 import { compare, consensus, gameMarket, MARKET_KEYS } from "@/lib/market";
 import { homeCover, overTotal, projectDetail, teamForm } from "@/lib/model/game";
 import { chanceMove } from "@/lib/moves";
@@ -53,6 +55,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
     console.error(e instanceof Error ? e.message : "Props request failed");
     return [];
   });
+  const lines = isFight(game) ? null : (await provider.gameLines?.(league).catch(() => null))?.get(id);
   const projection = projectDetail(detail);
   const market = {
     moneyline: consensus(gameMarket(odds, "moneyline")),
@@ -145,15 +148,34 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
         {odds.length ? <PriceAge at={detail.pricesAt} className="mb-3" /> : null}
         {odds.length ? null : <p className="card p-5 text-sm text-muted"><PricesDue at={detail.pricesDue} /></p>}
         <div className="grid gap-4">
-          {(!odds.length ? [] : fight ? (["moneyline"] as const) : MARKET_KEYS).map((key) => {
+          {(fight ? (["moneyline"] as const) : MARKET_KEYS).map((key) => {
             const title: BetMarket = key === "moneyline" ? "Moneyline" : key === "spread" ? "Spread" : "Total";
+            const options = key === "moneyline" ? [] : gameLineOptions(odds, key, lines);
+            const usual = key === "moneyline" ? null : usualLine(odds, key, lines);
+            const quotes = gameMarket(odds, key);
+            // To save its allowance, the main feed sometimes leaves out spreads and totals that the other one has.
+            const onlyLines = !quotes.length && usual !== null;
+            if (!odds.length && !onlyLines) return null;
+            const picker = usual !== null && (onlyLines || options.length > 1) ? (
+              <>
+                <LinePicker isBare options={options} usual={usual} subject={key === "spread" ? { kind: "spread", home: home.abbr, away: away.abbr } : { kind: "total" }} league={league} event={event} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />
+                {/* These come from another feed, so they can be older or newer than the prices above. */}
+                <PriceAge at={lines?.at} className="px-4 pb-4 sm:px-5" />
+              </>
+            ) : null;
             return (
               <div key={key} className="card overflow-hidden">
                 <h3 className="px-3 pt-3 text-sm font-medium">{key === "spread" ? info.spreadLabel : title}</h3>
-                <OddsTable quotes={gameMarket(odds, key)} before={gameMarket(previous ?? [], key)} market={key} betMarket={title} league={league} event={event} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
+                {onlyLines ? <div className="pt-3">{picker}</div> : <OddsTable quotes={quotes} before={gameMarket(previous ?? [], key)} market={key} betMarket={title} league={league} event={event} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
                   order={key === "total" ? "ab" : "ba"}
                   sides={key === "total" ? { a: "Over", b: "Under" } : { a: home.abbr, b: away.abbr }}
-                  selection={(side, line) => key === "total" ? `${side === "a" ? "Over" : "Under"} ${line}` : `${side === "a" ? home.abbr : away.abbr}${line !== undefined ? ` ${formatLine(line)}` : ""}`} />
+                  selection={(side, line) => key === "total" ? `${side === "a" ? "Over" : "Under"} ${line}` : `${side === "a" ? home.abbr : away.abbr}${line !== undefined ? ` ${formatLine(line)}` : ""}`} />}
+                {picker && !onlyLines ? (
+                  <details className="group border-t border-line">
+                    <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between px-4 text-sm font-medium text-accent [&::-webkit-details-marker]:hidden">Move the line<ChevronDown className="size-5 text-muted transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
+                    {picker}
+                  </details>
+                ) : null}
               </div>
             );
           })}
@@ -199,7 +221,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
   return (
     <>
       {header}
-      {players ? <GameTabs game={gamePanel} count={players} playersFirst={!odds.length} players={<PlayerPropList rows={props.map(toPropRow)} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />} /> : gamePanel}
+      {players ? <GameTabs game={gamePanel} count={players} playersFirst={!odds.length} players={<PlayerPropList rows={props.map((p) => toPropRow(p, true))} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />} /> : gamePanel}
     </>
   );
 }

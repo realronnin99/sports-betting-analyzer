@@ -5,7 +5,7 @@ import { dayStart, sportsDay } from "../../results";
 import { LEAGUE_IDS, type GameDetail, type LeagueId } from "../../types";
 import type { SportsDataProvider } from "../provider";
 import { loadHistory, toLog } from "./history";
-import { loadProps, toMarkets } from "./props";
+import { loadProps, toLines, toMarkets } from "./props";
 import { once, onceEverywhere } from "./once";
 import { checkDay, isCheckDay, priceWindow } from "./schedule";
 import { restAfterFailure } from "./rest";
@@ -150,13 +150,18 @@ async function loadMany(leagues: readonly LeagueId[]) {
   return { snapshots: results.flatMap((r) => (r.status === "fulfilled" ? [r.value] : [])), failed };
 }
 
-async function propsFor(league: LeagueId) {
+async function propsAndGames(league: LeagueId) {
   const [snapshot, odds] = await Promise.all([
     loadProps(league),
     // Only used to link props to game pages, so props still work without it.
     loadMany([league]).catch(() => null),
   ]);
-  return toMarkets(league, snapshot, odds?.snapshots.flatMap((s) => [...s.games, ...s.unpriced]).map((g) => g.game) ?? [], new Date());
+  return { snapshot, games: odds?.snapshots.flatMap((s) => [...s.games, ...s.unpriced]).map((g) => g.game) ?? [] };
+}
+
+async function propsFor(league: LeagueId) {
+  const { snapshot, games } = await propsAndGames(league);
+  return toMarkets(league, snapshot, games, new Date());
 }
 
 const byStart = (x: GameDetail, y: GameDetail) => x.game.startsAt.localeCompare(y.game.startsAt);
@@ -210,6 +215,11 @@ export const liveProvider: SportsDataProvider = {
   closingPrices: loadClosing,
   usage: () => loadUsage(),
   results: loadResults,
+  async gameLines(league) {
+    if (!this.info.hasProps) return new Map();
+    const { snapshot, games } = await propsAndGames(league);
+    return toLines(snapshot, games);
+  },
   propsUpdatedAt: async (league) => (await loadProps(league)).fetchedAt,
   async status() {
     const { snapshots, failed } = await loadMany(LEAGUE_IDS);

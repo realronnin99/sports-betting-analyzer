@@ -6,20 +6,23 @@ import { useState } from "react";
 import { trackHref } from "@/lib/bet-link";
 import { pct } from "@/lib/format";
 import { fairOver, type LineOption } from "@/lib/lines";
-import { americanToDecimal, formatAmerican } from "@/lib/odds";
+import { americanToDecimal, formatAmerican, formatLine } from "@/lib/odds";
 import { propSelection } from "@/lib/player-props";
 import type { LeagueId } from "@/lib/types";
 import { LinkHint } from "./link-hint";
 
-/** Moves an over/under up and down through the lines books really offer. */
-export function LinePicker({ options, usual, player, stat, recent, league, event, startsAt, isSimulated }: {
+export type LineSubject = { kind: "prop"; player: string; stat: string } | { kind: "total" } | { kind: "spread"; home: string; away: string };
+
+/** Moves a line up and down through the ones books really offer. */
+export function LinePicker({ options, usual, subject, recent = [], isBare = false, league, event, startsAt, isSimulated }: {
   options: LineOption[];
   /** The line most books use. */
   usual: number;
-  player: string;
-  stat: string;
+  subject: LineSubject;
   /** Results of the last few games, when they've been loaded. */
-  recent: number[];
+  recent?: number[];
+  /** Already inside a card. */
+  isBare?: boolean;
   league: LeagueId;
   event: string;
   startsAt: string;
@@ -31,26 +34,30 @@ export function LinePicker({ options, usual, player, stat, recent, league, event
   const fair = fairOver(prices);
   const best = (side: "over" | "under") => Math.max(...prices.map((p) => (p[side] === null ? 0 : americanToDecimal(p[side]))));
   const top = { over: best("over"), under: best("under") };
-  const step = (by: 1 | -1, label: string, Icon: typeof Plus) => (
-    <button type="button" aria-label={label} disabled={!options[at + by]} onClick={() => setAt(at + by)}
+  const isSpread = subject.kind === "spread";
+  const label = (side: "over" | "under") => (isSpread ? (side === "over" ? `${subject.home} ${formatLine(line)}` : `${subject.away} ${formatLine(0 - line)}`) : `${side === "over" ? "Over" : "Under"} ${line}`);
+  const about = isSpread ? `${subject.home} spread` : subject.kind === "total" ? "total" : subject.stat.toLowerCase();
+  const step = (by: 1 | -1, name: string, Icon: typeof Plus) => (
+    <button type="button" aria-label={name} disabled={!options[at + by]} onClick={() => setAt(at + by)}
       className="flex size-14 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-raised transition hover:border-muted active:scale-95 disabled:cursor-default disabled:opacity-40"><Icon className="size-6" aria-hidden="true" /></button>
   );
   return (
-    <div className="card p-4 sm:p-5">
+    <div className={isBare ? "px-4 pb-4 sm:px-5" : "card p-4 sm:p-5"}>
       <div className="mx-auto flex max-w-sm items-center justify-between gap-3">
-        {step(-1, "Lower line", Minus)}
+        {step(-1, isSpread ? `Lower ${about}` : `Lower ${subject.kind === "total" ? "total" : "line"}`, Minus)}
         <p role="status" className="min-w-0 text-center">
-          <span className="block text-sm text-muted">Over / under</span>
-          <strong className="block text-4xl font-semibold tabular-nums">{line}</strong>
-          <span className="sr-only"> {stat.toLowerCase()}</span>
+          <span className="block text-sm text-muted">{isSpread ? subject.home : "Over / under"}</span>
+          <strong className="block text-4xl font-semibold tabular-nums">{isSpread ? formatLine(line) : line}</strong>
+          {isSpread ? <span className="block text-sm text-muted">{label("under")}</span> : null}
+          <span className="sr-only"> {about}</span>
         </p>
-        {step(1, "Higher line", Plus)}
+        {step(1, isSpread ? `Raise ${about}` : `Higher ${subject.kind === "total" ? "total" : "line"}`, Plus)}
       </div>
       <div className="mt-1 flex min-h-11 items-center justify-center text-sm text-muted">
-        {at === start ? "The line most books use" : <button type="button" className="min-h-11 cursor-pointer px-3 text-accent hover:underline" onClick={() => setAt(start)}>Back to {usual}</button>}
+        {at === start ? "The line most books use" : <button type="button" className="min-h-11 cursor-pointer px-3 text-accent hover:underline" onClick={() => setAt(start)}>Back to {isSpread ? formatLine(usual) : usual}</button>}
       </div>
       <dl className="mt-1 grid gap-1.5 border-t border-line pt-3 text-sm">
-        <div className="flex justify-between gap-3"><dt className="text-muted">Fair chance of over</dt><dd className="tabular-nums">{fair ? pct(fair.over) : "Unknown"}</dd></div>
+        <div className="flex justify-between gap-3"><dt className="text-muted">Fair chance of {isSpread ? label("over") : "over"}</dt><dd className="tabular-nums">{fair ? pct(fair.over) : "Unknown"}</dd></div>
         {recent.length ? <div className="flex justify-between gap-3"><dt className="text-muted">Over in last {recent.length}</dt><dd className="tabular-nums">{recent.filter((v) => v > line).length} of {recent.length}</dd></div> : null}
       </dl>
       <ul className="mt-3 divide-y divide-line border-t border-line">
@@ -59,12 +66,12 @@ export function LinePicker({ options, usual, player, stat, recent, league, event
             <span className="break-words">{p.book}</span>
             {(["over", "under"] as const).map((side) => {
               const odds = p[side];
-              if (odds === null) return <span key={side} className="text-center text-muted"><span aria-hidden="true">–</span><span className="sr-only">No {side}</span></span>;
+              if (odds === null) return <span key={side} className="text-center text-muted"><span aria-hidden="true">–</span><span className="sr-only">No price for {label(side)}</span></span>;
               const isBest = prices.length > 1 && americanToDecimal(odds) === top[side];
               return (
-                <Link key={side} href={trackHref({ league, event, market: "Player prop", selection: propSelection(player, side, line, stat), book: p.book, odds, startsAt, fromSampleData: isSimulated })}
+                <Link key={side} href={trackHref({ league, event, market: subject.kind === "prop" ? "Player prop" : isSpread ? "Spread" : "Total", selection: subject.kind === "prop" ? propSelection(subject.player, side, line, subject.stat) : label(side), book: p.book, odds, startsAt, fromSampleData: isSimulated })}
                   className={`relative flex min-h-12 flex-col items-center justify-center rounded-lg border tabular-nums ${isBest ? "border-accent bg-accent-soft" : "border-line hover:border-muted"}`}>
-                  <span className="text-xs text-muted"><span className="capitalize">{side}</span> {line}</span>
+                  <span className="text-xs text-muted">{label(side)}</span>
                   <span className={isBest ? "font-semibold text-accent" : ""}>{formatAmerican(odds)}</span>
                   <span className="sr-only">{isBest ? ". Best price" : ""}. Add to tracker</span><LinkHint />
                 </Link>

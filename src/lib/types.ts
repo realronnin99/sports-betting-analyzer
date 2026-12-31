@@ -82,8 +82,8 @@ export interface PropBookOdds {
   under: number;
 }
 
-/** One book's other lines for a prop, as [line, over price, under price]. */
-export interface PropAlts {
+/** One book's other lines, as [line, over price, under price]. For a spread, home and away take the place of over and under. */
+export interface LineAlts {
   bookName: string;
   lines: [number, number | null, number | null][];
 }
@@ -98,7 +98,15 @@ export interface PropMarket {
   log: PlayerGameLog[];
   odds: PropBookOdds[];
   /** Lines besides each book's main one, when the source has them. */
-  alts?: PropAlts[];
+  alts?: LineAlts[];
+}
+
+/** Lines for a game besides the main ones. Spreads are written from the home side. */
+export interface GameLines {
+  spread: LineAlts[];
+  total: LineAlts[];
+  /** When they were downloaded; simulated sources leave this out. */
+  at?: string;
 }
 
 export type BetResult = "pending" | "won" | "lost" | "push";

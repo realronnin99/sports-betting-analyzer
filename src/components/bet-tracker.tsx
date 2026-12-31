@@ -20,6 +20,7 @@ import { BetForm } from "./bet-form";
 import { BetStats, Breakdown, ClosingCard } from "./bet-stats";
 import { Insights } from "./insights";
 import { LimitCard } from "./limit-card";
+import { AlertsCard } from "./alerts-card";
 import { ProvenCard } from "./proven-card";
 import { ProfitChart } from "./profit-chart";
 import { ShareDialog } from "./share-dialog";
@@ -158,6 +159,7 @@ export function BetTracker({ autoSettle, hasPrices, canSync, canProve }: { autoS
       )}
 
       {canProve ? <ProvenCard bets={own} /> : null}
+      {canProve ? <AlertsCard /> : null}
       {canSync ? <SyncCard /> : null}
       <Section title="Backup" note={canSync ? "A copy you keep yourself, in case a device or sync code is lost." : "Your bets are saved only in this browser. Clearing its data deletes them, so keep a backup."}>
         <div className="flex flex-wrap gap-3">

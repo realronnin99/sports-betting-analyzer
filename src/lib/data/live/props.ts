@@ -1,5 +1,5 @@
-import type { Game, LeagueId, PropMarket, Team } from "../../types";
-import { leagueCode, mapProps, matchGame, statKind, statLabel, toAlts, toBookOdds, type PropsSnapshot } from "./props-api";
+import type { Game, GameLines, LeagueId, PropMarket, Team } from "../../types";
+import { leagueCode, mapProps, matchGame, statKind, statLabel, toAlts, toBookOdds, toGameLines, type PropsSnapshot } from "./props-api";
 import { once, onceEverywhere } from "./once";
 import { restAfterFailure } from "./rest";
 import { eventsOrThrow, propsKey, requestEvents } from "./sgo";
@@ -48,7 +48,7 @@ async function download(league: LeagueId): Promise<PropsSnapshot> {
 }
 
 /** The window is part of the key, so a new day waits for fresh props instead of showing old ones. */
-const cached = sharedCopy("player-props-v2", DAY_SECONDS, (league: LeagueId, window: string) => { void window; return download(league); });
+const cached = sharedCopy("player-props-v3", DAY_SECONDS, (league: LeagueId, window: string) => { void window; return download(league); });
 
 export const loadProps = async (league: LeagueId): Promise<PropsSnapshot> => !MAX_GAMES[league] ? { fetchedAt: new Date().toISOString(), downloaded: 0, events: [], props: [] } : once(`props ${league}`, () => restAfterFailure(`props ${league}`, () => loadToday(league)));
 
@@ -59,6 +59,10 @@ async function loadToday(league: LeagueId): Promise<PropsSnapshot> {
   // Even an empty response counts as one game, so look again every 3 hours until something is posted.
   return today.downloaded ? today : load(`retry-${Math.floor(now.getTime() / 10_800_000)}`);
 }
+
+/** Spreads and totals besides the main ones, by the odds feed's game id. */
+export const toLines = (snapshot: PropsSnapshot, games: Game[]): Map<string, GameLines> =>
+  new Map(snapshot.events.flatMap((e) => { const game = e.spread || e.total ? matchGame(e, games) : null; return game ? [[game.id, toGameLines(e, snapshot.fetchedAt)] as const] : []; }));
 
 /** Upcoming props, tied to the odds feed's games wherever the two agree. */
 export function toMarkets(league: LeagueId, snapshot: PropsSnapshot, games: Game[], now: Date): PropMarket[] {

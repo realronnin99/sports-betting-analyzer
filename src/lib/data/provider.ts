@@ -1,6 +1,6 @@
 import type { MarketKey } from "../market";
 import type { GameResult } from "../results";
-import type { GameDetail, LeagueId, PlayerGameLog, PropMarket } from "../types";
+import type { GameDetail, GameLines, LeagueId, PlayerGameLog, PropMarket } from "../types";
 
 export interface ProviderInfo {
   name: string;
@@ -49,6 +49,8 @@ export interface SportsDataProvider {
   usage?(): Promise<Usage[]>;
   /** Finished games on one sports day, for settling tracked bets. */
   results?(league: LeagueId, day: string): Promise<GameResult[]>;
+  /** A league's spreads and totals besides the main ones, by game id. */
+  gameLines?(league: LeagueId): Promise<Map<string, GameLines>>;
   /** When a league's player props were last downloaded. */
   propsUpdatedAt?(league: LeagueId): Promise<string>;
 }

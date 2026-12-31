@@ -34,7 +34,7 @@ export function ClosingCard({ bets }: { bets: Bet[] }) {
 
 export function Breakdown({ title, rows }: { title: string; rows: ReturnType<typeof groupSummaries> }) {
   return (
-    <div className="card overflow-x-auto">
+    <div role="region" aria-label={title} tabIndex={0} className="card overflow-x-auto">
       <table className="w-full">
         <thead><tr className="border-b border-line"><th scope="col" className="th">{title}</th><th scope="col" className="th text-right">Record</th><th scope="col" className="th text-right">Profit</th><th scope="col" className="th text-right">Return</th></tr></thead>
         <tbody>

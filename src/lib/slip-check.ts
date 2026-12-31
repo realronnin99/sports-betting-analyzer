@@ -2,11 +2,11 @@ import { matchup } from "./matchup";
 import { marketSide } from "./closing";
 import { consensus, gameMarket, propMarket, type TwoWay } from "./market";
 import { samePlayer, sameStat } from "./names";
-import { fairOver, lineOptions } from "./lines";
+import { fairOver, gameLineOptions, lineOptions, usualLine, type LineOption } from "./lines";
 import { americanToDecimal, expectedValue, removeVig } from "./odds";
 import { isGame, parsePropPick } from "./results";
 import { mean } from "./stats";
-import { BET_MARKETS, LEAGUE_IDS, type BetLeg, type GameDetail, type PropMarket } from "./types";
+import { BET_MARKETS, LEAGUE_IDS, type BetLeg, type Game, type GameDetail, type GameLines, type PropMarket } from "./types";
 
 /** What's needed to look up a pick's price. Never includes the stake. */
 export type CheckPick = Pick<BetLeg, "league" | "event" | "market" | "selection">;
@@ -48,34 +48,28 @@ export function readPicks(x: unknown): CheckPick[] | null {
   return picks.length === x.length ? picks : null;
 }
 
-function price(quotes: TwoWay[], side: "a" | "b", line: number, game: GameDetail["game"], pricesAt?: string, isSpread = false): PickPrice {
-  const same = quotes.filter((q) => (q.line ?? 0) === line);
+function price(quotes: TwoWay[], side: "a" | "b", game: Game, pricesAt?: string): PickPrice {
   if (!quotes.length) return { found: false, why: "price" };
-  if (!same.length) {
-    // Lines are stored as side A's, so flip a spread for the other team.
-    const usual = consensus(quotes)?.line;
-    return { found: false, why: "line", line: usual !== undefined && isSpread && side === "b" ? -usual : usual };
-  }
-  const fair = same.map((q) => removeVig(q.a, q.b));
+  const fair = quotes.map((q) => removeVig(q.a, q.b));
   return {
     found: true, gameId: game.id, event: matchup(game), startsAt: game.startsAt,
-    fair: mean(fair.map((f) => f[side])), books: same.length, margin: mean(fair.map((f) => f.margin / (1 + f.margin))),
-    quotes: same.map((q) => ({ book: q.bookName, odds: q[side] })).sort(payout),
+    fair: mean(fair.map((f) => f[side])), books: quotes.length, margin: mean(fair.map((f) => f.margin / (1 + f.margin))),
+    quotes: quotes.map((q) => ({ book: q.bookName, odds: q[side] })).sort(payout),
     ...(pricesAt ? { pricesAt } : {}),
   };
 }
 
 const payout = (x: Quote, y: Quote) => americanToDecimal(y.odds) - americanToDecimal(x.odds) || x.book.localeCompare(y.book);
 
-/** Props can be bought at other lines too, where a book may price just one side. */
-function priceProp(prop: PropMarket, side: "over" | "under", line: number, pricesAt?: string): PickPrice {
-  const listed = lineOptions(prop).find((o) => o.line === line)?.prices ?? [];
+/** Lines can be moved, and away from the main one a book may price just one side. `usual` is null when nothing is priced. */
+function priceLine(options: LineOption[], side: "over" | "under", line: number, usual: number | null, game: Game, pricesAt?: string): PickPrice {
+  const listed = options.find((o) => o.line === line)?.prices ?? [];
   const quotes = listed.flatMap((p): Quote[] => { const odds = p[side]; return odds === null ? [] : [{ book: p.book, odds }]; }).sort(payout);
-  if (!prop.odds.length) return { found: false, why: "price" };
-  if (!quotes.length) return { found: false, why: "line", line: consensus(propMarket(prop.odds))?.line };
+  if (!options.length) return { found: false, why: "price" };
+  if (!quotes.length) return { found: false, why: "line", ...(usual === null ? {} : { line: usual }) };
   const fair = fairOver(listed);
   return {
-    found: true, gameId: prop.game.id, event: matchup(prop.game), startsAt: prop.game.startsAt,
+    found: true, gameId: game.id, event: matchup(game), startsAt: game.startsAt,
     fair: fair && (side === "over" ? fair.over : 1 - fair.over), books: fair?.books ?? 0, margin: fair?.margin ?? null,
     quotes, ...(pricesAt ? { pricesAt } : {}),
   };
@@ -84,8 +78,8 @@ function priceProp(prop: PropMarket, side: "over" | "under", line: number, price
 const hasGame = (event: string) => event.split(/ (?:@|at|vs?\.?) /i).length === 2;
 const byStart = (x: { startsAt: string }, y: { startsAt: string }) => x.startsAt.localeCompare(y.startsAt);
 
-/** Finds a pick among today's prices. `propsAt` is when the props were downloaded. */
-export function pricePick(pick: CheckPick, games: GameDetail[], props: PropMarket[], now: number, propsAt?: string): PickPrice {
+/** Finds a pick among today's prices. `propsAt` is when the props were downloaded, and `lines` holds each game's other lines. */
+export function pricePick(pick: CheckPick, games: GameDetail[], props: PropMarket[], now: number, propsAt?: string, lines?: Map<string, GameLines>): PickPrice {
   const isNext = (g: GameDetail["game"]) => g.league === pick.league && Date.parse(g.startsAt) > now && (!hasGame(pick.event) || isGame(pick, { home: g.home.name, away: g.away.name }));
   if (pick.market === "Player prop") {
     const want = parsePropPick(pick.selection);
@@ -95,7 +89,7 @@ export function pricePick(pick: CheckPick, games: GameDetail[], props: PropMarke
     if (!found.length) return { found: false, why: "price" };
     if (new Set(found.map((p) => p.player.id)).size > 1) return { found: false, why: "wording" };
     // "250 or more" is the same bet as over 249.5.
-    return priceProp(found[0], want.over ? "over" : "under", want.atLeast ? want.line - 0.5 : want.line, propsAt);
+    return priceLine(lineOptions(found[0]), want.over ? "over" : "under", want.atLeast ? want.line - 0.5 : want.line, consensus(propMarket(found[0].odds))?.line ?? null, found[0].game, propsAt);
   }
   if (pick.market !== "Moneyline" && pick.market !== "Spread" && pick.market !== "Total") return { found: false, why: "wording" };
   // A team is enough to find its game, but "Over 47.5" isn't.
@@ -107,7 +101,13 @@ export function pricePick(pick: CheckPick, games: GameDetail[], props: PropMarke
   const detail = named[0];
   if (!detail) return { found: false, why: listed.length && hasGame(pick.event) ? "wording" : "game" };
   const place = marketSide(pick, detail.game)!;
-  return price(gameMarket(detail.odds, place.key), place.side, place.line, detail.game, detail.pricesAt, place.key === "spread");
+  if (place.key === "moneyline") return price(gameMarket(detail.odds, place.key), place.side, detail.game, detail.pricesAt);
+  // Lines are stored as the home side's, so flip a spread's for the other team.
+  const flip = (line: number) => (place.key === "spread" && place.side === "b" ? 0 - line : line);
+  const [main, more] = [gameMarket(detail.odds, place.key), lines?.get(detail.game.id)];
+  const usual = usualLine(detail.odds, place.key, more);
+  const isMain = main.some((q) => q.line === place.line);
+  return priceLine(gameLineOptions(detail.odds, place.key, more), place.side === "a" ? "over" : "under", place.line, usual === null ? null : flip(usual), detail.game, isMain ? detail.pricesAt : more?.at ?? detail.pricesAt);
 }
 
 export type Verdict = "better" | "typical" | "poor" | "suspicious";

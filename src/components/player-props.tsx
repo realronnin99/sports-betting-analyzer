@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Minus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { trackHref } from "@/lib/bet-link";
@@ -33,7 +33,7 @@ export function PlayerPropList({ rows, startsAt, isSimulated }: { rows: PropRow[
       <input type="search" aria-label="Search players" placeholder="Search players" className="field" value={query} autoComplete="off" autoCorrect="off" spellCheck={false} onChange={(e) => pick(setQuery)(e.target.value)} />
       {teams.length > 1 ? <Chips label="Team" all="Both teams" options={teams} value={team} onPick={pick(setTeam)} /> : null}
       <Chips label="Statistic" all="All props" options={stats} value={stat} onPick={pick(setStat)} />
-      <p className="mt-3 mb-3 text-sm text-muted">Best price on each side. Tap one to add it to your bets, or tap the prop&apos;s name to compare every sportsbook.</p>
+      <p className="mt-3 mb-3 text-sm text-muted">Tap plus or minus to move a line. Tap a price to add it to your bets, or the prop&apos;s name to compare every sportsbook.</p>
       <p role="status" className="sr-only">{q || team || stat ? `${players.length} ${players.length === 1 ? "player" : "players"} found` : ""}</p>
       <ul className="grid gap-3 lg:grid-cols-2 lg:items-start">
         {players.slice(0, limit).map((p) => {
@@ -67,21 +67,35 @@ export function PlayerPropList({ rows, startsAt, isSimulated }: { rows: PropRow[
 }
 
 function Row({ row, startsAt, isSimulated }: { row: PropRow; startsAt: string; isSimulated: boolean }) {
+  const lines = row.lines ?? [];
+  const [at, setAt] = useState(() => Math.max(0, lines.findIndex(([line]) => line === row.line)));
+  const chosen = lines[at];
+  const step = (by: 1 | -1, name: string, Icon: typeof Plus) => (
+    <button type="button" aria-label={`${name} ${row.player} ${row.stat.toLowerCase()} line`} disabled={!lines[at + by]} onClick={() => setAt(at + by)}
+      className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-line bg-raised transition hover:border-muted active:scale-95 disabled:cursor-default disabled:opacity-40"><Icon className="size-4" aria-hidden="true" /></button>
+  );
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_5.25rem_5.25rem] items-center gap-2 py-2.5">
-      <Link href={`/props/${encodeURIComponent(row.id)}`} className="relative flex min-h-11 items-center text-sm leading-snug hover:text-accent"><span className="min-w-0 break-words underline decoration-line underline-offset-4">{row.stat}</span><LinkHint /></Link>
-      {(["over", "under"] as const).map((side) => {
-        const best = row.best?.[side];
-        return best ? (
-          <Link key={side} href={trackHref({ league: row.league, event: row.matchup, market: "Player prop", selection: propSelection(row.player, side, best.line, row.stat), book: best.book, odds: best.odds, startsAt, fromSampleData: isSimulated })}
-            className="relative flex min-h-14 flex-col items-center justify-center rounded-lg border border-line px-1 py-1 text-center text-sm tabular-nums hover:border-muted">
-            <span className="text-xs text-muted"><span className="capitalize">{side}</span> <span className="text-ink">{best.line}</span></span>
-            <span className="font-semibold text-accent">{formatAmerican(best.odds)}</span>
-            <span className="max-w-full truncate text-[11px] text-muted">{best.book}</span>
-            <span className="sr-only">. Add to tracker</span><LinkHint />
-          </Link>
-        ) : <span key={side} className="text-center text-sm text-muted">–</span>;
-      })}
+    <li className="py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <Link href={`/props/${encodeURIComponent(row.id)}`} className="relative flex min-h-11 min-w-0 items-center text-sm leading-snug hover:text-accent"><span className="min-w-0 break-words underline decoration-line underline-offset-4">{row.stat}</span><LinkHint /></Link>
+        {chosen ? <div className="flex shrink-0 items-center">{step(-1, "Lower", Minus)}<strong role="status" className="w-14 text-center text-lg font-semibold tabular-nums">{chosen[0]}</strong>{step(1, "Raise", Plus)}</div> : null}
+      </div>
+      {chosen ? (
+        <div className="mt-1.5 grid grid-cols-2 gap-2">
+          {(["over", "under"] as const).map((side) => {
+            const [odds, book] = side === "over" ? [chosen[1], chosen[2]] : [chosen[3], chosen[4]];
+            return odds === null ? <span key={side} className="flex min-h-14 items-center justify-center rounded-lg border border-dashed border-line text-xs text-muted">No {side} at {chosen[0]}</span> : (
+              <Link key={side} href={trackHref({ league: row.league, event: row.matchup, market: "Player prop", selection: propSelection(row.player, side, chosen[0], row.stat), book, odds, startsAt, fromSampleData: isSimulated })}
+                className="relative flex min-h-14 flex-col items-center justify-center rounded-lg border border-line px-1 py-1 text-center text-sm tabular-nums hover:border-muted">
+                <span className="text-xs text-muted"><span className="capitalize">{side}</span> <span className="text-ink">{chosen[0]}</span></span>
+                <span className="font-semibold text-accent">{formatAmerican(odds)}</span>
+                <span className="max-w-full truncate text-[11px] text-muted">{book}</span>
+                <span className="sr-only">. Add to tracker</span><LinkHint />
+              </Link>
+            );
+          })}
+        </div>
+      ) : <p className="text-sm text-muted">No prices right now.</p>}
     </li>
   );
 }
