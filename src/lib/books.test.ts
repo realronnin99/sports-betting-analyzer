@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atMine, bookLabel, isMine, LIVE_BOOKS, mineFirst, readBooks, writeBooks } from "./books";
+import { atMine, bookLabel, isMine, LIVE_BOOKS, readBooks, writeBooks } from "./books";
 import { BOOK_NAMES } from "./data/live/odds-api";
 import { PROP_BOOKS } from "./data/live/props-api";
 import { bestPrice } from "./lines";
@@ -32,8 +32,7 @@ describe("my sportsbooks", () => {
     expect(names(["FanDuel", "ESPN BET"], ["espnbet"])).toEqual(["ESPN BET"]);
     expect(names(["FanDuel", "BetMGM"], ["espnbet"])).toEqual(["FanDuel", "BetMGM"]);
     expect(names(["FanDuel", "BetMGM"], [])).toEqual(["FanDuel", "BetMGM"]);
-    expect([bookLabel("FanDuel", ["espnbet"]), bookLabel("FanDuel", []), bookLabel("FanDuel", ["fanduel"])]).toEqual(["FanDuel (not yours)", "FanDuel", "FanDuel"]);
-    expect(mineFirst(["A", "B", "C"], ["c"], (x) => x)).toEqual(["C", "A", "B"]);
+    expect([bookLabel("FanDuel", ["espnbet"]), bookLabel("FanDuel", []), bookLabel("FanDuel", ["fanduel"])]).toEqual(["FanDuel (turned off)", "FanDuel", "FanDuel"]);
   });
   it("finds their best price on each side of a line", () => {
     const prices = [{ book: "FanDuel", over: 150, under: -110 }, { book: "Caesars", over: 120, under: null }];

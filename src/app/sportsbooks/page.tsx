@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "My sportsbooks" };
 export default function SportsbooksPage() {
   return (
     <>
-      <PageHeader title="My sportsbooks">Pick the ones you use, and best prices across the app will only count those. They sync with your bets if sync is on.</PageHeader>
+      <PageHeader title="My sportsbooks">Turn off any you don&apos;t want to see. Your choice syncs with your bets if sync is on.</PageHeader>
       <BookSettings books={listBooks()} />
     </>
   );

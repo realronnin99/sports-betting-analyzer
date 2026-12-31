@@ -2,7 +2,7 @@
 
 import { Camera, Scale, TrendingUp } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createStore, notify, subscribe } from "@/lib/bet-store";
 import { APP_NAME } from "@/lib/brand";
@@ -34,8 +34,6 @@ function Question() {
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const [refused, setRefused] = useState(false);
-  const path = usePathname();
-  const router = useRouter();
   useEffect(() => {
     if (!dialog.current?.open) dialog.current?.showModal();
     heading.current?.focus();
@@ -67,7 +65,7 @@ function Question() {
             <h3 id="age-question" className="font-semibold">Are you 21 or older?</h3>
             <div role="group" aria-labelledby="age-question" className="mt-3 grid grid-cols-2 gap-3">
               <button type="button" className="btn" onClick={() => setRefused(true)}>No</button>
-              <button type="button" className="btn btn-primary" onClick={() => { confirmed = true; ageStore.write(true); notify(); if (path === "/" && !location.search) router.push("/start"); }}>Yes, I am</button>
+              <button type="button" className="btn btn-primary" onClick={() => { confirmed = true; ageStore.write(true); notify(); }}>Yes, I am</button>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-muted">By continuing you agree to the <Link href="/terms" className="text-ink underline underline-offset-2">Terms</Link> and <Link href="/privacy" className="text-ink underline underline-offset-2">Privacy policy</Link>.</p>
           </div>

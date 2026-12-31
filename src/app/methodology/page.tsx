@@ -39,7 +39,7 @@ export default function MethodologyPage() {
         <p>Prices are checked about once a day, so moves in between aren&apos;t shown. Fights are checked on Wednesdays, Fridays and Saturdays, the WNBA on days with a game, and a sport with no games in the next five days once a week. Prices more than a day old say when they&apos;re from. An arrow says what changed. It doesn&apos;t say who will win.</p>
       </Block>
       <Block title="My sportsbooks">
-        <p>If you pick the sportsbooks you use, best prices only count those. When none of yours has a price, the best one elsewhere shows as &ldquo;not yours&rdquo;. Fair chances still average every sportsbook, because more prices make a better estimate.</p>
+        <p>Every sportsbook is on until you turn one off. The ones you turn off are hidden and don&apos;t count toward best prices. When none of the others has a price, a hidden one can still show, marked &ldquo;turned off&rdquo;. Fair chances always average every sportsbook, because more prices make a better estimate.</p>
       </Block>
       <Block title="Slip Check">
         <p>Each pick is compared with every listed sportsbook at the same line. A bet&apos;s average cost is the gap between its odds and the fair price. &ldquo;Normal&rdquo; means it costs no more than about 6.5% per pick, close to a standard −110 bet.</p>
