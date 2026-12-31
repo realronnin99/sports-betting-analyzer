@@ -1,3 +1,4 @@
+import { schoolOf } from "./team-colors";
 import { normalize } from "./team-names";
 import { LEAGUE_IDS, type LeagueId } from "./types";
 
@@ -18,7 +19,7 @@ export const MAX_FOLLOWS = 60;
 
 /** Following a school covers both its football and basketball teams. */
 export const teamKey = ({ league, abbr }: TeamRef): string =>
-  league === "ncaaf" || league === "ncaab" ? `ncaa ${normalize(abbr)}` : `${league} ${abbr}`;
+  league === "ncaaf" || league === "ncaab" ? `ncaa ${schoolOf(abbr) ?? normalize(abbr)}` : `${league} ${abbr}`;
 
 const isTeamRef = (x: unknown): x is TeamRef => {
   const t = x as TeamRef | null;

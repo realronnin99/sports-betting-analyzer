@@ -14,10 +14,15 @@ export const PROP_BOOKS: Record<string, string> = {
   fanduel: "FanDuel",
   betmgm: "BetMGM",
   caesars: "Caesars",
-  espnbet: "ESPN BET",
+  thescorebet: "theScore Bet",
+  espnbet: "theScore Bet",
   fanatics: "Fanatics",
   betrivers: "BetRivers",
+  bet365: "bet365",
 };
+/** ESPN BET became theScore Bet, and the feed may use either id for it, or both. */
+const BOOK_IDS = Object.keys(PROP_BOOKS).filter((id) => id !== "espnbet");
+const at = (books: Json, id: string): Json => obj(books[id] ?? (id === "thescorebet" ? books.espnbet : undefined));
 
 /** Clearer labels than the generated ones, most popular first. Other statistics still appear, after these. */
 const LABELS: Record<string, string> = {
@@ -122,8 +127,8 @@ const gameSide = (odds: Json[], type: "sp" | "ou" | "ml", side: string) =>
 
 function winPrices(odds: Json[]): [string, number, number][] {
   const [home, away] = [gameSide(odds, "ml", "home"), gameSide(odds, "ml", "away")];
-  return Object.keys(PROP_BOOKS).flatMap((book): [string, number, number][] => {
-    const [a, b] = [obj(home[book]), obj(away[book])];
+  return BOOK_IDS.flatMap((book): [string, number, number][] => {
+    const [a, b] = [at(home, book), at(away, book)];
     const [pa, pb] = [number(a.odds), number(b.odds)];
     return a.available !== false && b.available !== false && isValidAmerican(pa) && isValidAmerican(pb) ? [[book, pa, pb]] : [];
   });
@@ -133,8 +138,8 @@ function winPrices(odds: Json[]): [string, number, number][] {
 function gameLines(odds: Json[], type: "sp" | "ou"): Alts[] {
   const sideOf = (id: string) => gameSide(odds, type, id);
   const [first, second] = type === "sp" ? [sideOf("home"), sideOf("away")] : [sideOf("over"), sideOf("under")];
-  return Object.keys(PROP_BOOKS).flatMap((book): Alts[] => {
-    const [a, b] = [obj(first[book]), obj(second[book])];
+  return BOOK_IDS.flatMap((book): Alts[] => {
+    const [a, b] = [at(first, book), at(second, book)];
     const main = number(type === "sp" ? a.spread : a.overUnder);
     const other = type === "sp" ? -number(b.spread) : number(b.overUnder);
     const [pa, pb] = [number(a.odds), number(b.odds)];
@@ -179,8 +184,8 @@ export function mapProps(data: unknown[], now: Date): PropsSnapshot {
     let used = false;
     for (const { over, under, playerId, stat } of sides.values()) {
       if (!over || !under) continue;
-      const quotes = Object.keys(PROP_BOOKS).flatMap((book): Quote[] => {
-        const [a, b] = [obj(over[book]), obj(under[book])];
+      const quotes = BOOK_IDS.flatMap((book): Quote[] => {
+        const [a, b] = [at(over, book), at(under, book)];
         const [line, other, pa, pb] = [number(a.overUnder), number(b.overUnder), number(a.odds), number(b.odds)];
         // Both sides must be open at the same line to be one market.
         if (a.available === false || b.available === false || !Number.isFinite(line) || line !== other) return [];
@@ -188,7 +193,7 @@ export function mapProps(data: unknown[], now: Date): PropsSnapshot {
       });
       if (!quotes.length) continue;
       const alts = quotes.flatMap(([book, line]): Alts[] => {
-        const lines = otherLines(obj(over[book]), obj(under[book]), line);
+        const lines = otherLines(at(over, book), at(under, book), line);
         return lines.length ? [[book, lines]] : [];
       });
       const player = obj(obj(e.players)[playerId]);

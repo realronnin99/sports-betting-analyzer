@@ -25,7 +25,7 @@ export interface SlipResult {
 
 const BOOKS: [RegExp, string][] = [
   [/draft\s?kings|\bDK\d{8,}/i, "DraftKings"], [/fan\s?duel/i, "FanDuel"], [/bet\s?mgm/i, "BetMGM"], [/caesars/i, "Caesars"],
-  [/espn\s?bet/i, "ESPN BET"], [/fanatics/i, "Fanatics"], [/bet\s?rivers/i, "BetRivers"], [/bet365/i, "bet365"], [/hard rock/i, "Hard Rock Bet"], [/\btailgate\b/i, "Tailgate"],
+  [/espn\s?bet|the\s?score\s?bet/i, "theScore Bet"], [/fanatics/i, "Fanatics"], [/bet\s?rivers/i, "BetRivers"], [/bet365/i, "bet365"], [/hard rock/i, "Hard Rock Bet"], [/\btailgate\b/i, "Tailgate"],
 ];
 const LEAGUE_WORDS: [RegExp, LeagueId][] = [
   [/\b(ncaaf|cfb|college football|ncaa football)\b/i, "ncaaf"], [/\b(ncaab|ncaam|cbb|college basketball|ncaa basketball)\b/i, "ncaab"],
@@ -43,7 +43,7 @@ const NOISE = [
   /^((all|open|live|settled|won|lost)( |$)){2,}/i,
   /\b(wager|stake|risk|payout|to pay|to win|paid|returns?|cash(ed)? ?out|bet id|placed|bonus bet|free bet|my bets|bet slip|receipt|share|profit boost|final score|responsibly|gambl)/i,
   /\bDK\d{6,}/i, /\$\s?\d/, /^ufc\b/i, /^(nfl|w?nba|mlb|nhl|ufc|mma|ncaa\w?|cfb|cbb|college (foot|basket)ball)$/i,
-  /^(draft\s?kings|fan\s?duel|bet\s?mgm|caesars|espn\s?bet|fanatics)( sportsbook)?$/i,
+  /^(draft\s?kings|fan\s?duel|bet\s?mgm|caesars|espn\s?bet|the\s?score\s?bet|bet\s?rivers|bet365|fanatics)( sportsbook)?$/i,
   /^(straight|single|sgpx?|same game parlay)\b/i, /\bparlay\b/i, /^\d+ (picks?|legs?)\b/i,
   // Dates, times and bare numbers such as scores
   /\b\d{1,2}:\d{2}\b/, /^(mon|tue|wed|thu|fri|sat|sun|today|tomorrow)\w*\b.*\d/i, /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d/i, /^[\d\s.:/-]+$/,

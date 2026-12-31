@@ -102,9 +102,10 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
         {fight ? null : <div className="mt-3 flex flex-wrap gap-2"><FollowButton team={teamRef(away)} name={away.name} label={away.abbr} /><FollowButton team={teamRef(home)} name={home.name} label={home.abbr} /></div>}
         {market.moneyline ? (
           <div className="card mt-4 p-4" style={matchupTint(awayColors, homeColors)}>
-            <div className="mb-2 flex items-end justify-between gap-3 text-sm"><span><strong className="block text-2xl font-semibold tabular-nums">{pct(1 - market.moneyline.a)}</strong>{away.abbr}</span><span className="text-xs text-muted">Market win chance</span><span className="text-right"><strong className="block text-2xl font-semibold tabular-nums">{pct(market.moneyline.a)}</strong>{home.abbr}</span></div>
+            <div className="mb-2 flex items-end justify-between gap-3 text-sm"><span><strong className="block text-2xl font-semibold tabular-nums">{pct(1 - market.moneyline.a)}</strong>{away.abbr}</span><span className="text-center text-xs text-muted">Chance to win</span><span className="text-right"><strong className="block text-2xl font-semibold tabular-nums">{pct(market.moneyline.a)}</strong>{home.abbr}</span></div>
             <WinBar away={{ name: away.name, colors: awayColors }} home={{ name: home.name, colors: homeColors }} homeChance={market.moneyline.a} />
-            {gainer ? <p className="mt-3 text-sm text-muted">Prices moved toward <strong className="text-ink">{gainer.abbr}</strong> since the last check, from {pct(gainer.was)} to {pct(gainer.now)}.</p> : null}
+            <p className="mt-3 text-xs text-muted">{fight ? "Worked out from sportsbooks' prices to win." : "Winning the game outright, not covering the spread. Worked out from sportsbooks' prices."}</p>
+            {gainer ? <p className="mt-2 text-sm text-muted">Prices moved toward <strong className="text-ink">{gainer.abbr}</strong> since the last check, from {pct(gainer.was)} to {pct(gainer.now)}.</p> : null}
           </div>
         ) : null}
       </header>

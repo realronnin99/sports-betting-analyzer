@@ -11,20 +11,26 @@ import { Empty, Loading } from "./ui";
 export interface PickerTeam extends TeamRef {
   name: string;
   colors: TeamColors | null;
+  /** Left out until someone searches or asks for the full list. */
+  isExtra?: boolean;
 }
 
 export function TeamPicker({ groups }: { groups: { label: string; note?: string; teams: PickerTeam[] }[] }) {
   const follows = useFollows();
   const [query, setQuery] = useState("");
+  const [isFull, setFull] = useState(false);
   const [error, setError] = useState("");
   if (!follows) return <Loading />;
   const followed = new Set(follows.map(teamKey));
   const q = query.trim().toLowerCase();
-  // Schools only appear while they have games coming up, so keep followed ones reachable.
+  // Anything followed that isn't in the lists, so it can still be turned off.
   const listed = new Set(groups.flatMap((g) => g.teams.map(teamKey)));
   const away = follows.filter((t) => !listed.has(teamKey(t))).map((t): PickerTeam => ({ ...t, name: t.abbr, colors: null }));
-  const shown = [...(away.length ? [{ label: "Following, no games listed", note: undefined, teams: away }] : []), ...groups]
-    .map((g) => ({ ...g, teams: g.teams.filter((t) => !q || `${g.label} ${t.abbr} ${t.name}`.toLowerCase().includes(q)) }))
+  const shown = [...(away.length ? [{ label: "Also following", note: undefined, teams: away }] : []), ...groups]
+    .map((g) => {
+      const teams = g.teams.filter((t) => (q ? `${g.label} ${t.abbr} ${t.name}`.toLowerCase().includes(q) : isFull || !t.isExtra || followed.has(teamKey(t))));
+      return { ...g, teams, hidden: q ? 0 : g.teams.length - teams.length, total: g.teams.length };
+    })
     .filter((g) => g.teams.length);
   const toggle = (team: PickerTeam) => {
     const isOn = followed.has(teamKey(team));
@@ -32,7 +38,7 @@ export function TeamPicker({ groups }: { groups: { label: string; note?: string;
   };
   return (
     <>
-      <input type="search" aria-label="Search teams" placeholder="Search teams" className="field" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input type="search" aria-label="Search teams" placeholder="Search teams, like Penn State" className="field" value={query} onChange={(e) => setQuery(e.target.value)} />
       <p role="status" className="mt-3 text-sm text-muted">{follows.length ? `Following ${follows.length} ${follows.length === 1 ? "team" : "teams"}` : "Not following any teams yet"}</p>
       {error ? <p role="alert" className="mt-2 text-sm text-loss">{error}</p> : null}
       {shown.length ? shown.map((g) => (
@@ -54,8 +60,9 @@ export function TeamPicker({ groups }: { groups: { label: string; note?: string;
               );
             })}
           </ul>
+          {g.hidden ? <button type="button" className="btn mt-3 w-full" onClick={() => setFull(true)}>Show all {g.total} schools</button> : null}
         </section>
-      )) : <div className="mt-6"><Empty title="No teams match">Try a team name or abbreviation. Schools appear while they have games coming up.</Empty></div>}
+      )) : <div className="mt-6"><Empty title="No teams match">Try a team name or abbreviation.</Empty></div>}
     </>
   );
 }
