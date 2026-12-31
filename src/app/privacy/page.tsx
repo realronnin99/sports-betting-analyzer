@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         <ul>
           <li><strong>Slip Check</strong> sends the picks you&apos;re checking so their prices can be looked up. Your stake isn&apos;t sent, and the picks aren&apos;t stored.</li>
           <li><strong>Results and prices</strong> for your tracked bets are found by asking for a whole league or day. Your bets aren&apos;t sent for this.</li>
-          <li><strong>Sync</strong>, if you turn it on, stores a copy of your bets, limit, teams, friends and record key. It&apos;s encrypted on your device with your sync code, so we can&apos;t read it.</li>
+          <li><strong>Sync</strong>, if you turn it on, stores a copy of your bets, limit, teams, sportsbooks, friends and record key. It&apos;s encrypted on your device with your sync code, so we can&apos;t read it.</li>
           <li><strong>A proven record</strong>, if you start one, stores the name you type, each pick you lock, its odds, and when you locked it. Anyone with the link can see these. Stakes are never sent.</li>
           <li><strong>Friends&apos; picks</strong> asks for the records you follow each time you open it. Your friends aren&apos;t told, and unless you turn on alerts, we don&apos;t store who you follow.</li>
           <li><strong>Alerts</strong>, if you turn them on, store the address your browser gives us for notifications, your open picks with their games, the records you follow and, for reminders to lock picks, which record is yours. Stakes, odds and sportsbooks aren&apos;t sent. Alerts reach you through your browser maker&apos;s notification service, such as Apple&apos;s or Google&apos;s, and are encrypted on the way.</li>
@@ -29,7 +29,7 @@ export default function PrivacyPage() {
       <LegalBlock title="Visitor information">
         <p>Like any website, our host receives your internet address and basic browser details when you visit, and may keep them in its logs for a time.</p>
         <p>To stop abuse, sync, proven records and alerts count requests using a scrambled form of your internet address. Those counts are deleted within a day.</p>
-        <p>If you pick your sportsbooks, one cookie remembers them on your device, so prices load with yours first. We don&apos;t store them or use any other cookies. We don&apos;t run ads, use analytics, or sell or rent anyone&apos;s information.</p>
+        <p>If you pick your sportsbooks, one cookie remembers them on your device, so prices load with yours first. We don&apos;t store them unless you turn on sync, and we don&apos;t use any other cookies. We don&apos;t run ads, use analytics, or sell or rent anyone&apos;s information.</p>
       </LegalBlock>
       <LegalBlock title="Companies that help run the app">
         <p>Vercel hosts the app, and Upstash holds synced copies, proven records and what alerts need. Odds and results come from The Odds API and SportsGameOdds, which don&apos;t receive any information about you from us.</p>

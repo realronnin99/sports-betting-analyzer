@@ -4,7 +4,7 @@ import { APP_NAME } from "@/lib/brand";
 import { BookOpen, Calculator, CalendarDays, Layers, Landmark, LayoutDashboard, Menu, Scale, ShieldCheck, Sparkles, Star, UserRound, UsersRound, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Logo } from "./logo";
 import { LinkHint } from "./link-hint";
 
@@ -109,6 +109,13 @@ function MoreMenu({ path }: { path: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const isHere = MORE.some((i) => !i.href.includes("?") && isActive(path, i.href));
   const close = () => dialog.current?.close();
+  useEffect(() => {
+    // Turning a small tablet hides this bar. A menu left open inside it would be invisible yet still block every tap.
+    const wide = matchMedia("(min-width: 48rem)");
+    const onTurn = () => { if (wide.matches) dialog.current?.close(); };
+    wide.addEventListener("change", onTurn);
+    return () => wide.removeEventListener("change", onTurn);
+  }, []);
   return (
     <>
       <button type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}

@@ -3,6 +3,7 @@ import { atMine, bookLabel, isMine, LIVE_BOOKS, mineFirst, readBooks, writeBooks
 import { BOOK_NAMES } from "./data/live/odds-api";
 import { PROP_BOOKS } from "./data/live/props-api";
 import { bestPrice } from "./lines";
+import { mergeDocs, readDoc } from "./sync-doc";
 import { toPropRow } from "./prop-row";
 import type { BookOdds, GameDetail, PropMarket } from "./types";
 import { scanValue } from "./value";
@@ -17,6 +18,14 @@ describe("my sportsbooks", () => {
     expect(writeBooks(["ESPN BET", "DraftKings", "DraftKings"])).toBe("espnbet.draftkings");
     expect(readBooks("espnbet.draftkings")).toEqual(["espnbet", "draftkings"]);
     for (const x of [undefined, "", "...", "<b>.A B"]) expect(readBooks(x)).toEqual([]);
+  });
+  it("shares the latest choice between devices, and copies from before it was shared", () => {
+    const pick = (books: string[], hour: number) => readDoc({ books: { books, updatedAt: `2027-01-01T0${hour}:00:00Z` } });
+    expect(mergeDocs(pick(["fanduel"], 1), pick(["caesars"], 2)).books?.books).toEqual(["caesars"]);
+    // Going back to every sportsbook is a choice too.
+    expect(mergeDocs(pick([], 3), pick(["caesars"], 2)).books?.books).toEqual([]);
+    expect(mergeDocs(readDoc({}), pick(["caesars"], 2)).books?.books).toEqual(["caesars"]);
+    for (const books of [{ books: ["<b>"], updatedAt: "2027-01-01T00:00:00Z" }, { books: ["fanduel"], updatedAt: "x" }, { books: "fanduel" }]) expect(readDoc({ books }).books).toBeNull();
   });
   it("counts theirs, or everyone's when none is picked or listed", () => {
     expect(isMine("ESPNBet", ["espnbet"])).toBe(true);

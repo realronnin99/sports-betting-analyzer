@@ -1,4 +1,5 @@
 import { isBet } from "./bets";
+import { isBookChoice, type BookChoice } from "./books";
 import { isFollows, type Follows } from "./follows";
 import { isFriends, type Friends } from "./friends";
 import { isLimit, type SpendingLimit } from "./limits";
@@ -14,6 +15,7 @@ export interface SyncDoc {
   follows: Follows | null;
   record: MyRecord | null;
   friends: Friends | null;
+  books: BookChoice | null;
 }
 
 /** Validates data from storage, another device or a server. */
@@ -26,6 +28,7 @@ export function readDoc(x: unknown): SyncDoc {
     follows: isFollows(d.follows) ? d.follows : null,
     record: isMyRecord(d.record) ? d.record : null,
     friends: isFriends(d.friends) ? d.friends : null,
+    books: isBookChoice(d.books) ? d.books : null,
   };
 }
 
@@ -73,5 +76,6 @@ export function mergeDocs(a: SyncDoc, b: SyncDoc): SyncDoc {
     follows: newest(a.follows, b.follows),
     record: newest(a.record, b.record),
     friends: newest(a.friends, b.friends),
+    books: newest(a.books, b.books),
   };
 }
