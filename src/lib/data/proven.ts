@@ -45,7 +45,8 @@ export async function loadProven(id: string, now: number): Promise<ProvenRecord 
   return { name: stored.record.name, createdAt: stored.record.createdAt, picks };
 }
 
-type Outcome = { pick: Bet } | { error: string; status: number };
+/** `lockedBy` is the owner's name, and set only when the pick is new. */
+type Outcome = { pick: Bet; lockedBy?: string } | { error: string; status: number };
 const GONE = { error: "This record no longer exists.", status: 404 };
 const NOT_YOURS = { error: "This record belongs to someone else.", status: 403 };
 
@@ -60,7 +61,7 @@ export async function addProven(id: string, key: string, request: LockRequest, n
     if (known) return { pick: known };
     const pick = lockPick(stored.record, request, price, Date.now());
     if (typeof pick === "string") return { error: pick, status: 422 };
-    if (await write(id, stored.version, { ...stored.record, picks: [pick, ...stored.record.picks] })) return { pick };
+    if (await write(id, stored.version, { ...stored.record, picks: [pick, ...stored.record.picks] })) return { pick, lockedBy: stored.record.name };
     stored = await read(id);
   }
   return stored ? { error: "Couldn't lock it just now. Try again.", status: 409 } : GONE;

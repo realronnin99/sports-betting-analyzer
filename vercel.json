@@ -36,6 +36,18 @@
     {
       "path": "/api/picks",
       "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/alerts/send",
+      "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/alerts/send",
+      "schedule": "0 16 * * *"
+    },
+    {
+      "path": "/api/alerts/send",
+      "schedule": "0 19 * * *"
     }
   ]
 }

@@ -45,6 +45,23 @@ describe("checking a slip", () => {
     expect(reportSlip([oneSided], -210)).toMatchObject({ fair: null, verdict: null });
     expect(at("Joe Burrow Under 229.5 Passing Yards")).toEqual({ found: false, why: "line", line: 249.5 });
   });
+  it("prices a game's other lines, from either team's side", () => {
+    const lines = new Map([["g1", { spread: [{ bookName: "A", lines: [[-7.5, 190, -240], [-3, 500, -900]] as [number, number, number][] }], total: [{ bookName: "A", lines: [[40.5, -300, null]] as [number, number, null][] }], at: "2026-12-30T18:00:00Z" }]]);
+    const at = (market: "Spread" | "Total", selection: string) => pricePick(pick({ market, selection }), games, [], now, undefined, lines);
+    expect(at("Spread", "CIN -7.5")).toMatchObject({ found: true, quotes: [{ book: "A", odds: 190 }], pricesAt: "2026-12-30T18:00:00Z" });
+    expect(at("Spread", "BAL +7.5")).toMatchObject({ found: true, quotes: [{ book: "A", odds: -240 }] });
+    // The main feed's own price wins at its line.
+    expect(at("Spread", "CIN -3")).toMatchObject({ books: 2, quotes: [{ book: "A", odds: -110 }, { book: "B", odds: -110 }], pricesAt: "2026-12-30T11:00:00Z" });
+    expect(at("Total", "Over 40.5")).toMatchObject({ found: true, fair: null });
+    expect(at("Spread", "BAL +9.5")).toEqual({ found: false, why: "line", line: 3 });
+  });
+  it("uses the other feed when the main one left spreads out", () => {
+    const bare = games.map((g) => ({ ...g, odds: g.odds.map(({ bookId, bookName, moneyline }) => ({ bookId, bookName, moneyline })) }));
+    const lines = new Map([["g1", { spread: [{ bookName: "A", lines: [[-3.5, -110, -110], [-7.5, 190, -240]] as [number, number, number][] }], total: [] }]]);
+    const at = (selection: string) => pricePick(pick({ market: "Spread", selection }), bare, [], now, undefined, lines);
+    expect(at("CIN -7.5")).toMatchObject({ found: true, quotes: [{ book: "A", odds: 190 }] });
+    expect(at("BAL +9.5")).toEqual({ found: false, why: "line", line: 3.5 });
+  });
   it("won't price started games, parts of games or unknown teams", () => {
     expect(check({}, Date.parse(game.startsAt) + 1)).toEqual({ found: false, why: "game" });
     expect(check({ selection: "CIN -0.5 (1st Half)", market: "Spread" })).toEqual({ found: false, why: "wording" });

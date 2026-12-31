@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { tellFollowers } from "@/lib/data/alerts";
 import { addProven, canProve, createProven, loadProven, removeProven } from "@/lib/data/proven";
 import { addressOf, readJson } from "@/lib/data/guard";
 import { isTooFast, isTooManyNew } from "@/lib/data/sync-storage";
@@ -35,7 +37,10 @@ export const PUT = (request: Request) => handle(request, async (id, key, body) =
   const lock = readLock(body);
   if (!isRecordId(id) || !lock) return fail("Bad request", 400);
   const result = await addProven(id, key, lock, Date.now());
-  return "error" in result ? fail(result.error, result.status) : reply(result);
+  if ("error" in result) return fail(result.error, result.status);
+  const { pick, lockedBy } = result;
+  if (lockedBy) after(() => tellFollowers(id, lockedBy, pick));
+  return reply({ pick });
 });
 
 export const DELETE = (request: Request) => handle(request, async (id, key) => {

@@ -1,7 +1,7 @@
 import { LEAGUES } from "../../leagues";
 import { decimalToAmerican } from "../../odds";
 import { countSplit, normalCdf, normalSplit } from "../../stats";
-import { LEAGUE_IDS, type BookOdds, type GameDetail, type LeagueId, type PlayerGameLog, type PropMarket, type StatKind, type Team, type TeamGameLog } from "../../types";
+import { LEAGUE_IDS, type BookOdds, type GameDetail, GameLines, LineAlts, type LeagueId, type PlayerGameLog, type PropMarket, type StatKind, type Team, type TeamGameLog } from "../../types";
 import type { SportsDataProvider } from "../provider";
 import { BOOKS, FIRST_NAMES, LAST_NAMES, ROSTER, SIM, TEAMS, type PropSpec } from "./config";
 import { seeded, type Random } from "./random";
@@ -109,6 +109,23 @@ function gameOdds(id: string, league: LeagueId, home: Team, away: Team): BookOdd
   });
 }
 
+/** Two books at lines around the main one, the second pricing one side only, as real ones often do. */
+function otherGameLines({ game: { league, home, away }, odds }: GameDetail): GameLines {
+  const { avgScore, marginSd, totalSd } = LEAGUES[league];
+  const [h, a] = [expected(home, away, true), expected(away, home, false)];
+  const around = (main: number, chanceAt: (line: number) => number, b: number): LineAlts["lines"] => [-3, -2, -1, 1, 2, 3].flatMap((n): LineAlts["lines"] => {
+    const line = main + n;
+    const p = chanceAt(line);
+    return p > 0.04 && p < 0.94 && (avgScore >= 10 || Math.abs(n) < 3) ? [[line, price(p), b ? null : price(1 - p)]] : [];
+  });
+  const share = (s: { over: number; under: number }) => s.over / (s.over + s.under);
+  const books = odds.slice(0, 2);
+  return {
+    spread: books.flatMap((o, b) => (o.spread ? [{ bookName: o.bookName, lines: around(o.spread.homeLine, (l) => share(normalSplit(h - a, marginSd, -l)), b) }] : [])),
+    total: books.flatMap((o, b) => (o.total ? [{ bookName: o.bookName, lines: around(o.total.line, (l) => share(normalSplit(h + a, totalSd, l)), b) }] : [])),
+  };
+}
+
 function buildGames(league: LeagueId, now: Date): GameDetail[] {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const teams = teamsOf(league);
@@ -207,6 +224,7 @@ export function createSampleProvider(clock: () => Date = () => new Date()): Spor
     info: { name: "Sample data", isSimulated: true, hasProps: true },
     listGames: async (league) => games(league),
     getGame: async (id) => games().find((g) => g.game.id === id) ?? null,
+    gameLines: async (league) => new Map(league === "mma" ? [] : games(league).map((g) => [g.game.id, otherGameLines(g)] as const)),
     listProps: async (filter) => props(filter),
     getProp: async (id) => props().find((p) => p.id === id) ?? null,
   };

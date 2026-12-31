@@ -1,5 +1,6 @@
 import { matchup } from "./matchup";
 import type { TeamColors } from "./color";
+import { bestPrice, lineOptions } from "./lines";
 import { bestBooks, consensus, propMarket } from "./market";
 import { hitRate, projectProp } from "./model/prop";
 import type { ProbabilityEstimate } from "./model/game";
@@ -23,6 +24,22 @@ export interface PropRow {
   /** Most favorable line and price on each side. */
   best: { over: BestPrice; under: BestPrice } | null;
   last10: { overs: number; decided: number } | null;
+  /** Lines around the usual one, lowest first, with the best price on each side. */
+  lines?: RowLine[];
+}
+
+/** [line, best over price, its book, best under price, its book] */
+export type RowLine = [number, number | null, string, number | null, string];
+/** Enough to move a line in a list without sending every price. */
+const NEARBY = 5;
+
+function nearbyLines(p: PropMarket, usual: number): RowLine[] {
+  const options = lineOptions(p);
+  const at = options.findIndex((o) => o.line === usual);
+  return options.slice(Math.max(0, at - NEARBY), at + NEARBY + 1).map(({ line, prices }): RowLine => {
+    const [over, under] = [bestPrice(prices, "over"), bestPrice(prices, "under")];
+    return [line, over?.odds ?? null, over?.book ?? "", under?.odds ?? null, under?.book ?? ""];
+  });
 }
 
 export interface BestPrice {
@@ -31,7 +48,7 @@ export interface BestPrice {
   odds: number;
 }
 
-export function toPropRow(p: PropMarket): PropRow {
+export function toPropRow(p: PropMarket, withLines = false): PropRow {
   const quotes = propMarket(p.odds);
   const market = consensus(quotes);
   const pick = (side: "a" | "b"): BestPrice => {
@@ -56,5 +73,6 @@ export function toPropRow(p: PropMarket): PropRow {
     modelOver: projection && line !== null ? projection.over(line) : null,
     best: quotes.length ? { over: pick("a"), under: pick("b") } : null,
     last10: recent && { overs: recent.overs, decided: recent.games - recent.pushes },
+    ...(withLines && line !== null ? { lines: nearbyLines(p, line) } : {}),
   };
 }

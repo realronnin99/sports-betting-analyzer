@@ -69,7 +69,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
 
       {line !== undefined && lines.length > 1 ? (
         <Section title="Move the line" note="Tap plus or minus to see what books pay at each number. Tap a price to add it to your bets.">
-          <LinePicker options={lines} usual={line} player={player.name} stat={stat} recent={log.slice(0, 10).map((g) => g.value)} league={game.league} event={versus} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />
+          <LinePicker options={lines} usual={line} subject={{ kind: "prop", player: player.name, stat }} recent={log.slice(0, 10).map((g) => g.value)} league={game.league} event={versus} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />
         </Section>
       ) : null}
 

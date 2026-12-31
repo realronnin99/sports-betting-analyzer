@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import { GeistSans } from "geist/font/sans";
 import { Suspense } from "react";
+import { AlertAgent } from "@/components/alerts-card";
 import { AutoUpdate } from "@/components/auto-update";
 import { DataStatus } from "@/components/data-status";
 import { FeedbackLink } from "@/components/feedback-link";
@@ -46,6 +47,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Suspense>
         <Suspense fallback={null}><AgeGate /></Suspense>
         <SyncAgent />
+        <AlertAgent />
         <WinToast />
         <Suspense fallback={null}><AutoUpdate /></Suspense>
         <div className="md:pl-20 lg:pl-56">

@@ -1,5 +1,5 @@
 import { isValidAmerican } from "../../odds";
-import type { Game, LeagueId, PropAlts, PropBookOdds, StatKind } from "../../types";
+import type { Game, GameLines, LeagueId, LineAlts, PropBookOdds, StatKind } from "../../types";
 
 /**
  * Maps SportsGameOdds (v2) events into a compact form that is cheap to cache.
@@ -54,7 +54,7 @@ export const statKind = (statId: string): StatKind => (/yards/i.test(statId) ? "
 /** [book id, line, over price, under price] */
 type Quote = [string, number, number, number];
 /** [book id, its other lines] */
-type Alts = [string, PropAlts["lines"]];
+type Alts = [string, LineAlts["lines"]];
 export interface CompactProp {
   event: number;
   playerId: string;
@@ -70,6 +70,9 @@ export interface CompactEvent {
   startsAt: string;
   home: string;
   away: string;
+  /** The game's own spreads and totals. */
+  spread?: Alts[];
+  total?: Alts[];
 }
 export interface PropsSnapshot {
   fetchedAt: string;
@@ -93,19 +96,37 @@ export function nameFromId(id: string) {
 const MAX_ALTS = 12;
 
 /** A book's lines besides its main one, closest to the main line first. */
-function otherLines(over: Json, under: Json, main: number): PropAlts["lines"] {
-  const lines = new Map<number, [number, number | null, number | null]>();
+function otherLines(over: Json, under: Json, main: number, isSpread = false): LineAlts["lines"] {
+  const lines = new Map<number, LineAlts["lines"][number]>();
   for (const [side, book] of [[1, over], [2, under]] as const) {
     for (const raw of Array.isArray(book.altLines) ? book.altLines : []) {
       const alt = obj(raw);
-      const [line, odds] = [number(alt.overUnder), number(alt.odds)];
-      if (alt.available === false || !(line > 0) || line === main || !isValidAmerican(odds)) continue;
+      // Away spreads are the home spread turned around. Adding 0 keeps "minus zero" out.
+      const line = isSpread ? number(alt.spread) * (side === 1 ? 1 : -1) + 0 : number(alt.overUnder);
+      const odds = number(alt.odds);
+      if (alt.available === false || !Number.isFinite(line) || (!isSpread && line <= 0) || line === main || !isValidAmerican(odds)) continue;
       const entry = lines.get(line) ?? [line, null, null];
       entry[side] = odds;
       lines.set(line, entry);
     }
   }
   return [...lines.values()].sort((x, y) => Math.abs(x[0] - main) - Math.abs(y[0] - main) || x[0] - y[0]).slice(0, MAX_ALTS);
+}
+
+/** Every spread or total each book has on a game, its main line included. */
+function gameLines(odds: Json[], type: "sp" | "ou"): Alts[] {
+  const sideOf = (id: string) => obj(odds.find((o) => !o.playerID && o.statID === "points" && o.periodID === "game" && o.betTypeID === type && o.sideID === id && (type === "sp" || o.statEntityID === "all"))?.byBookmaker);
+  const [first, second] = type === "sp" ? [sideOf("home"), sideOf("away")] : [sideOf("over"), sideOf("under")];
+  return Object.keys(PROP_BOOKS).flatMap((book): Alts[] => {
+    const [a, b] = [obj(first[book]), obj(second[book])];
+    const main = number(type === "sp" ? a.spread : a.overUnder);
+    const other = type === "sp" ? -number(b.spread) : number(b.overUnder);
+    const [pa, pb] = [number(a.odds), number(b.odds)];
+    if (!Number.isFinite(main)) return [];
+    const isOpen = a.available !== false && b.available !== false && main === other && isValidAmerican(pa) && isValidAmerican(pb);
+    const lines = [...(isOpen ? [[main, pa, pb] as LineAlts["lines"][number]] : []), ...otherLines(a, b, main, type === "sp")];
+    return lines.length ? [[book, lines]] : [];
+  });
 }
 
 /** The host's cache rejects entries over 2 MB, and an uncached response would be paid for on every visit. */
@@ -164,12 +185,14 @@ export function mapProps(data: unknown[], now: Date): PropsSnapshot {
       });
       used = true;
     }
-    if (used) events.push({ id, startsAt, home: homeName, away: awayName });
+    const all = Object.values(obj(e.odds)).map(obj);
+    const [spread, total] = [gameLines(all, "sp"), gameLines(all, "ou")];
+    if (used || spread.length || total.length) events.push({ id, startsAt, home: homeName, away: awayName, ...(spread.length ? { spread } : {}), ...(total.length ? { total } : {}) });
   }
 
   const rank = (p: CompactProp) => (PRIORITY.indexOf(p.stat) + PRIORITY.length + 1) % (PRIORITY.length + 1);
   props.sort((x, y) => rank(x) - rank(y) || events[x.event].startsAt.localeCompare(events[y.event].startsAt));
-  let bytes = 0;
+  let bytes = JSON.stringify(events).length;
   // Every prop's main lines come first. Its other lines only use what space is left.
   const size = (x: unknown) => JSON.stringify(x).length + 9;
   const kept = props.flatMap(({ alts, ...p }) => ((bytes += size(p)) <= MAX_BYTES ? [{ p, alts }] : []))
@@ -180,7 +203,7 @@ export function mapProps(data: unknown[], now: Date): PropsSnapshot {
 export const toBookOdds = (quotes: Quote[]): PropBookOdds[] =>
   quotes.map(([bookId, line, over, under]) => ({ bookId, bookName: PROP_BOOKS[bookId] ?? bookId, line, over, under }));
 
-export const toAlts = (alts: Alts[]): PropAlts[] => alts.map(([bookId, lines]) => ({ bookName: PROP_BOOKS[bookId] ?? bookId, lines }));
+export const toAlts = (alts: Alts[]): LineAlts[] => alts.map(([bookId, lines]) => ({ bookName: PROP_BOOKS[bookId] ?? bookId, lines }));
 
 const simple = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
@@ -195,6 +218,8 @@ export function matchGame(event: CompactEvent, games: Game[]): Game | null {
       .sort((x, y) => x.gap - y.gap)[0]?.game ?? null
   );
 }
+
+export const toGameLines = (e: CompactEvent, at: string): GameLines => ({ spread: toAlts(e.spread ?? []), total: toAlts(e.total ?? []), at });
 
 /** Vendor league codes happen to be our ids in capitals. */
 export const leagueCode = (league: LeagueId) => league.toUpperCase();

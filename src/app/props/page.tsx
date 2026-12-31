@@ -43,7 +43,7 @@ async function Props({ searchParams }: { searchParams: PageProps<"/props">["sear
         <Empty title="Couldn't load these player props">
           <p>The data source isn&apos;t answering right now. Try another league, or come back in a few minutes.</p>
         </Empty>
-      ) : props.length ? <PropList key={league ?? "all"} rows={props.map(toPropRow)} searchable /> : <Empty title="No player props right now">Books usually post them within a day of the game. Try another league.</Empty>}
+      ) : props.length ? <PropList key={league ?? "all"} rows={props.map((p) => toPropRow(p))} searchable /> : <Empty title="No player props right now">Books usually post them within a day of the game. Try another league.</Empty>}
     </>
   );
 }
