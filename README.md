@@ -42,6 +42,7 @@ Vercel publishes the `main` branch as your main site. Other branches get their o
 | My sportsbooks | Pick the ones you use, and best prices only count those |
 | Slip Check | Scan or type a bet before placing it to see its average cost, fair chance and which book pays more |
 | Parlay builder | Tap prices anywhere to combine them, then see which sportsbook pays the most and the fair chance |
+| Promo helper | What a bonus bet or odds boost is really worth, which games to use a bonus on, and how much to bet on the other side |
 | Leaderboard | Ranks you and the friends you follow by locked picks |
 | Alerts | Phone notifications when a bet settles, a friend locks a pick, a pick still needs locking or a watched price comes in |
 | Honest Mirror | Your settled bets replayed without parlays, props or other habits |

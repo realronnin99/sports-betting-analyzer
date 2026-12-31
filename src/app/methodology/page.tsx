@@ -45,6 +45,10 @@ export default function MethodologyPage() {
         <p>Each pick is compared with every listed sportsbook at the same line. A bet&apos;s average cost is the gap between its odds and the fair price. &ldquo;Normal&rdquo; means it costs no more than about 6.5% per pick, close to a standard −110 bet.</p>
         <p>A parlay&apos;s chance is its picks&apos; chances multiplied together, which only works for different games. Prices are checked about once a day, so yours may have moved since.</p>
       </Block>
+      <Block title="Promo helper">
+        <p>A bonus bet&apos;s winnings are paid but the bonus isn&apos;t, so it&apos;s worth less than its face value. The suggested games compare who wins at one sportsbook with the other team at another, using prices no more than about a day old. Odds longer than +400 are left out because the second bet gets large. So are pairs that look too good, since one price is usually out of date.</p>
+        <p>A boost is judged against the fair chance from both sides&apos; usual odds, so better than usual can still be a bad price. The amounts for the second bet only hold if both bets are accepted at the odds shown. A tie or a canceled game is settled by each sportsbook&apos;s own rules.</p>
+      </Block>
       <Block title="Game projections">
         <p>Each team&apos;s expected score combines its scoring average with what its opponent allows. Both are pulled toward the league average, because ten games is a small sample. Home advantage is then added.</p>
         <p>The model ignores injuries, weather, rest, lineups and strength of schedule. Low-scoring sports fit its bell-curve assumption less well. It hasn&apos;t been tested against real results.</p>

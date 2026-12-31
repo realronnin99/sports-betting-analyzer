@@ -1,7 +1,7 @@
 "use client";
 
 import { APP_NAME } from "@/lib/brand";
-import { Bell, BookOpen, Calculator, CalendarDays, Layers, Landmark, LayoutDashboard, Menu, Scale, ShieldCheck, Sparkles, Star, UserRound, UsersRound, Wallet, X } from "lucide-react";
+import { Bell, BookOpen, Calculator, CalendarDays, Gift, Layers, Landmark, LayoutDashboard, Menu, Scale, ShieldCheck, Sparkles, Star, UserRound, UsersRound, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -18,6 +18,7 @@ const MAIN = [
 const EXTRA = [
   { href: "/check", label: "Slip Check", icon: ShieldCheck },
   { href: "/parlay", label: "Parlay", icon: Layers },
+  { href: "/promos", label: "Promos", icon: Gift },
   { href: "/sportsbooks", label: "My books", icon: Landmark },
   { href: "/friends", label: "Friends", icon: UsersRound },
   { href: "/alerts", label: "Alerts", icon: Bell },
@@ -29,6 +30,7 @@ const EXTRA = [
 const MORE = [
   { href: "/parlay", label: "Parlay builder", icon: Layers },
   { href: "/check", label: "Slip Check", icon: ShieldCheck },
+  { href: "/promos", label: "Promo helper", icon: Gift },
   { href: "/friends", label: "Friends", icon: UsersRound },
   { href: "/alerts", label: "Alerts", icon: Bell },
   { href: "/sportsbooks", label: "My sportsbooks", icon: Landmark },
