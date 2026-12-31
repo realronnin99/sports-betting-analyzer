@@ -11,14 +11,19 @@ const hiddenStore = createStore("betorbit.install.v1", (raw) => raw === "true");
 /** Chrome's own install prompt. Safari has no such thing, so people get the steps instead. */
 type InstallEvent = Event & { prompt: () => Promise<unknown> };
 
-/** Phone browsers only: how to put the app on the Home Screen. */
+/** When this browser first opened the app. */
+const firstStore = createStore("betorbit.first.v1", (raw) => Number(raw) || 0);
+const LATER = 12 * 3_600_000;
+
+/** Phone browsers only, once someone has added a bet or come back another day: how to put the app on the Home Screen. */
 export function InstallCard() {
-  const show = useSyncExternalStore(subscribe, () => isPhone() && !isInstalled() && !hiddenStore.read(), () => false);
   const isAdult = useAgeConfirmed();
   const bets = useBets();
+  const show = useSyncExternalStore(subscribe, () => isPhone() && !isInstalled() && !hiddenStore.read() && (Boolean(bets?.length) || (firstStore.read() > 0 && Date.now() - firstStore.read() > LATER)), () => false);
   const code = useSyncCode();
   const [open, setOpen] = useState(false);
   const [prompt, setPrompt] = useState<InstallEvent | null>(null);
+  useEffect(() => { if (!firstStore.read()) firstStore.write(Date.now()); }, []);
   useEffect(() => {
     const keep = (e: Event) => { e.preventDefault(); setPrompt(e as InstallEvent); };
     addEventListener("beforeinstallprompt", keep);

@@ -11,27 +11,19 @@ import { ProfitChart } from "./profit-chart";
 import { MoreLink, Stat } from "./ui";
 import { LastWeek } from "./week-recap";
 
-/** Open bets until one has settled, then the full picture. */
+/** Nothing until there's a bet, open bets until one has settled, then the full picture. */
 export function DashboardPerformance({ settle, prices }: Upkeep) {
   const bets = useBets();
   const [message, setMessage] = useState("");
   useUpkeep({ settle, prices }, bets, setMessage);
-  if (!bets) return <div className="card h-[4.5rem] animate-pulse" role="status"><span className="sr-only">Loading</span></div>;
+  if (!bets) return null;
   const s = summarize(bets);
   const status = <p role="status" className="text-sm text-accent empty:hidden [&:not(:empty)]:mb-3">{message}</p>;
   if (!s.won && !s.lost && !s.push) {
     return (
       <section className="enter" aria-label="Your bets">
         {status}
-        {s.pending ? <OpenBets bets={bets} stake={s.openStake} /> : (
-          <div className="card flex min-h-[4.5rem] items-center justify-between gap-4 px-4 py-3">
-            <div>
-              <h2 className="font-semibold">Track your first bet</h2>
-              <p className="mt-0.5 text-sm text-muted">See your real profit and win rate here.</p>
-            </div>
-            <MoreLink href="/bets">Add a bet</MoreLink>
-          </div>
-        )}
+        {s.pending ? <OpenBets bets={bets} stake={s.openStake} /> : null}
         <LimitCard compact />
       </section>
     );

@@ -33,6 +33,10 @@ describe("parlay", () => {
   it("spots picks from one game", () => {
     expect(hasSameGame([draft(), other])).toBe(false);
     expect(hasSameGame([draft(), draft({ market: "Total", selection: "Over 220.5" })])).toBe(true);
+    // The start time was corrected after the first pick, and then a doubleheader.
+    const total = (startsAt: string) => draft({ market: "Total", selection: "Over 220.5", startsAt });
+    expect(hasSameGame([draft({ startsAt: "2026-12-31T21:00:00Z" }), total("2026-12-31T21:10:00Z")])).toBe(true);
+    expect(hasSameGame([draft({ startsAt: "2026-12-31T17:00:00Z" }), total("2026-12-31T21:00:00Z")])).toBe(false);
   });
   it("pays only at books that list every pick, best first", () => {
     const r = parlayBooks([price("1", [["FanDuel", 100], ["ESPN BET", 110], ["BetMGM", 300]]), price("2", [["ESPNBet", 100], ["FanDuel", 100]])]);

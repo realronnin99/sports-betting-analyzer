@@ -35,7 +35,12 @@ export function togglePick(picks: BetDraft[], pick: BetDraft, now: number): { pi
   return upcoming.length >= MAX_PARLAY ? { picks, did: "full" } : { picks: [...upcoming, pick], did: "added" };
 }
 
-export const hasSameGame = (picks: BetDraft[]) => new Set(picks.map((p) => `${p.league}|${p.event}|${p.startsAt}`)).size < picks.length;
+/** Start times get corrected between price checks, so a small difference is still one game. Two games of a doubleheader are further apart. */
+const SAME_START_MS = 2 * 3_600_000;
+const isSameGame = (x: BetDraft, y: BetDraft) => x.league === y.league && x.event === y.event &&
+  (!x.startsAt || !y.startsAt || Math.abs(Date.parse(x.startsAt) - Date.parse(y.startsAt)) < SAME_START_MS);
+
+export const hasSameGame = (picks: BetDraft[]) => picks.some((x, i) => picks.slice(i + 1).some((y) => isSameGame(x, y)));
 
 export interface ParlayBooks {
   /** What each book that lists every pick pays for all of them together, best first. */

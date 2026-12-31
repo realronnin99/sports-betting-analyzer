@@ -1,8 +1,14 @@
+"use client";
+
 import { ChevronRight, UsersRound } from "lucide-react";
 import Link from "next/link";
+import { useBets, useFriends } from "@/lib/bet-store";
 import { LinkHint } from "./link-hint";
 
+/** Kept out of the way until someone has a bet or follows a friend. The menu always has it. */
 export function FriendsLink() {
+  const [bets, friends] = [useBets(), useFriends()];
+  if (!bets?.length && !friends?.length) return null;
   return (
     <Link href="/friends" className="card relative mt-3 flex min-h-[4.5rem] items-center gap-3 px-4 py-3 hover:bg-raised">
       <UsersRound className="size-6 shrink-0 text-accent" aria-hidden="true" />
