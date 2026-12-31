@@ -71,7 +71,7 @@ export function ParlayView() {
           : prices === null ? <><p>Couldn&apos;t load today&apos;s prices.</p><button type="button" className="btn mt-3" onClick={() => setAttempt(attempt + 1)}>Try again</button></>
           : sameGame ? <SameGame books={books!.full.map((b) => b.book)} />
           : best ? <Payout books={books!.full} prices={prices} stake={stake} isExample={stake !== typed} />
-          : <><h2 className="text-lg font-semibold">No one sportsbook lists all of these</h2><p className="mt-1 text-sm text-muted">{books!.closest ? `${books!.closest.book} comes closest, with ${books!.closest.has} of ${picks.length}. ` : ""}Try a different line, or remove a pick marked below.</p></>}
+          : <><h2 className="text-lg font-semibold">No single sportsbook to compare</h2><p className="mt-1 text-sm text-muted">{books!.closest ? `We don't have one sportsbook's prices for every pick. ${books!.closest.book} comes closest, with ${books!.closest.has} of ${picks.length}. ` : ""}Try a different line, or remove a pick marked below.</p></>}
         {isParlay && best && !sameGame ? (
           <label className="mt-4 grid gap-1.5 text-sm"><span className="text-muted">Stake ($)</span>
             <input className="field" inputMode="decimal" placeholder={String(EXAMPLE_STAKE)} maxLength={12} autoComplete="off" value={stakeText} onChange={(e) => setStakeText(e.target.value)} /></label>
@@ -107,7 +107,7 @@ function SameGame({ books }: { books: string[] }) {
   return (
     <>
       <h2 className="text-lg font-semibold">Same-game parlay</h2>
-      <p className="mt-1 text-sm leading-relaxed text-muted">Picks from one game affect each other, so the sportsbook sets its own payout and we can&apos;t work it out here. It&apos;s usually lower than multiplying the prices. {books.length ? `These list every pick: ${books.join(", ")}. Compare the payout on each one's slip.` : "No single sportsbook we follow lists every pick."}</p>
+      <p className="mt-1 text-sm leading-relaxed text-muted">Picks from one game affect each other, so the sportsbook sets its own payout and we can&apos;t work it out here. It&apos;s usually lower than multiplying the prices. {books.length ? `We have prices for every pick at ${books.join(", ")}. Compare the payout on their slips.` : "We don't have one sportsbook's prices for every pick, so check the payout in your own app."}</p>
     </>
   );
 }
@@ -118,7 +118,7 @@ function Payout({ books, prices, stake, isExample }: { books: ReturnType<typeof 
   const cents = (x: number) => `${(x * 100).toFixed(1)}¢`;
   return (
     <>
-      <p className="text-sm text-muted">{books.length > 1 ? "Best payout" : "Only one sportsbook lists them all"}</p>
+      <p className="text-sm text-muted">{books.length > 1 ? "Best payout" : "The only sportsbook we have every price for"}</p>
       <h2 className="mt-0.5 text-2xl font-bold tracking-tight">{best.book} <span className="tabular-nums text-accent">{formatAmerican(best.odds)}</span></h2>
       <p className="mt-1 text-sm">{isExample ? `A ${money(stake)} bet` : money(stake)} wins <strong className="tabular-nums">{money(profitOnWin(best.odds, stake))}</strong>.{second && profitOnWin(best.odds, stake) - profitOnWin(second.odds, stake) >= 0.005 ? ` That's ${money(profitOnWin(best.odds, stake) - profitOnWin(second.odds, stake))} more than ${second.book}.` : ""}</p>
       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
@@ -144,7 +144,7 @@ function PickRow({ pick, price }: { pick: BetDraft; price?: PickPrice }) {
         <p className="font-medium break-words">{pick.selection}{pick.market === "Moneyline" ? " to win" : ""}</p>
         <p className="mt-1 text-xs leading-relaxed text-muted"><LeagueTag league={pick.league} /> {pick.event}{pick.startsAt ? <> · <LocalTime iso={pick.startsAt} /></> : null}</p>
         {price?.found ? <p className="mt-1 text-sm text-muted">Best alone: <span className="tabular-nums text-ink">{formatAmerican(price.quotes[0].odds)}</span> at {price.quotes[0].book}</p>
-          : price ? <p className="mt-1 text-sm text-warn">{price.why === "game" ? "This game has started or isn't listed." : price.why === "line" ? "No sportsbook lists that line now." : "No price for this right now."}</p> : null}
+          : price ? <p className="mt-1 text-sm text-warn">{price.why === "game" ? "This game has started or isn't listed." : price.why === "line" ? "We don't see that line at any sportsbook now." : "No price for this right now."}</p> : null}
       </div>
       <button type="button" aria-label={`Remove ${pick.selection}`} className="flex size-11 shrink-0 cursor-pointer items-center justify-center text-muted hover:text-loss" onClick={() => removePick(pick)}><Trash2 className="size-4" aria-hidden="true" /></button>
     </li>

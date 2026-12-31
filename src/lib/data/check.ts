@@ -7,7 +7,7 @@ export async function checkPicks(provider: SportsDataProvider, picks: CheckPick[
   const unique = (list: CheckPick[]): LeagueId[] => [...new Set(list.map((p) => p.league))];
   const isProp = (p: CheckPick) => p.market === "Player prop";
   // A league that can't be loaded must not look like one without the game.
-  const lined = unique(picks.filter((p) => p.market === "Spread" || p.market === "Total"));
+  const lined = unique(picks.filter((p) => !isProp(p)));
   const [games, props, lines] = await Promise.all([
     Promise.all(unique(picks.filter((p) => !isProp(p))).map((l) => provider.listGames(l))),
     Promise.all((provider.info.hasProps ? unique(picks.filter(isProp)) : []).map(async (league) => {

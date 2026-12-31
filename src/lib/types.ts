@@ -105,6 +105,8 @@ export interface PropMarket {
 export interface GameLines {
   spread: LineAlts[];
   total: LineAlts[];
+  /** More books' prices on who wins; `a` is the home side. */
+  win?: { bookId: string; bookName: string; a: number; b: number }[];
   /** When they were downloaded; simulated sources leave this out. */
   at?: string;
 }

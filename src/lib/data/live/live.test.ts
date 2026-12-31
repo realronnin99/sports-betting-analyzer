@@ -301,6 +301,7 @@ describe("player props", () => {
   it("reads a game's spreads and totals from the home side, without team totals", () => {
     const line = (betTypeID: string, sideID: string, statEntityID: string, main: object) => ({ statID: "points", periodID: "game", betTypeID, sideID, statEntityID, byBookmaker: { fanduel: { available: true, ...main } } });
     const s = mapProps([nba({ odds: {
+      g: line("ml", "home", "home", { odds: "-180" }), h: line("ml", "away", "away", { odds: "+155" }),
       a: line("sp", "home", "home", { odds: "-110", spread: "-4.5", altLines: [{ odds: "+150", spread: "-7.5" }] }),
       b: line("sp", "away", "away", { odds: "-110", spread: "4.5", altLines: [{ odds: "-180", spread: "7.5" }, { odds: "-130", spread: "0" }] }),
       c: line("ou", "over", "all", { odds: "-105", overUnder: "226.5" }), d: line("ou", "under", "all", { odds: "-115", overUnder: "226.5" }),
@@ -310,6 +311,7 @@ describe("player props", () => {
     expect(s.events[0].total).toEqual([["fanduel", [[226.5, -105, -115]]]]);
     const game = { id: "nba_x", league: "nba" as const, startsAt: "2026-12-30T00:40:00Z", home: { id: "h", league: "nba" as const, name: "New York Knicks", abbr: "NYK" }, away: { id: "a", league: "nba" as const, name: "Boston Celtics", abbr: "BOS" } };
     expect(toLines(s, [game]).get("nba_x")?.total).toEqual([{ bookName: "FanDuel", lines: [[226.5, -105, -115]] }]);
+    expect(toLines(s, [game]).get("nba_x")?.win).toEqual([{ bookId: "fanduel", bookName: "FanDuel", a: -180, b: 155 }]);
     expect(toLines(s, []).size).toBe(0);
   });
   it("still loads props when other lines are refused or fail", async () => {

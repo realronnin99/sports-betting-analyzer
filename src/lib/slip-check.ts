@@ -2,7 +2,7 @@ import { matchup } from "./matchup";
 import { marketSide } from "./closing";
 import { consensus, gameMarket, propMarket, type TwoWay } from "./market";
 import { samePlayer, sameStat } from "./names";
-import { fairOver, gameLineOptions, lineOptions, usualLine, type LineOption } from "./lines";
+import { bookKey, fairOver, gameLineOptions, lineOptions, usualLine, type LineOption } from "./lines";
 import { americanToDecimal, expectedValue, removeVig } from "./odds";
 import { isGame, parsePropPick } from "./results";
 import { mean } from "./stats";
@@ -101,7 +101,11 @@ export function pricePick(pick: CheckPick, games: GameDetail[], props: PropMarke
   const detail = named[0];
   if (!detail) return { found: false, why: listed.length && hasGame(pick.event) ? "wording" : "game" };
   const place = marketSide(pick, detail.game)!;
-  if (place.key === "moneyline") return price(gameMarket(detail.odds, place.key), place.side, detail.game, detail.pricesAt);
+  if (place.key === "moneyline") {
+    const main = gameMarket(detail.odds, place.key);
+    const others = (lines?.get(detail.game.id)?.win ?? []).filter((q) => !main.some((m) => bookKey(m.bookName) === bookKey(q.bookName)));
+    return price([...main, ...others], place.side, detail.game, detail.pricesAt);
+  }
   // Lines are stored as the home side's, so flip a spread's for the other team.
   const flip = (line: number) => (place.key === "spread" && place.side === "b" ? 0 - line : line);
   const [main, more] = [gameMarket(detail.odds, place.key), lines?.get(detail.game.id)];
