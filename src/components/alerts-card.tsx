@@ -5,17 +5,19 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { alertStore, canPush, isBlocked, remindStore, setReminders, turnOffAlerts, turnOnAlerts, updateAlerts, type AlertTopics } from "@/lib/alerts-client";
 import { subscribe, useBets, useFriends, useMyRecord } from "@/lib/bet-store";
 import { APP_NAME } from "@/lib/brand";
+import { useMyBooks } from "@/lib/use-books";
+import { useWatches } from "@/lib/watch-store";
 import { isApple, isInstalled } from "@/lib/device";
 import { Section } from "./ui";
 
-const useIsOn = () => useSyncExternalStore(subscribe, () => alertStore.read() !== null, () => false);
+export const useIsOn = () => useSyncExternalStore(subscribe, () => alertStore.read() !== null, () => false);
 
 const useReminders = () => useSyncExternalStore(subscribe, remindStore.read, () => true);
 
 /** null while the page is still loading. */
-function useTopics(): AlertTopics | null {
-  const [bets, friends, record, reminds] = [useBets(), useFriends(), useMyRecord()?.id, useReminders()];
-  return useMemo(() => bets && friends && { bets, friends, record: reminds && record ? record : undefined }, [bets, friends, record, reminds]);
+export function useTopics(): AlertTopics | null {
+  const [bets, friends, record, reminds, watches, books] = [useBets(), useFriends(), useMyRecord()?.id, useReminders(), useWatches(), useMyBooks()];
+  return useMemo(() => bets && friends && watches && books && { bets, friends, record: reminds && record ? record : undefined, watches, books }, [bets, friends, record, reminds, watches, books]);
 }
 
 /** Keeps alerts current on every page; draws nothing. */
@@ -34,18 +36,22 @@ export function AlertAgent() {
 type Support = "yes" | "blocked" | "install" | "no";
 const support = (): Support => (canPush() ? (isBlocked() ? "blocked" : "yes") : isApple() && !isInstalled() ? "install" : "no");
 
+export const useSupport = () => useSyncExternalStore(subscribe, support, () => null);
+
 const HELP: Record<Exclude<Support, "yes">, string> = {
   blocked: `Notifications are blocked for ${APP_NAME}. Allow them in your phone's or browser's settings, then come back.`,
   install: `On iPhone and iPad, alerts only work from the Home Screen app. Tap Share, then Add to Home Screen, and open ${APP_NAME} from its icon.`,
   no: "This browser can't show alerts. A newer version might.",
 };
 
+export const AlertHelp = ({ state }: { state: Exclude<Support, "yes"> }) => HELP[state];
+
 export function AlertsCard() {
   const isOn = useIsOn();
   const topics = useTopics();
   const recordId = useMyRecord()?.id;
   const reminds = useReminders();
-  const state = useSyncExternalStore(subscribe, support, () => null);
+  const state = useSupport();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const run = async (task: () => Promise<string | null>) => {
@@ -56,7 +62,7 @@ export function AlertsCard() {
   };
   if (!state || !topics) return null;
   return (
-    <Section title="Alerts" note="Get a notification when a bet settles or a friend locks a pick.">
+    <Section title="Notifications" note="For settled bets, friends' picks and prices you're watching.">
       <div className="card grid gap-3 p-4">
         {state === "yes" && isOn && recordId ? (
           <label className="order-1 flex min-h-11 cursor-pointer items-center gap-3 border-t border-line pt-3 text-sm">
@@ -76,7 +82,7 @@ export function AlertsCard() {
         ) : (
           <>
             <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void run(() => turnOnAlerts(topics))}><Bell className="size-4" aria-hidden="true" />{busy ? "Turning on…" : "Turn on alerts"}</button>
-            <p className="text-xs leading-relaxed text-muted">Results arrive the morning after a game. To send them, we store your open picks and who you follow, but never your stakes. Turning alerts off deletes that.</p>
+            <p className="text-xs leading-relaxed text-muted">Results arrive the morning after a game. To send them, we store your open picks, who you follow and any prices you&apos;re watching, but never your stakes. Turning alerts off deletes that.</p>
           </>
         )}
         <p role="alert" className="text-sm text-loss empty:hidden">{error}</p>

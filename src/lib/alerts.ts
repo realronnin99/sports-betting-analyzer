@@ -1,8 +1,12 @@
 import { isRecordId } from "./proven";
+import { readBooks } from "./books";
+import { formatAmerican } from "./odds";
+import type { Quote } from "./slip-check";
+import { MAX_WATCHES, readWatch, type Watch } from "./watches";
 import { MAX_FRIENDS } from "./friends";
 import { BET_MARKETS, LEAGUE_IDS, type Bet, type BetLeg } from "./types";
 
-/** An open bet as it's sent for alerts. Never the stake, odds or sportsbook. */
+/** An open bet as it's sent for alerts, to learn its result. Never the stake, odds or sportsbook. */
 export type AlertPick = Pick<Bet, "id" | "league" | "event" | "market" | "selection" | "placedAt" | "startsAt" | "legs">;
 
 /** The address a browser gives a site for sending it notifications. */
@@ -17,6 +21,10 @@ export interface AlertRequest {
   friends: string[];
   /** Their own proven record, when they want reminders to lock picks. */
   record?: string;
+  /** Prices they're waiting for. */
+  watches?: Watch[];
+  /** The sportsbooks those prices should be at, or none for any. */
+  books?: string[];
 }
 
 export interface AlertMessage {
@@ -69,11 +77,16 @@ export function readAddress(x: unknown): PushAddress | null {
 }
 
 export function readAlertRequest(x: unknown): AlertRequest | null {
-  const r = (typeof x === "object" && x !== null ? x : {}) as { address?: unknown; picks?: unknown; friends?: unknown; record?: unknown };
+  const r = (typeof x === "object" && x !== null ? x : {}) as { address?: unknown; picks?: unknown; friends?: unknown; record?: unknown; watches?: unknown; books?: unknown };
   const address = readAddress(r.address);
   if (!address || !Array.isArray(r.picks) || r.picks.length > MAX_ALERT_PICKS || !Array.isArray(r.friends) || r.friends.length > MAX_FRIENDS || !r.friends.every(isRecordId) || (r.record !== undefined && !isRecordId(r.record))) return null;
   const picks = r.picks.map(readPick);
-  return picks.every((p) => p !== null) ? { address, picks, friends: [...new Set(r.friends)], ...(r.record ? { record: r.record } : {}) } : null;
+  const [listed, named] = [r.watches ?? [], r.books ?? []];
+  if (!Array.isArray(listed) || listed.length > MAX_WATCHES || !Array.isArray(named) || !named.every((b) => typeof b === "string")) return null;
+  const watches = listed.map(readWatch);
+  const books = readBooks(named.join("."));
+  if (!picks.every((p) => p !== null) || !watches.every((w) => w !== null) || books.length !== named.length) return null;
+  return { address, picks, friends: [...new Set(r.friends)], ...(r.record ? { record: r.record } : {}), ...(watches.length ? { watches, books } : {}) };
 }
 
 /** Newest first, so a long list keeps the bets that matter. Bets the person settles themselves are left out. */
@@ -97,4 +110,15 @@ export const lockMessage = (id: string, name: string, pick: Bet): AlertMessage =
 export const remindMessage = (picks: Pick<Bet, "selection" | "event">[]): AlertMessage =>
   ({ title: picks.length === 1 ? `Not locked yet: ${picks[0].selection}` : `${picks.length} picks aren't locked yet`, body: picks.length === 1 ? `${picks[0].event} starts soon.` : "Their games start soon.", url: "/bets#proven", tag: "lock" });
 
-export const HELLO: AlertMessage = { title: "Alerts are on", body: "You'll hear when a bet settles or a friend locks a pick.", url: "/bets", tag: "hello" };
+/** `body` names the first when several arrive together. */
+export function priceMessage(hits: { watch: Watch; best: Quote }[]): AlertMessage {
+  const [{ watch, best }] = hits;
+  const first = `${watch.selection}${watch.market === "Moneyline" ? " to win" : ""}`;
+  const where = `${formatAmerican(best.odds)} at ${best.book}`;
+  const common = { url: "/alerts", tag: "prices" };
+  return hits.length === 1
+    ? { title: `${first} is now ${formatAmerican(best.odds)}`, body: `At ${best.book}, ${watch.event}. You wanted ${formatAmerican(watch.target)} or better. Check it before you bet.`, ...common }
+    : { title: `${hits.length} prices you're watching are in`, body: `${first} is ${where}. Tap to see them all.`, ...common };
+}
+
+export const HELLO: AlertMessage = { title: "Alerts are on", body: "You'll hear when a bet settles, a friend locks a pick or a price you're watching comes in.", url: "/bets", tag: "hello" };

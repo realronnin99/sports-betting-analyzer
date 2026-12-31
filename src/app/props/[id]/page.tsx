@@ -10,12 +10,14 @@ import { BooksLink } from "@/components/book-picker";
 import { BarChart } from "@/components/bar-chart";
 import { InjurySource, injuryTone } from "@/components/injury-report";
 import { ParlaySwitch } from "@/components/parlay-bar";
+import { PriceAlertSwitch } from "@/components/price-alert";
 import { LinePicker } from "@/components/line-picker";
 import { LocalTime } from "@/components/local-time";
 import { OddsNote, OddsTable } from "@/components/odds-table";
 import { TeamBadge } from "@/components/team";
 import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components/ui";
 import { PendingLink } from "@/components/pending-link";
+import { canProve } from "@/lib/data/proven";
 import { getMyBooks } from "@/lib/data/my-books";
 import { getRequestProvider } from "@/lib/data/request";
 import { chance, shortDate } from "@/lib/format";
@@ -77,7 +79,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
       {injury ? <p className="card mt-4 px-4 py-3 text-sm"><span className={`font-medium ${injuryTone(injury)}`}>{injuryLabel(injury)}{injury.reason ? ` (${injury.reason.toLowerCase()})` : ""}</span> <span className="text-muted">on this week&apos;s injury report{report?.updatedAt ? <>, as of <LocalTime iso={report.updatedAt} /></> : null}. Check for late news before betting. <InjurySource />.</span></p> : null}
       {updated ? <p className="mt-2 text-sm text-muted">Player prices as of <LocalTime iso={updated} />. Lines move often, so confirm with the sportsbook.</p> : null}
 
-      <div className="mt-4 flex flex-wrap gap-2"><BooksLink /><ParlaySwitch /></div>
+      <div className="mt-4 flex flex-wrap gap-2"><BooksLink /><ParlaySwitch />{canProve() ? <PriceAlertSwitch /> : null}</div>
       {line !== undefined && lines.length > 1 ? (
         <Section title="Move the line" note="Tap plus or minus to see what books pay at each number. Tap a price to add it to your bets.">
           <LinePicker options={lines} usual={line} subject={{ kind: "prop", player: player.name, stat }} recent={log.slice(0, 10).map((g) => g.value)} league={game.league} event={versus} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} mine={mine} />

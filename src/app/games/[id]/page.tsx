@@ -9,6 +9,7 @@ import { BooksLink } from "@/components/book-picker";
 import { BarChart } from "@/components/bar-chart";
 import { InjuryReportCard } from "@/components/injury-report";
 import { ParlaySwitch } from "@/components/parlay-bar";
+import { PriceAlertSwitch } from "@/components/price-alert";
 import { LinePicker } from "@/components/line-picker";
 import { LocalTime } from "@/components/local-time";
 import { PriceAge } from "@/components/price-age";
@@ -19,6 +20,7 @@ import { GameTabs } from "@/components/game-tabs";
 import { PlayerPropList } from "@/components/player-props";
 import { matchupTint, TeamBadge, WinBar } from "@/components/team";
 import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components/ui";
+import { canProve } from "@/lib/data/proven";
 import { getMyBooks } from "@/lib/data/my-books";
 import { getRequestProvider } from "@/lib/data/request";
 import { chance, pct, shortDate, signed } from "@/lib/format";
@@ -234,7 +236,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
   return (
     <>
       {header}
-      {odds.length || players ? <div className="mt-5 flex flex-wrap gap-2"><BooksLink /><ParlaySwitch /></div> : null}
+      {odds.length || players ? <div className="mt-5 flex flex-wrap gap-2"><BooksLink /><ParlaySwitch />{canProve() ? <PriceAlertSwitch /> : null}</div> : null}
       {players ? <GameTabs game={gamePanel} count={players} playersFirst={!odds.length} players={<PlayerPropList rows={props.map((p) => ({ ...toPropRow(p, true, mine), injury: concerns([injuryOf(injuries, p.player.team?.abbr, p.player.name)].filter((i) => i !== null))[0] }))} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} mine={mine} />} /> : gamePanel}
     </>
   );

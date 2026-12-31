@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
 import { generateRequestDetails, generateVAPIDKeys } from "web-push";
-import { HELLO, lockMessage, remindMessage, resultMessage, type AlertMessage, type AlertRequest, type PushAddress } from "../alerts";
+import { HELLO, lockMessage, priceMessage, remindMessage, resultMessage, type AlertMessage, type AlertRequest, type PushAddress } from "../alerts";
 import { settleBets, type GameResult } from "../results";
 import { siteUrl } from "../site";
 import type { Bet, LeagueId } from "../types";
+import { bestFor, isUpcoming, pays } from "../watches";
+import type { CheckPick, PickPrice } from "../slip-check";
+import { checkPicks } from "./check";
 import { getProvider } from "./index";
 import { isLockable, question } from "../proven";
 import { canProve, loadProven } from "./proven";
@@ -25,6 +28,8 @@ interface Device extends AlertRequest {
   told: string[];
   /** Picks they were already reminded to lock. */
   reminded?: string[];
+  /** Price alerts already sent. */
+  priced?: string[];
   seen: string;
 }
 
@@ -61,10 +66,10 @@ async function allDevices(): Promise<[string, Device][]> {
   return Array.from({ length: raw.length / 2 }, (_, i) => [String(raw[i * 2]), parse(raw[i * 2 + 1])] as const).flatMap(([id, d]) => (d ? [[id, d]] : []));
 }
 
-/** Returns the notification service's answer. */
-async function send(address: PushAddress, message: AlertMessage): Promise<number> {
+/** Returns the notification service's answer. A phone that's off for longer than `hours` won't get it. */
+async function send(address: PushAddress, message: AlertMessage, hours: number): Promise<number> {
   const { endpoint, headers, body } = generateRequestDetails(address, JSON.stringify(message), {
-    TTL: 12 * 3600, urgency: "normal", vapidDetails: { subject: siteUrl().startsWith("https") ? siteUrl() : "https://example.com", ...(await vapidKeys()) },
+    TTL: hours * 3600, urgency: "normal", vapidDetails: { subject: siteUrl().startsWith("https") ? siteUrl() : "https://example.com", ...(await vapidKeys()) },
   });
   const { "Content-Length": _length, ...rest } = headers as Record<string, string>;
   void _length;
@@ -73,9 +78,9 @@ async function send(address: PushAddress, message: AlertMessage): Promise<number
 }
 
 /** One device failing must not stop the others. */
-async function notify(id: string, address: PushAddress, message: AlertMessage): Promise<boolean> {
+async function notify(id: string, address: PushAddress, message: AlertMessage, hours = 12): Promise<boolean> {
   try {
-    const status = await send(address, message);
+    const status = await send(address, message, hours);
     if (status >= 200 && status < 300) return true;
     // The person uninstalled the app or blocked notifications.
     if (status === 404 || status === 410) await command("HDEL", KEY, id);
@@ -94,7 +99,7 @@ export async function saveDevice(request: AlertRequest, now: number, allowNew: (
   const id = idOf(request.address.endpoint);
   const old = await readDevice(id);
   if (!old && (Number(await command("HLEN", KEY)) >= MAX_DEVICES || !(await allowNew()))) return "full";
-  await command("HSET", KEY, id, JSON.stringify({ ...request, told: old?.told ?? [], ...(old?.reminded ? { reminded: old.reminded } : {}), seen: new Date(now).toISOString() } satisfies Device));
+  await command("HSET", KEY, id, JSON.stringify({ ...request, told: old?.told ?? [], ...(old?.reminded ? { reminded: old.reminded } : {}), ...(old?.priced ? { priced: old.priced } : {}), seen: new Date(now).toISOString() } satisfies Device));
   if (old || (await notify(id, request.address, HELLO))) return "ok";
   await command("HDEL", KEY, id);
   return "unreachable";
@@ -163,6 +168,49 @@ export async function sendReminders(now: number): Promise<number> {
       if (await notify(id, latest.address, remindMessage(news))) told++;
     } catch (e) {
       console.error(e instanceof Error ? e.message : "Reminder failed");
+    }
+  });
+  return told;
+}
+
+/** An old price is worth less than an old result. */
+const PRICE_HOURS = 4;
+const pickKey = ({ league, event, market, selection }: CheckPick) => JSON.stringify([league, event, market, selection]);
+
+/**
+ * Tells people when a price they're waiting for is in. It looks at the same daily prices the pages show, so it
+ * costs no extra allowance. Each alert is sent once. Returns how many people were told.
+ */
+export async function sendPrices(now: number): Promise<number> {
+  if ((await command("SET", "alerts:pricing", "1", "NX", "EX", 300)) !== "OK") return 0;
+  const waiting = (d: Device) => (d.watches ?? []).filter((w) => isUpcoming(w, now) && !d.priced?.includes(w.id));
+  const devices = (await allDevices()).filter(([, d]) => waiting(d).length);
+  const picks = new Map(devices.flatMap(([, d]) => waiting(d)).map(({ league, event, market, selection }) => { const p = { league, event, market, selection }; return [pickKey(p), p] as const; }));
+  const prices = new Map<string, PickPrice>();
+  // One league at a time, so one that can't be loaded doesn't silence the rest.
+  await Promise.all([...new Set([...picks.values()].map((p) => p.league))].map(async (league) => {
+    const own = [...picks.values()].filter((p) => p.league === league);
+    try {
+      (await checkPicks(getProvider(), own, now)).forEach((price, i) => prices.set(pickKey(own[i]), price));
+    } catch (e) {
+      console.error(e instanceof Error ? e.message : `Prices for ${league} failed`);
+    }
+  }));
+  let told = 0;
+  await each(devices, async ([id, device]) => {
+    try {
+      const hitsFor = (d: Device) => waiting(d).flatMap((watch) => {
+        const best = bestFor(watch, prices.get(pickKey(watch)), d.books ?? []);
+        return best && pays(best.odds, watch.target) ? [{ watch, best }] : [];
+      });
+      // The phone may have changed its list, or turned alerts off, meanwhile.
+      const latest = hitsFor(device).length ? await readDevice(id) : null;
+      const hits = latest ? hitsFor(latest) : [];
+      if (!latest || !hits.length) return;
+      await command("HSET", KEY, id, JSON.stringify({ ...latest, priced: [...hits.map((h) => h.watch.id), ...(latest.priced ?? [])].slice(0, MAX_TOLD) } satisfies Device));
+      if (await notify(id, latest.address, priceMessage(hits), PRICE_HOURS)) told++;
+    } catch (e) {
+      console.error(e instanceof Error ? e.message : "Price alert failed");
     }
   });
   return told;

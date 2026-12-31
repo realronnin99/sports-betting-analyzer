@@ -2,7 +2,8 @@ import { createECDH, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readAlertRequest, resultMessage, toAlertPicks } from "./alerts";
-import type { Bet } from "./types";
+import type { Bet, GameDetail } from "./types";
+import type { Watch } from "./watches";
 
 const store = new Map<string, string>();
 const devices = new Map<string, string>();
@@ -21,10 +22,11 @@ vi.mock("./data/redis", () => ({
 }));
 const startsAt = "2026-12-30T18:00:00.000Z";
 const results = vi.fn(async () => [{ startsAt, home: "Cincinnati Bengals", away: "Baltimore Ravens", homeScore: 20, awayScore: 24, players: {} }]);
-vi.mock("./data/index", () => ({ getProvider: () => ({ info: { isSimulated: false, hasProps: true }, results }) }));
+vi.mock("./data/index", () => ({ getProvider: () => ({ info: { isSimulated: false, hasProps: true }, results, listGames }) }));
+const listGames = vi.fn(async (): Promise<GameDetail[]> => []);
 const lockedPicks: Bet[] = [];
 vi.mock("./data/proven", () => ({ canProve: () => true, loadProven: async () => ({ name: "Me", createdAt: "", picks: lockedPicks }) }));
-const { publicKey, removeDevice, saveDevice, sendReminders, sendResults, tellFollowers } = await import("./data/alerts");
+const { publicKey, removeDevice, saveDevice, sendPrices, sendReminders, sendResults, tellFollowers } = await import("./data/alerts");
 const ece = createRequire(createRequire(import.meta.url).resolve("web-push"))("http_ece") as { decrypt(body: Buffer, o: object): Buffer };
 
 function phone(name: string) {
@@ -130,6 +132,67 @@ describe("alerts", () => {
     store.delete("alerts:reminding");
     await saveDevice({ ...request, record: undefined }, before, yes);
     expect(await sendReminders(before)).toBe(0);
+  });
+  describe("prices", () => {
+    const noon = Date.parse("2026-12-30T12:00:00Z");
+    const team = (name: string, abbr: string) => ({ id: abbr, league: "nfl" as const, name, abbr });
+    const priced = (books: Record<string, number>, at = startsAt): GameDetail[] => [{ game: { id: "g", league: "nfl", startsAt: at, home: team("Cincinnati Bengals", "CIN"), away: team("Baltimore Ravens", "BAL") }, odds: Object.entries(books).map(([bookName, away]) => ({ bookId: bookName, bookName, moneyline: { home: -140, away } })), homeLog: [], awayLog: [] }];
+    const watch = (id: string, target: number, over: Partial<Watch> = {}): Watch => ({ id, league: "nfl", event: "BAL @ CIN", market: "Moneyline", selection: "BAL", startsAt, target, ...over });
+    const save = async (p: ReturnType<typeof phone>, watches: Watch[], books: string[] = []) => { await saveDevice({ address: p.address, picks: [], friends: [], watches, books }, noon, yes); sent = []; store.delete("alerts:pricing"); };
+    const run = () => { store.delete("alerts:pricing"); return sendPrices(noon); };
+
+    it("tells once, when the price is reached", async () => {
+      const p = phone("price");
+      await save(p, [watch("a", 130)]);
+      listGames.mockResolvedValue(priced({ FanDuel: 125 }));
+      expect(await run()).toBe(0);
+      listGames.mockResolvedValue(priced({ FanDuel: 125, DraftKings: 130 }));
+      expect(await run()).toBe(1);
+      expect(opened(p)).toMatchObject({ title: "BAL to win is now +130", body: "At DraftKings, BAL @ CIN. You wanted +130 or better. Check it before you bet.", url: "/alerts" });
+      expect(sent[0].headers.TTL).toBe("14400");
+      // The phone still lists it, and says so again.
+      await saveDevice({ address: p.address, picks: [], friends: [], watches: [watch("a", 130)], books: [] }, noon, yes);
+      expect(await run()).toBe(0);
+      // A new alert on the same bet can be sent.
+      await save(p, [watch("b", 130)]);
+      expect(await run()).toBe(1);
+    });
+    it("only counts someone's own sportsbooks, and only that game", async () => {
+      const p = phone("mine");
+      await save(p, [watch("a", 130)], ["fanduel"]);
+      listGames.mockResolvedValue(priced({ FanDuel: 125, DraftKings: 150 }));
+      expect(await run()).toBe(0);
+      await save(p, [watch("a", 130)], ["draftkings"]);
+      expect(await run()).toBe(1);
+      // The same teams meet again two weeks later.
+      await save(p, [watch("c", 130)]);
+      listGames.mockResolvedValue(priced({ DraftKings: 150 }, "2027-01-13T18:00:00.000Z"));
+      expect(await run()).toBe(0);
+    });
+    it("combines several, skips started games, and survives a league that won't load", async () => {
+      const p = phone("many");
+      await save(p, [watch("a", 130), watch("b", -145, { selection: "CIN" }), watch("old", 100, { startsAt: "2026-12-30T11:00:00.000Z" }), watch("n", 100, { league: "nba", event: "BOS @ NYK", selection: "NYK" })]);
+      listGames.mockImplementation((async (l: string) => { if (l === "nba") throw new Error("down"); return priced({ FanDuel: 135 }); }) as never);
+      expect(await run()).toBe(1);
+      expect(sent).toHaveLength(1);
+      expect(opened(p)).toMatchObject({ title: "2 prices you're watching are in", body: "BAL to win is +135 at FanDuel. Tap to see them all." });
+    });
+    it("asks for nothing when nobody is waiting, and doesn't run twice at once", async () => {
+      listGames.mockReset();
+      listGames.mockResolvedValue(priced({ FanDuel: 135 }));
+      expect(await run()).toBe(0);
+      expect(listGames).not.toHaveBeenCalled();
+      await save(phone("both"), [watch("a", 130)]);
+      expect((await Promise.all([sendPrices(noon), sendPrices(noon)])).sort()).toEqual([0, 1]);
+    });
+    it("only accepts tidy requests, and drops anything extra", () => {
+      const { address } = phone("x");
+      const ask = (over: object) => readAlertRequest({ address, picks: [], friends: [], ...over });
+      expect(ask({ watches: [{ ...watch("a", 130), stake: 50 }], books: ["fanduel"] })).toMatchObject({ watches: [watch("a", 130)], books: ["fanduel"] });
+      expect(JSON.stringify(ask({ watches: [{ ...watch("a", 130), stake: 50 }] }))).not.toContain("stake");
+      expect(ask({ watches: [] })).not.toHaveProperty("watches");
+      for (const over of [{ watches: [watch("a", 50)] }, { watches: [watch("a", 130, { market: "Parlay" })] }, { watches: [watch("a", 130, { startsAt: "x" })] }, { watches: Array(21).fill(watch("a", 130)) }, { watches: "a" }, { books: ["<b>"] }, { books: [1] }]) expect(ask(over)).toBeNull();
+    });
   });
   it("counts pushes", () => {
     expect(resultMessage([bet("a", "A", { result: "won" }), bet("b", "B", { result: "push" })]).body).toBe("1 won, 1 pushed");

@@ -1,9 +1,10 @@
 "use client";
 
-import { toAlertPicks, type AlertPick } from "./alerts";
+import { toAlertPicks, type AlertRequest } from "./alerts";
 import { createStore, notify } from "./bet-store";
 import type { Friend } from "./friends";
 import type { Bet } from "./types";
+import { isUpcoming, type Watch } from "./watches";
 
 /** What this device last told the server, and when, or null while alerts are off. Not synced: each device decides for itself. */
 export const alertStore = createStore("betorbit.alerts.v1", (raw): { sent: string; at: number } | null => {
@@ -34,8 +35,13 @@ async function call(method: "GET" | "POST" | "DELETE", body?: unknown): Promise<
 }
 
 /** What alerts are about. `record` is set when the person wants reminders to lock picks. */
-export interface AlertTopics { bets: Bet[]; friends: Friend[]; record?: string }
-const wanted = ({ bets, friends, record }: AlertTopics): { picks: AlertPick[]; friends: string[]; record?: string } => ({ picks: toAlertPicks(bets), friends: friends.map((f) => f.id), ...(record ? { record } : {}) });
+export interface AlertTopics { bets: Bet[]; friends: Friend[]; record?: string; watches: Watch[]; books: string[] }
+type Wanted = Omit<AlertRequest, "address">;
+function wanted({ bets, friends, record, watches, books }: AlertTopics): Wanted {
+  const waiting = watches.filter((w) => isUpcoming(w, Date.now()));
+  // Sportsbooks are only sent when a price alert needs them.
+  return { picks: toAlertPicks(bets), friends: friends.map((f) => f.id), ...(record ? { record } : {}), ...(waiting.length ? { watches: waiting, books } : {}) };
+}
 
 /** On unless it was switched off on this device. */
 export const remindStore = createStore("betorbit.remind.v1", (raw) => raw !== "false");
@@ -85,20 +91,25 @@ export async function turnOffAlerts(): Promise<string | null> {
   return null;
 }
 
-/** Keeps the server's list of open bets and friends current. */
-export async function updateAlerts(topics: AlertTopics): Promise<void> {
+/** Keeps the server's list current. Returns whether the server has the latest one. */
+export async function updateAlerts(topics: AlertTopics): Promise<boolean> {
   const state = alertStore.read();
-  if (!state || !canPush()) return;
-  if (Notification.permission !== "granted") return remember(null);
+  if (!state || !canPush()) return false;
+  if (Notification.permission !== "granted") {
+    remember(null);
+    return false;
+  }
   const list = wanted(topics);
   const sent = JSON.stringify(list);
-  if (sent === state.sent && Date.now() - state.at < CHECK_IN_MS) return;
+  if (sent === state.sent && Date.now() - state.at < CHECK_IN_MS) return true;
   try {
     // Phones can drop a subscription, and asking again renews it without a question.
     const address = (await current()) ?? (await subscription());
     const { error } = await call("POST", { address: address.toJSON(), ...list });
     if (!error && alertStore.read()) remember({ sent, at: Date.now() });
+    return !error;
   } catch {
     // Tried again at the next change or visit.
+    return false;
   }
 }

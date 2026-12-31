@@ -1,7 +1,7 @@
 "use client";
 
 import { APP_NAME } from "@/lib/brand";
-import { BookOpen, Calculator, CalendarDays, Layers, Landmark, LayoutDashboard, Menu, Scale, ShieldCheck, Sparkles, Star, UserRound, UsersRound, Wallet, X } from "lucide-react";
+import { Bell, BookOpen, Calculator, CalendarDays, Layers, Landmark, LayoutDashboard, Menu, Scale, ShieldCheck, Sparkles, Star, UserRound, UsersRound, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
@@ -20,6 +20,7 @@ const EXTRA = [
   { href: "/parlay", label: "Parlay", icon: Layers },
   { href: "/sportsbooks", label: "My books", icon: Landmark },
   { href: "/friends", label: "Friends", icon: UsersRound },
+  { href: "/alerts", label: "Alerts", icon: Bell },
   { href: "/calculator", label: "Calculator", icon: Calculator },
   { href: "/methodology", label: "Methods", icon: BookOpen },
 ];
@@ -29,6 +30,7 @@ const MORE = [
   { href: "/parlay", label: "Parlay builder", icon: Layers },
   { href: "/check", label: "Slip Check", icon: ShieldCheck },
   { href: "/friends", label: "Friends", icon: UsersRound },
+  { href: "/alerts", label: "Alerts", icon: Bell },
   { href: "/sportsbooks", label: "My sportsbooks", icon: Landmark },
   { href: "/teams", label: "My teams", icon: Star },
   { href: "/calculator", label: "Calculator", icon: Calculator },
@@ -131,7 +133,7 @@ function MoreMenu({ path }: { path: string }) {
           <ul className="mt-1 grid grid-cols-2 gap-2">
             {MORE.map(({ href, label, icon: Icon }) => {
               const active = !href.includes("?") && isActive(path, href);
-              return <li key={href} className="grid"><Link href={href} onClick={() => { slide(path, href); close(); }} aria-current={active ? "page" : undefined} className={`flex min-h-14 items-center gap-3 rounded-xl border px-3 text-sm font-medium ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-raised"}`}><Icon className={`size-5 shrink-0 ${active ? "" : "text-muted"}`} aria-hidden="true" />{label}</Link></li>;
+              return <li key={href} className="grid last:odd:col-span-2"><Link href={href} onClick={() => { slide(path, href); close(); }} aria-current={active ? "page" : undefined} className={`flex min-h-14 items-center gap-3 rounded-xl border px-3 text-sm font-medium ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-raised"}`}><Icon className={`size-5 shrink-0 ${active ? "" : "text-muted"}`} aria-hidden="true" />{label}</Link></li>;
             })}
           </ul>
         </div>
