@@ -33,6 +33,10 @@ const nextConfig: NextConfig = {
       headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
     }];
   },
+  async redirects() {
+    // An old setup page that someone may still have open or saved.
+    return [{ source: "/start", destination: "/", permanent: false }];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

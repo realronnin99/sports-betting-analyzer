@@ -9,7 +9,6 @@ import { InstallCard } from "@/components/install-card";
 import { LocalTime } from "@/components/local-time";
 import { NextGames } from "@/components/next-games";
 import { HomeTop } from "@/components/home-top";
-import { StartCard } from "@/components/start-flow";
 import { StartList } from "@/components/start-list";
 import { TeamBadge } from "@/components/team";
 import { ThemeButton } from "@/components/theme-button";
@@ -91,7 +90,6 @@ export default function DashboardPage() {
       <HomeTop>
         <StartList />
         <CheckLink />
-        <StartCard />
         <DashboardPerformance settle={Boolean(results) && info.hasProps} prices={Boolean(pregamePrices)} />
         {canProve() ? <FriendsLink /> : null}
         <InstallCard />

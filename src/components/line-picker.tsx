@@ -4,7 +4,7 @@ import { Minus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { trackHref } from "@/lib/bet-link";
-import { atMine, isMine, mineFirst } from "@/lib/books";
+import { atMine, bookLabel } from "@/lib/books";
 import { pct } from "@/lib/format";
 import { fairOver, type LineOption } from "@/lib/lines";
 import { americanToDecimal, formatAmerican, formatLine } from "@/lib/odds";
@@ -24,7 +24,7 @@ export function LinePicker({ options, usual, subject, recent = [], isBare = fals
   recent?: number[];
   /** Already inside a card. */
   isBare?: boolean;
-  /** The visitor's sportsbooks, which come first and are the only ones that can be best. */
+  /** The sportsbooks the visitor has on. The others are hidden. */
   mine?: readonly string[];
   league: LeagueId;
   event: string;
@@ -34,10 +34,10 @@ export function LinePicker({ options, usual, subject, recent = [], isBare = fals
   const start = Math.max(0, options.findIndex((o) => o.line === usual));
   const [at, setAt] = useState(start);
   const { line } = options[at];
-  const prices = mineFirst(options[at].prices, mine, (p) => p.book);
-  const fair = fairOver(prices);
+  const prices = atMine(options[at].prices, mine, (p) => p.book);
+  const fair = fairOver(options[at].prices);
   const best = (side: "over" | "under") => {
-    const own = atMine(prices.filter((p) => p[side] !== null), mine, (p) => p.book);
+    const own = prices.filter((p) => p[side] !== null);
     const top = Math.max(...own.map((p) => americanToDecimal(p[side]!)));
     return new Set(prices.length > 1 ? own.filter((p) => americanToDecimal(p[side]!) === top) : []);
   };
@@ -71,7 +71,7 @@ export function LinePicker({ options, usual, subject, recent = [], isBare = fals
       <ul className="mt-3 divide-y divide-line border-t border-line">
         {prices.map((p) => (
           <li key={p.book} className="grid grid-cols-[minmax(0,1fr)_5.5rem_5.5rem] items-center gap-2 py-2.5 text-sm">
-            <span className={`break-words ${mine.length && isMine(p.book, mine) ? "font-medium text-accent" : ""}`}>{p.book}</span>
+            <span className="break-words">{bookLabel(p.book, mine)}</span>
             {(["over", "under"] as const).map((side) => {
               const odds = p[side];
               if (odds === null) return <span key={side} className="text-center text-muted"><span aria-hidden="true">–</span><span className="sr-only">No price for {label(side)}</span></span>;

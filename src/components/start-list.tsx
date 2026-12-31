@@ -4,7 +4,6 @@ import { Check, ChevronRight, X } from "lucide-react";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { createStore, notify, subscribe, useBets, useFollows } from "@/lib/bet-store";
-import { useMyBooks } from "@/lib/use-books";
 import { LinkHint } from "./link-hint";
 
 const hiddenStore = createStore("betorbit.checklist.v1", (raw) => raw === "true");
@@ -12,10 +11,9 @@ const hiddenStore = createStore("betorbit.checklist.v1", (raw) => raw === "true"
 /** What to set up first, all in one card. Goes away with the first bet, or when it's closed. */
 export function StartList() {
   const isHidden = useSyncExternalStore(subscribe, hiddenStore.read, () => true);
-  const [books, teams, bets] = [useMyBooks(), useFollows(), useBets()];
-  if (isHidden || !books || !teams || !bets || bets.length) return null;
+  const [teams, bets] = [useFollows(), useBets()];
+  if (isHidden || !teams || !bets || bets.length) return null;
   const steps = [
-    { label: "Pick your sportsbooks", href: "/sportsbooks", isDone: books.length > 0 },
     { label: "Follow your teams", href: "/teams", isDone: teams.length > 0 },
     { label: "Add your first bet", href: "/bets", isDone: false },
   ];

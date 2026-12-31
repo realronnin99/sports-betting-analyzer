@@ -29,7 +29,7 @@ export default function PrivacyPage() {
       <LegalBlock title="Visitor information">
         <p>Like any website, our host receives your internet address and basic browser details when you visit, and may keep them in its logs for a time.</p>
         <p>To stop abuse, sync, proven records and alerts count requests using a scrambled form of your internet address. Those counts are deleted within a day.</p>
-        <p>If you pick your sportsbooks, one cookie remembers them on your device, so prices load with yours first. We don&apos;t store them unless you turn on sync, and we don&apos;t use any other cookies. We don&apos;t run ads, use analytics, or sell or rent anyone&apos;s information.</p>
+        <p>If you turn off any sportsbooks, one cookie remembers which ones you kept, so pages load with the right prices. We don&apos;t store them unless you turn on sync, and we don&apos;t use any other cookies. We don&apos;t run ads, use analytics, or sell or rent anyone&apos;s information.</p>
       </LegalBlock>
       <LegalBlock title="Companies that help run the app">
         <p>Vercel hosts the app, and Upstash holds synced copies, proven records and what alerts need. Odds and results come from The Odds API and SportsGameOdds, which don&apos;t receive any information about you from us.</p>
