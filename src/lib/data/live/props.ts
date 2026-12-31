@@ -60,9 +60,9 @@ async function loadToday(league: LeagueId): Promise<PropsSnapshot> {
   return today.downloaded ? today : load(`retry-${Math.floor(now.getTime() / 10_800_000)}`);
 }
 
-/** Spreads and totals besides the main ones, by the odds feed's game id. */
+/** Spreads and totals besides the main ones, and more books' win prices, by the odds feed's game id. */
 export const toLines = (snapshot: PropsSnapshot, games: Game[]): Map<string, GameLines> =>
-  new Map(snapshot.events.flatMap((e) => { const game = e.spread || e.total ? matchGame(e, games) : null; return game ? [[game.id, toGameLines(e, snapshot.fetchedAt)] as const] : []; }));
+  new Map(snapshot.events.flatMap((e) => { const game = e.spread || e.total || e.win ? matchGame(e, games) : null; return game ? [[game.id, toGameLines(e, snapshot.fetchedAt)] as const] : []; }));
 
 /** Upcoming props, tied to the odds feed's games wherever the two agree. */
 export function toMarkets(league: LeagueId, snapshot: PropsSnapshot, games: Game[], now: Date): PropMarket[] {

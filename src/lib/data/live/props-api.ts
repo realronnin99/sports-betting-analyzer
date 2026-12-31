@@ -74,6 +74,8 @@ export interface CompactEvent {
   /** The game's own spreads and totals. */
   spread?: Alts[];
   total?: Alts[];
+  /** Prices on who wins, as [book id, home, away]. Copies saved before 2026-12-31 lack them. */
+  win?: [string, number, number][];
 }
 export interface PropsSnapshot {
   fetchedAt: string;
@@ -114,9 +116,22 @@ function otherLines(over: Json, under: Json, main: number, isSpread = false): Li
   return [...lines.values()].sort((x, y) => Math.abs(x[0] - main) - Math.abs(y[0] - main) || x[0] - y[0]).slice(0, MAX_ALTS);
 }
 
+/** Each book's prices on one side of a whole game's main bet. */
+const gameSide = (odds: Json[], type: "sp" | "ou" | "ml", side: string) =>
+  obj(odds.find((o) => !o.playerID && o.statID === "points" && o.periodID === "game" && o.betTypeID === type && o.sideID === side && (type !== "ou" || o.statEntityID === "all"))?.byBookmaker);
+
+function winPrices(odds: Json[]): [string, number, number][] {
+  const [home, away] = [gameSide(odds, "ml", "home"), gameSide(odds, "ml", "away")];
+  return Object.keys(PROP_BOOKS).flatMap((book): [string, number, number][] => {
+    const [a, b] = [obj(home[book]), obj(away[book])];
+    const [pa, pb] = [number(a.odds), number(b.odds)];
+    return a.available !== false && b.available !== false && isValidAmerican(pa) && isValidAmerican(pb) ? [[book, pa, pb]] : [];
+  });
+}
+
 /** Every spread or total each book has on a game, its main line included. */
 function gameLines(odds: Json[], type: "sp" | "ou"): Alts[] {
-  const sideOf = (id: string) => obj(odds.find((o) => !o.playerID && o.statID === "points" && o.periodID === "game" && o.betTypeID === type && o.sideID === id && (type === "sp" || o.statEntityID === "all"))?.byBookmaker);
+  const sideOf = (id: string) => gameSide(odds, type, id);
   const [first, second] = type === "sp" ? [sideOf("home"), sideOf("away")] : [sideOf("over"), sideOf("under")];
   return Object.keys(PROP_BOOKS).flatMap((book): Alts[] => {
     const [a, b] = [obj(first[book]), obj(second[book])];
@@ -187,8 +202,8 @@ export function mapProps(data: unknown[], now: Date): PropsSnapshot {
       used = true;
     }
     const all = Object.values(obj(e.odds)).map(obj);
-    const [spread, total] = [gameLines(all, "sp"), gameLines(all, "ou")];
-    if (used || spread.length || total.length) events.push({ id, startsAt, home: homeName, away: awayName, ...(spread.length ? { spread } : {}), ...(total.length ? { total } : {}) });
+    const [spread, total, win] = [gameLines(all, "sp"), gameLines(all, "ou"), winPrices(all)];
+    if (used || spread.length || total.length || win.length) events.push({ id, startsAt, home: homeName, away: awayName, ...(spread.length ? { spread } : {}), ...(total.length ? { total } : {}), ...(win.length ? { win } : {}) });
   }
 
   const rank = (p: CompactProp) => (PRIORITY.indexOf(p.stat) + PRIORITY.length + 1) % (PRIORITY.length + 1);
@@ -224,7 +239,7 @@ export function matchGame(event: CompactEvent, games: Game[]): Game | null {
   );
 }
 
-export const toGameLines = (e: CompactEvent, at: string): GameLines => ({ spread: toAlts(e.spread ?? []), total: toAlts(e.total ?? []), at });
+export const toGameLines = (e: CompactEvent, at: string): GameLines => ({ spread: toAlts(e.spread ?? []), total: toAlts(e.total ?? []), win: (e.win ?? []).map(([book, a, b]) => ({ bookId: book, bookName: PROP_BOOKS[book] ?? book, a, b })), at });
 
 /** Vendor league codes happen to be our ids in capitals. */
 export const leagueCode = (league: LeagueId) => league.toUpperCase();

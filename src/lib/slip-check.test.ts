@@ -55,6 +55,14 @@ describe("checking a slip", () => {
     expect(at("Total", "Over 40.5")).toMatchObject({ found: true, fair: null });
     expect(at("Spread", "BAL +9.5")).toEqual({ found: false, why: "line", line: 3 });
   });
+  it("adds books that only the other feed has to who wins", () => {
+    const at = (win?: object[]) => priced(pricePick(pick({ market: "Moneyline", selection: "BAL" }), games, [], now, undefined, new Map([["g1", { spread: [], total: [], win } as never]])));
+    const before = at();
+    const after = at([{ bookId: "d", bookName: "D", a: -900, b: 600 }, { bookId: "a", bookName: "a", a: -900, b: 700 }]);
+    expect(after.quotes[0]).toEqual({ book: "D", odds: 600 });
+    // A book both feeds have keeps the main feed's price.
+    expect(after.quotes).toHaveLength(before.quotes.length + 1);
+  });
   it("uses the other feed when the main one left spreads out", () => {
     const bare = games.map((g) => ({ ...g, odds: g.odds.map(({ bookId, bookName, moneyline }) => ({ bookId, bookName, moneyline })) }));
     const lines = new Map([["g1", { spread: [{ bookName: "A", lines: [[-3.5, -110, -110], [-7.5, 190, -240]] as [number, number, number][] }], total: [] }]]);
