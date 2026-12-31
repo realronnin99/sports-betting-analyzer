@@ -40,7 +40,9 @@ Vercel publishes the `main` branch as your main site. Other branches get their o
 | Odds | Side-by-side moneyline, spread and total prices |
 | Bets | Scan a photo of a bet slip or add bets by hand, including parlays pick by pick; set a spending limit; see profit, win rate and where you win and lose; look back week by week; back up, restore and sync |
 | Slip Check | Scan or type a bet before placing it to see its average cost, fair chance and which book pays more |
-| Alerts | Phone notifications when a bet settles or a friend locks a pick |
+| Parlay builder | Tap prices anywhere to combine them, then see which sportsbook pays the most and the fair chance |
+| Leaderboard | Ranks you and the friends you follow by locked picks |
+| Alerts | Phone notifications when a bet settles, a friend locks a pick or a pick still needs locking |
 | Honest Mirror | Your settled bets replayed without parlays, props or other habits |
 | Proven record | A shareable page of picks the server locked before their games; needs real data and the database below |
 | Calculator | Implied probability, the book's margin and expected value |

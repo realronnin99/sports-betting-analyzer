@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { followFriend, unfollowFriend, useFriends } from "@/lib/bet-store";
+import { followFriend, unfollowFriend, useFriends, useMyRecord } from "@/lib/bet-store";
 import { signed } from "@/lib/format";
 import { findRecordId, MAX_FRIENDS, type FriendRecord } from "@/lib/friends";
 import { formatAmerican } from "@/lib/odds";
+import { Leaderboard } from "./leaderboard";
 import { LocalTime } from "./local-time";
 import { TailButton } from "./tail-button";
 import { LeagueTag, Loading, Section } from "./ui";
@@ -25,18 +26,20 @@ export function FriendsFeed() {
   const [data, setData] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const ids = friends?.map((f) => f.id).join(",") ?? "";
+  const mine = useMyRecord()?.id || undefined;
+  // Your own record is only for the leaderboard.
+  const ids = friends?.length ? [...new Set([...friends.map((f) => f.id), ...(mine ? [mine] : [])])].join(",") : "";
   useEffect(() => {
     if (!ids) return;
     let current = true;
     load(ids.split(",")).then((d) => { if (current) { setData(d); setFailed(false); } }, () => { if (current) setFailed(true); });
     return () => { current = false; };
   }, [ids, attempt]);
-  const isMine = useCallback((id: string) => ids.includes(id), [ids]);
+  const isListed = useCallback((id: string) => ids.includes(id), [ids]);
 
   if (!friends) return <Loading />;
-  const records = data?.records.filter((r) => isMine(r.id)) ?? [];
-  const picks = records.flatMap((r) => r.open.map((pick) => ({ r, pick }))).sort((x, y) => x.pick.startsAt!.localeCompare(y.pick.startsAt!));
+  const records = data?.records.filter((r) => isListed(r.id)) ?? [];
+  const picks = records.filter((r) => friends.some((f) => f.id === r.id)).flatMap((r) => r.open.map((pick) => ({ r, pick }))).sort((x, y) => x.pick.startsAt!.localeCompare(y.pick.startsAt!));
   return (
     <>
       <AddFriend count={friends.length} />
@@ -52,6 +55,7 @@ export function FriendsFeed() {
         </section>
       ) : (
         <>
+          {data ? <Leaderboard records={records} myId={mine} /> : null}
           <Section title="Open picks" note="Anyone can have a hot streak, so check the price before you tail.">
             {failed ? (
               <div className="card p-5 text-center text-sm"><p>Couldn&apos;t load your friends&apos; picks.</p><button type="button" className="btn mt-3" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>Try again</button></div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, Minus, Plus, X } from "lucide-react";
+import { Camera, Layers, Minus, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BetDraft } from "@/lib/bet-link";
 import { money, pct } from "@/lib/format";
@@ -20,13 +20,16 @@ import { isSlip, SlipReader, SlipReview } from "./slip-reader";
 
 const ODDS_HELP = "Enter American odds such as -110 or +120.";
 
-export function BetForm({ initial, paste = false, onSave, onClose }: {
-  initial: Bet | (BetDraft & { stake?: number; legs?: BetLeg[] }) | null;
+export function BetForm({ initial, paste = false, onSave, onClose, onParlay }: {
+  /** `odds` may be missing when only the sportsbook knows them. */
+  initial: Bet | (Omit<BetDraft, "odds"> & { odds?: number; stake?: number; legs?: BetLeg[] }) | null;
   /** Start with the bet slip box open. */
   paste?: boolean;
   /** Returns an error message, or null when saved. */
   onSave: (bet: Bet) => string | null;
   onClose: () => void;
+  /** Offered for a tapped price: starts a parlay with it. */
+  onParlay?: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const existing = initial && "id" in initial ? initial : null;
@@ -36,7 +39,7 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
     event: initial?.event ?? "",
     selection: initial?.selection ?? "",
     book: initial?.book ?? "",
-    odds: initial ? String(initial.odds) : "",
+    odds: initial?.odds === undefined ? "" : String(initial.odds),
     stake: initial?.stake ? String(initial.stake) : "",
     result: (existing?.result ?? "pending") as BetResult,
     closing: existing?.closingOdds !== undefined ? String(existing.closingOdds) : "",
@@ -157,6 +160,7 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
           ) : <button type="button" className="btn" onClick={() => setPasting(true)}><Camera className="size-4" aria-hidden="true" />Scan a bet slip</button>
         ) : null}
         <SlipReview result={review} />
+        {onParlay ? <button type="button" className="btn" onClick={onParlay}><Layers className="size-4" aria-hidden="true" />Use it in a parlay</button> : null}
         <div className="grid grid-cols-2 gap-3">
           <label className="grid gap-1.5 text-sm"><span className="text-muted">League</span>
             <select className="field" value={f.league} onChange={set("league")}>{LEAGUE_LIST.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}</select></label>

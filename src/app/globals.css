@@ -236,3 +236,8 @@ dialog::backdrop {
     display: none;
   }
 }
+
+/* Room to scroll past the parlay bar. */
+body:has(.parlay-bar) footer {
+  padding-bottom: calc(11rem + env(safe-area-inset-bottom));
+}

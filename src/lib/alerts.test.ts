@@ -22,7 +22,9 @@ vi.mock("./data/redis", () => ({
 const startsAt = "2026-12-30T18:00:00.000Z";
 const results = vi.fn(async () => [{ startsAt, home: "Cincinnati Bengals", away: "Baltimore Ravens", homeScore: 20, awayScore: 24, players: {} }]);
 vi.mock("./data/index", () => ({ getProvider: () => ({ info: { isSimulated: false, hasProps: true }, results }) }));
-const { publicKey, removeDevice, saveDevice, sendResults, tellFollowers } = await import("./data/alerts");
+const lockedPicks: Bet[] = [];
+vi.mock("./data/proven", () => ({ canProve: () => true, loadProven: async () => ({ name: "Me", createdAt: "", picks: lockedPicks }) }));
+const { publicKey, removeDevice, saveDevice, sendReminders, sendResults, tellFollowers } = await import("./data/alerts");
 const ece = createRequire(createRequire(import.meta.url).resolve("web-push"))("http_ece") as { decrypt(body: Buffer, o: object): Buffer };
 
 function phone(name: string) {
@@ -56,7 +58,7 @@ describe("alerts", () => {
     const ask = (over: object) => readAlertRequest({ address, picks: toAlertPicks([bet("a", "BAL")]), friends: [FRIEND], ...over });
     expect(ask({})?.picks).toHaveLength(1);
     for (const endpoint of ["http://web.push.apple.com/x", "https://169.254.169.254/latest", "https://localhost/x", "https://web.push.apple.com.evil.test/x", "https://web.push.apple.com:8443/x", "https://a@web.push.apple.com/x", "nope"]) expect(ask({ address: { ...address, endpoint } })).toBeNull();
-    for (const over of [{ picks: [{}] }, { picks: Array(61).fill(toAlertPicks([bet("a", "BAL")])[0]) }, { friends: ["x"] }, { address: { ...address, keys: { p256dh: "a", auth: "b" } } }]) expect(ask(over)).toBeNull();
+    for (const over of [{ picks: [{}] }, { picks: Array(61).fill(toAlertPicks([bet("a", "BAL")])[0]) }, { friends: ["x"] }, { record: "x" }, { address: { ...address, keys: { p256dh: "a", auth: "b" } } }]) expect(ask(over)).toBeNull();
   });
   it("says hello, then announces each result once, in a form only that phone can read", async () => {
     const p = phone("one");
@@ -107,6 +109,27 @@ describe("alerts", () => {
     await removeDevice(p.address.endpoint);
     expect(devices.size).toBe(0);
     expect(await saveDevice({ address: p.address, picks: [], friends: [] }, morning, async () => false)).toBe("full");
+  });
+  it("reminds once about picks that start soon and aren't locked", async () => {
+    const p = phone("remind");
+    const before = Date.parse("2026-12-30T16:20:00Z");
+    lockedPicks.splice(0, 9, bet("a", "BAL"));
+    const later = "2026-12-31T18:00:00.000Z";
+    // Locked, the other side of a locked game, too far off, a parlay, and one that still needs locking.
+    const picks = toAlertPicks([bet("a", "BAL"), bet("b", "CIN"), bet("c", "KC", { event: "KC @ LV", startsAt: later }), bet("d", "2-leg parlay", { market: "Parlay" }), bet("e", "Over 47.5", { market: "Total" })]);
+    const request = { address: p.address, picks, friends: [], record: FRIEND };
+    await saveDevice(request, before, yes);
+    sent = [];
+    expect(await sendReminders(before)).toBe(1);
+    expect(opened(p)).toMatchObject({ title: "Not locked yet: Over 47.5", url: "/bets#proven" });
+    store.delete("alerts:reminding");
+    await saveDevice(request, before, yes);
+    expect(await sendReminders(before)).toBe(0);
+    // Switched off, or no record.
+    devices.clear();
+    store.delete("alerts:reminding");
+    await saveDevice({ ...request, record: undefined }, before, yes);
+    expect(await sendReminders(before)).toBe(0);
   });
   it("counts pushes", () => {
     expect(resultMessage([bet("a", "A", { result: "won" }), bet("b", "B", { result: "push" })]).body).toBe("1 won, 1 pushed");

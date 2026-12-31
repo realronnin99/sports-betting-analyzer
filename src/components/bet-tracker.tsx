@@ -13,6 +13,8 @@ import { sampleBets } from "@/lib/data/sample/bets";
 import { localDate, money } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
 import { formatAmerican, profitOnWin } from "@/lib/odds";
+import { samePrice } from "@/lib/parlay";
+import { setBuilding, tapPick, useParlay } from "@/lib/parlay-store";
 import type { Bet, BetResult } from "@/lib/types";
 import { useUpkeep } from "@/lib/use-upkeep";
 import { announceWins } from "@/lib/wins";
@@ -47,6 +49,7 @@ function download(name: string, text: string, type: string) {
 
 export function BetTracker({ autoSettle, hasPrices, canSync, canProve }: { autoSettle: boolean; hasPrices: boolean; canSync: boolean; canProve: boolean }) {
   const own = useBets();
+  const { picks } = useParlay();
   const router = useRouter();
   const draft = parseDraft(useSearchParams());
   const [view, setView] = useState<"mine" | "sample" | null>(null);
@@ -68,6 +71,14 @@ export function BetTracker({ autoSettle, hasPrices, canSync, canProve }: { autoS
   const closeForm = () => {
     setForm(null);
     if (draft) router.replace("/bets", { scroll: false });
+  };
+  /** Back to the prices, with this one as the first pick. */
+  const startParlay = () => {
+    if (!draft) return;
+    if (!picks.some((p) => samePrice(p, draft))) tapPick(draft);
+    else setBuilding(true);
+    if (window.history.length > 1) router.back();
+    else router.replace("/games");
   };
   const save = (bet: Bet) => {
     if (!saveBet(bet)) return SAVE_FAILED;
@@ -170,7 +181,7 @@ export function BetTracker({ autoSettle, hasPrices, canSync, canProve }: { autoS
         </div>
       </Section>
       {sharing ? <ShareDialog bet={sharing.bet} bets={own} onClose={() => setSharing(null)} /> : null}
-      {open ? <BetForm key={open.initial && "id" in open.initial ? open.initial.id : "new"} initial={open.initial} paste={open.paste} onSave={save} onClose={closeForm} /> : null}
+      {open ? <BetForm key={open.initial && "id" in open.initial ? open.initial.id : "new"} initial={open.initial} paste={open.paste} onSave={save} onClose={closeForm} onParlay={draft && !form ? startParlay : undefined} /> : null}
     </>
   );
 }

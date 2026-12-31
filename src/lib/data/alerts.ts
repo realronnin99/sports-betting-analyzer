@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
 import { generateRequestDetails, generateVAPIDKeys } from "web-push";
-import { HELLO, lockMessage, resultMessage, type AlertMessage, type AlertRequest, type PushAddress } from "../alerts";
+import { HELLO, lockMessage, remindMessage, resultMessage, type AlertMessage, type AlertRequest, type PushAddress } from "../alerts";
 import { settleBets, type GameResult } from "../results";
 import { siteUrl } from "../site";
 import type { Bet, LeagueId } from "../types";
 import { getProvider } from "./index";
-import { canProve } from "./proven";
+import { isLockable, question } from "../proven";
+import { canProve, loadProven } from "./proven";
 import { command } from "./redis";
 
 /** Alerts need a database, final scores and real prices, just as proven records do. */
@@ -22,6 +23,8 @@ const MAX_TOLD = 200;
 interface Device extends AlertRequest {
   /** Bets already announced, in case the phone still lists them as open. */
   told: string[];
+  /** Picks they were already reminded to lock. */
+  reminded?: string[];
   seen: string;
 }
 
@@ -91,7 +94,7 @@ export async function saveDevice(request: AlertRequest, now: number, allowNew: (
   const id = idOf(request.address.endpoint);
   const old = await readDevice(id);
   if (!old && (Number(await command("HLEN", KEY)) >= MAX_DEVICES || !(await allowNew()))) return "full";
-  await command("HSET", KEY, id, JSON.stringify({ ...request, told: old?.told ?? [], seen: new Date(now).toISOString() } satisfies Device));
+  await command("HSET", KEY, id, JSON.stringify({ ...request, told: old?.told ?? [], ...(old?.reminded ? { reminded: old.reminded } : {}), seen: new Date(now).toISOString() } satisfies Device));
   if (old || (await notify(id, request.address, HELLO))) return "ok";
   await command("HDEL", KEY, id);
   return "unreachable";
@@ -133,6 +136,33 @@ export async function sendResults(now: number): Promise<number> {
       if (await notify(id, latest.address, resultMessage(news))) told++;
     } catch (e) {
       console.error(e instanceof Error ? e.message : "Alert failed");
+    }
+  });
+  return told;
+}
+
+/** Reaches the next run on the schedule, or the last games of the night. */
+const REMIND_MS = 7 * 3_600_000;
+
+/** Reminds people with a proven record about picks that start soon and aren't locked. Each pick is mentioned once. Returns how many were told. */
+export async function sendReminders(now: number): Promise<number> {
+  if ((await command("SET", "alerts:reminding", "1", "NX", "EX", 300)) !== "OK") return 0;
+  let told = 0;
+  await each(await allDevices(), async ([id, device]) => {
+    try {
+      const soon = device.picks.filter((p) => p.startsAt && Date.parse(p.startsAt) <= now + REMIND_MS && isLockable(toBet(p), now) && !device.reminded?.includes(p.id));
+      const record = device.record && soon.length ? await loadProven(device.record, now) : null;
+      if (!record) return;
+      const locked = new Set(record.picks.flatMap((p) => [p.id, question(p)]));
+      const open = soon.filter((p) => !locked.has(p.id) && !locked.has(question(p)));
+      // The phone may have changed its list, or turned reminders off, meanwhile.
+      const latest = open.length ? await readDevice(id) : null;
+      const news = latest?.record ? open.filter((b) => latest.picks.some((p) => p.id === b.id)) : [];
+      if (!latest || !news.length) return;
+      await command("HSET", KEY, id, JSON.stringify({ ...latest, reminded: [...news.map((p) => p.id), ...(latest.reminded ?? [])].slice(0, MAX_TOLD) } satisfies Device));
+      if (await notify(id, latest.address, remindMessage(news))) told++;
+    } catch (e) {
+      console.error(e instanceof Error ? e.message : "Reminder failed");
     }
   });
   return told;

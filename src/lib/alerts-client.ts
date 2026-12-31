@@ -33,7 +33,13 @@ async function call(method: "GET" | "POST" | "DELETE", body?: unknown): Promise<
   }
 }
 
-const wanted = (bets: Bet[], friends: Friend[]): { picks: AlertPick[]; friends: string[] } => ({ picks: toAlertPicks(bets), friends: friends.map((f) => f.id) });
+/** What alerts are about. `record` is set when the person wants reminders to lock picks. */
+export interface AlertTopics { bets: Bet[]; friends: Friend[]; record?: string }
+const wanted = ({ bets, friends, record }: AlertTopics): { picks: AlertPick[]; friends: string[]; record?: string } => ({ picks: toAlertPicks(bets), friends: friends.map((f) => f.id), ...(record ? { record } : {}) });
+
+/** On unless it was switched off on this device. */
+export const remindStore = createStore("betorbit.remind.v1", (raw) => raw !== "false");
+export const setReminders = (isOn: boolean) => { remindStore.write(isOn); notify(); };
 
 async function subscription(): Promise<PushSubscription> {
   const { key, error } = await call("GET");
@@ -52,10 +58,10 @@ async function subscription(): Promise<PushSubscription> {
 }
 
 /** Call it straight from a tap: phones only show their permission question then. Returns a problem, or null. */
-export async function turnOnAlerts(bets: Bet[], friends: Friend[]): Promise<string | null> {
+export async function turnOnAlerts(topics: AlertTopics): Promise<string | null> {
   if ((await Notification.requestPermission()) !== "granted") return "Your phone didn't allow notifications. You can allow them in its settings.";
   try {
-    const list = wanted(bets, friends);
+    const list = wanted(topics);
     const { error } = await call("POST", { address: (await subscription()).toJSON(), ...list });
     if (error) return error;
     remember({ sent: JSON.stringify(list), at: Date.now() });
@@ -80,11 +86,11 @@ export async function turnOffAlerts(): Promise<string | null> {
 }
 
 /** Keeps the server's list of open bets and friends current. */
-export async function updateAlerts(bets: Bet[], friends: Friend[]): Promise<void> {
+export async function updateAlerts(topics: AlertTopics): Promise<void> {
   const state = alertStore.read();
   if (!state || !canPush()) return;
   if (Notification.permission !== "granted") return remember(null);
-  const list = wanted(bets, friends);
+  const list = wanted(topics);
   const sent = JSON.stringify(list);
   if (sent === state.sent && Date.now() - state.at < CHECK_IN_MS) return;
   try {

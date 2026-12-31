@@ -1,26 +1,33 @@
 "use client";
 
 import { Bell, BellRing } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { alertStore, canPush, isBlocked, turnOffAlerts, turnOnAlerts, updateAlerts } from "@/lib/alerts-client";
-import { subscribe, useBets, useFriends } from "@/lib/bet-store";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { alertStore, canPush, isBlocked, remindStore, setReminders, turnOffAlerts, turnOnAlerts, updateAlerts, type AlertTopics } from "@/lib/alerts-client";
+import { subscribe, useBets, useFriends, useMyRecord } from "@/lib/bet-store";
 import { APP_NAME } from "@/lib/brand";
 import { isApple, isInstalled } from "@/lib/device";
 import { Section } from "./ui";
 
 const useIsOn = () => useSyncExternalStore(subscribe, () => alertStore.read() !== null, () => false);
 
+const useReminders = () => useSyncExternalStore(subscribe, remindStore.read, () => true);
+
+/** null while the page is still loading. */
+function useTopics(): AlertTopics | null {
+  const [bets, friends, record, reminds] = [useBets(), useFriends(), useMyRecord()?.id, useReminders()];
+  return useMemo(() => bets && friends && { bets, friends, record: reminds && record ? record : undefined }, [bets, friends, record, reminds]);
+}
+
 /** Keeps alerts current on every page; draws nothing. */
 export function AlertAgent() {
   const isOn = useIsOn();
-  const bets = useBets();
-  const friends = useFriends();
+  const topics = useTopics();
   useEffect(() => {
-    if (!isOn || !bets || !friends) return;
+    if (!isOn || !topics) return;
     // Waits for a run of changes, such as a sync, to finish.
-    const timer = setTimeout(() => void updateAlerts(bets, friends), 3_000);
+    const timer = setTimeout(() => void updateAlerts(topics), 3_000);
     return () => clearTimeout(timer);
-  }, [isOn, bets, friends]);
+  }, [isOn, topics]);
   return null;
 }
 
@@ -35,8 +42,9 @@ const HELP: Record<Exclude<Support, "yes">, string> = {
 
 export function AlertsCard() {
   const isOn = useIsOn();
-  const bets = useBets();
-  const friends = useFriends();
+  const topics = useTopics();
+  const recordId = useMyRecord()?.id;
+  const reminds = useReminders();
   const state = useSyncExternalStore(subscribe, support, () => null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -46,10 +54,20 @@ export function AlertsCard() {
     setError((await task()) ?? "");
     setBusy(false);
   };
-  if (!state || !bets || !friends) return null;
+  if (!state || !topics) return null;
   return (
     <Section title="Alerts" note="Get a notification when a bet settles or a friend locks a pick.">
       <div className="card grid gap-3 p-4">
+        {state === "yes" && isOn && recordId ? (
+          <label className="order-1 flex min-h-11 cursor-pointer items-center gap-3 border-t border-line pt-3 text-sm">
+            <input type="checkbox" className="size-5 shrink-0 accent-accent" checked={reminds} onChange={(e) => {
+              setReminders(e.target.checked);
+              // Sent at once, in case the app is closed right after.
+              void updateAlerts({ ...topics, record: e.target.checked ? recordId : undefined });
+            }} />
+            <span>Remind me to lock picks<span className="block text-xs text-muted">Around 10 AM and 4 PM Eastern, only when a game is coming up and its pick isn&apos;t locked.</span></span>
+          </label>
+        ) : null}
         {state !== "yes" ? <p className="text-sm text-muted">{HELP[state]}</p> : isOn ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="flex items-center gap-2 text-sm font-medium text-accent"><BellRing className="size-4" aria-hidden="true" />Alerts are on for this device</p>
@@ -57,7 +75,7 @@ export function AlertsCard() {
           </div>
         ) : (
           <>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void run(() => turnOnAlerts(bets, friends))}><Bell className="size-4" aria-hidden="true" />{busy ? "Turning on…" : "Turn on alerts"}</button>
+            <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void run(() => turnOnAlerts(topics))}><Bell className="size-4" aria-hidden="true" />{busy ? "Turning on…" : "Turn on alerts"}</button>
             <p className="text-xs leading-relaxed text-muted">Results arrive the morning after a game. To send them, we store your open picks and who you follow, but never your stakes. Turning alerts off deletes that.</p>
           </>
         )}
