@@ -82,6 +82,12 @@ export interface PropBookOdds {
   under: number;
 }
 
+/** One book's other lines for a prop, as [line, over price, under price]. */
+export interface PropAlts {
+  bookName: string;
+  lines: [number, number | null, number | null][];
+}
+
 export interface PropMarket {
   id: string;
   game: Game;
@@ -91,6 +97,8 @@ export interface PropMarket {
   /** Most recent first. */
   log: PlayerGameLog[];
   odds: PropBookOdds[];
+  /** Lines besides each book's main one, when the source has them. */
+  alts?: PropAlts[];
 }
 
 export type BetResult = "pending" | "won" | "lost" | "push";

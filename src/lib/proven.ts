@@ -1,4 +1,4 @@
-import { americanToDecimal, isValidAmerican } from "./odds";
+import { americanToDecimal, formatLine, isValidAmerican } from "./odds";
 import { LEAGUES } from "./leagues";
 import { parsePropPick, RESULT_LEAGUES } from "./results";
 import { readPicks, type CheckPick, type PickPrice } from "./slip-check";
@@ -67,7 +67,8 @@ export function lockPick(record: ProvenRecord, { id, odds, pick }: LockRequest, 
   if (!price.found) {
     if (price.why === "game") return "No upcoming game matches, or it has already started.";
     if (price.why === "wording") return "The app can't read this pick well enough to check its result.";
-    return "No sportsbook we follow lists that exact line right now, so it can't be checked.";
+    if (price.why === "line" && price.line !== undefined) return `No sportsbook we follow has that exact line. Most are at ${pick.market === "Spread" ? formatLine(price.line) : price.line} right now, and only listed lines can be locked.`;
+    return "No sportsbook we follow lists that right now, so it can't be checked.";
   }
   if (Date.parse(price.startsAt) <= now) return "That game has already started.";
   if (americanToDecimal(odds) > americanToDecimal(price.quotes[0].odds) * PAYOUT_ROOM) return "Those odds are better than any sportsbook we follow is offering, so they can't be locked.";

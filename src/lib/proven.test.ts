@@ -42,7 +42,8 @@ describe("proven records", () => {
   it("refuses started games, made-up odds and unlisted lines", () => {
     expect(lockPick(empty, request(), price, Date.parse(startsAt))).toMatch(/already started/);
     expect(lockPick(empty, request({ odds: 200 }), price, now)).toMatch(/better than any/);
-    expect(lockPick(empty, request(), { found: false, why: "line" }, now)).toMatch(/exact line/);
+    expect(lockPick(empty, request(), { found: false, why: "line", line: 6.5 }, now)).toMatch(/exact line.*6\.5/);
+    expect(lockPick(empty, request(), { found: false, why: "price" }, now)).toMatch(/can't be checked/);
   });
   it("allows one pick per question, so nobody takes both sides", () => {
     const first = lockPick(empty, request(), price, now);

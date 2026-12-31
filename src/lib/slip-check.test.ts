@@ -35,6 +35,16 @@ describe("checking a slip", () => {
     expect(check({ market: "Player prop", selection: "Joe Burrow Over 260.5 Passing Yards" })).toEqual({ found: false, why: "line", line: 249.5 });
     expect(check({ market: "Player prop", selection: "Nobody Over 1.5 Passing Yards" })).toEqual({ found: false, why: "price" });
   });
+  it("prices lines besides the main one, even with one side", () => {
+    const more = [{ ...props[0], alts: [{ bookName: "A", lines: [[239.5, -150, 120], [229.5, -210, null]] as [number, number, number | null][] }] }];
+    const at = (selection: string) => pricePick(pick({ market: "Player prop", selection }), games, more, now);
+    expect(priced(at("Joe Burrow Over 239.5 Passing Yards")).fair).toBeGreaterThan(0.55);
+    expect(at("Joe Burrow Under 239.5 Passing Yards")).toMatchObject({ quotes: [{ book: "A", odds: 120 }] });
+    const oneSided = at("Joe Burrow Over 229.5 Passing Yards");
+    expect(oneSided).toMatchObject({ found: true, fair: null, quotes: [{ book: "A", odds: -210 }] });
+    expect(reportSlip([oneSided], -210)).toMatchObject({ fair: null, verdict: null });
+    expect(at("Joe Burrow Under 229.5 Passing Yards")).toEqual({ found: false, why: "line", line: 249.5 });
+  });
   it("won't price started games, parts of games or unknown teams", () => {
     expect(check({}, Date.parse(game.startsAt) + 1)).toEqual({ found: false, why: "game" });
     expect(check({ selection: "CIN -0.5 (1st Half)", market: "Spread" })).toEqual({ found: false, why: "wording" });
