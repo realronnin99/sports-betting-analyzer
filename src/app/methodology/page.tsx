@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { InjurySource } from "@/components/injury-report";
 import { PageHeader } from "@/components/ui";
 import { getProvider } from "@/lib/data";
 import { TEAM_LEAGUES } from "@/lib/leagues";
@@ -53,6 +54,10 @@ export default function MethodologyPage() {
           </table>
         </div>
         <p>These are rough round numbers, not measurements. &ldquo;Margin spread&rdquo; is one standard deviation.</p>
+      </Block>
+      <Block title="Injury reports">
+        <p>NFL games show the teams&apos; official injury reports, which update once a day. &ldquo;Questionable&rdquo; means it&apos;s uncertain whether the player will play, and &ldquo;Doubtful&rdquo; means it&apos;s unlikely. Changes shortly before kickoff aren&apos;t included. <InjurySource />. We shorten the wording.</p>
+        <p>The projections don&apos;t use these reports. Other sports don&apos;t have one here, because we haven&apos;t found a source we&apos;re free to use.</p>
       </Block>
       <Block title="Player projections">
         <p>The projected average weights recent games more: a game eight back counts half as much as the latest. The chance of going over a line comes from how much the player&apos;s own results vary. It uses about ten games and skips any where the player recorded nothing, which can hide a rare true zero.</p>

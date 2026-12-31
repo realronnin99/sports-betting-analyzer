@@ -1,6 +1,7 @@
 import type { MarketKey } from "../market";
 import type { GameResult } from "../results";
-import type { GameDetail, GameLines, LeagueId, PlayerGameLog, PropMarket } from "../types";
+import type { InjuryReport } from "../injuries";
+import type { Game, GameDetail, GameLines, LeagueId, PlayerGameLog, PropMarket } from "../types";
 
 export interface ProviderInfo {
   name: string;
@@ -51,6 +52,8 @@ export interface SportsDataProvider {
   results?(league: LeagueId, day: string): Promise<GameResult[]>;
   /** A league's spreads and totals besides the main ones, by game id. */
   gameLines?(league: LeagueId): Promise<Map<string, GameLines>>;
+  /** The teams' injury reports for one game, or null when the source has none for it. */
+  injuries?(game: Game): Promise<InjuryReport | null>;
   /** When a league's player props were last downloaded. */
   propsUpdatedAt?(league: LeagueId): Promise<string>;
 }

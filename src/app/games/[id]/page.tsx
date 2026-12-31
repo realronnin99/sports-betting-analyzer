@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BarChart } from "@/components/bar-chart";
+import { InjuryReportCard } from "@/components/injury-report";
 import { ParlaySwitch } from "@/components/parlay-bar";
 import { LinePicker } from "@/components/line-picker";
 import { LocalTime } from "@/components/local-time";
@@ -20,6 +21,7 @@ import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components
 import { getRequestProvider } from "@/lib/data/request";
 import { chance, pct, shortDate, signed } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
+import { concerns, injuryOf } from "@/lib/injuries";
 import { isFight, matchup, matchupName } from "@/lib/matchup";
 import { gameLineOptions, usualLine } from "@/lib/lines";
 import { compare, consensus, gameMarket, MARKET_KEYS } from "@/lib/market";
@@ -57,6 +59,11 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
     return [];
   });
   const lines = isFight(game) ? null : (await provider.gameLines?.(league).catch(() => null))?.get(id);
+  // Undefined when this game can't have one, null when it couldn't be loaded.
+  const injuries = league === "nfl" && provider.injuries ? await provider.injuries(game).then((r) => r ?? undefined, (e: unknown) => {
+    console.error(e instanceof Error ? e.message : "Injury report failed");
+    return null;
+  }) : undefined;
   const projection = projectDetail(detail);
   const market = {
     moneyline: consensus(gameMarket(odds, "moneyline")),
@@ -144,6 +151,8 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
         )}
       </Section>}
 
+      {injuries === undefined ? null : <InjuryReportCard game={game} report={injuries} />}
+
       <Section title="Sportsbook odds">
         {previous ? <MovesNote /> : null}
         {odds.length ? <PriceAge at={detail.pricesAt} className="mb-3" /> : null}
@@ -223,7 +232,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
     <>
       {header}
       {odds.length || players ? <ParlaySwitch className="mt-5" /> : null}
-      {players ? <GameTabs game={gamePanel} count={players} playersFirst={!odds.length} players={<PlayerPropList rows={props.map((p) => toPropRow(p, true))} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />} /> : gamePanel}
+      {players ? <GameTabs game={gamePanel} count={players} playersFirst={!odds.length} players={<PlayerPropList rows={props.map((p) => ({ ...toPropRow(p, true), injury: concerns([injuryOf(injuries, p.player.team?.abbr, p.player.name)].filter((i) => i !== null))[0] }))} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />} /> : gamePanel}
     </>
   );
 }

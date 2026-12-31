@@ -78,6 +78,10 @@ The same key settles tracked bets from final scores, the morning after each game
 
 A player's recent games load only when someone chooses "Show recent games". Each lookup uses up to 12 of the monthly allowance and is kept for two days.
 
+### NFL injury reports
+
+NFL games show the teams' official injury reports from [nflverse](https://github.com/nflverse/nflverse-data), updated daily. It needs no key. The data is licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), so keep the credit on every page that shows it.
+
 ## Turning on sync
 
 Sync needs a small online database. Without one, the app hides it.
