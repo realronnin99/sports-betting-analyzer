@@ -1,4 +1,5 @@
 import { proTeam, shortName } from "./data/live/teams";
+import { schoolOf } from "./team-colors";
 import type { LeagueId } from "./types";
 
 /** Matches names that different sources write differently. */
@@ -16,7 +17,7 @@ export function isTeam(league: LeagueId, text: string, fullName: string): boolea
   }
   // Schools must match exactly: "Georgia" isn't "Georgia Tech".
   const key = (s: string) => plain(s).replace(/ st$/, " state").replace(/ st /g, " state ");
-  return key(text) === key(fullName) || key(text) === key(shortName(league, fullName));
+  return key(text) === key(fullName) || key(text) === key(shortName(league, fullName)) || (schoolOf(text) !== null && schoolOf(text) === schoolOf(fullName));
 }
 
 export function samePlayer(a: string, b: string): boolean {

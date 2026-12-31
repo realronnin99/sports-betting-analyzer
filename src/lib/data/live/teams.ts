@@ -1,3 +1,4 @@
+import { isSchoolOnly } from "../../team-colors";
 import type { LeagueId } from "../../types";
 
 /** Standard abbreviations, keyed by the last word(s) of the team name. */
@@ -61,6 +62,8 @@ export function shortName(league: LeagueId, name: string): string {
   if (league === "mma") return surname(name);
   const pro = LOOKUP.find((l) => l.league === league);
   if (pro) return pro.teams.find((t) => name === t.suffix || name.endsWith(` ${t.suffix}`))?.abbr ?? name;
+  // One feed already leaves the mascot out, and "Ole Miss" mustn't become "Ole".
+  if (isSchoolOnly(name)) return name;
   const trimmed = TWO_WORD_MASCOT.test(name) ? name.replace(TWO_WORD_MASCOT, "") : name.replace(/\s\S+$/, "");
   return trimmed || name;
 }

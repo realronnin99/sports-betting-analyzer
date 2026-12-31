@@ -1,3 +1,4 @@
+import { schoolOf } from "../../team-colors";
 import { isValidAmerican } from "../../odds";
 import type { Game, GameLines, LeagueId, LineAlts, PropBookOdds, StatKind } from "../../types";
 
@@ -207,12 +208,16 @@ export const toAlts = (alts: Alts[]): LineAlts[] => alts.map(([bookId, lines]) =
 
 const simple = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
+/** For colleges, one feed says "Florida" where the other says "Florida Gators". */
+const sameTeam = (league: LeagueId, x: string, y: string) =>
+  simple(x) === simple(y) || ((league === "ncaaf" || league === "ncaab") && schoolOf(x) !== null && schoolOf(x) === schoolOf(y));
+
 /** Finds the same game in the odds feed, which has its own ids. */
 export function matchGame(event: CompactEvent, games: Game[]): Game | null {
-  const [home, away, at] = [simple(event.home), simple(event.away), Date.parse(event.startsAt)];
+  const at = Date.parse(event.startsAt);
   return (
     games
-      .filter((g) => simple(g.home.name) === home && simple(g.away.name) === away)
+      .filter((g) => sameTeam(g.league, event.home, g.home.name) && sameTeam(g.league, event.away, g.away.name))
       .map((game) => ({ game, gap: Math.abs(Date.parse(game.startsAt) - at) }))
       .filter((x) => x.gap < 12 * 3_600_000)
       .sort((x, y) => x.gap - y.gap)[0]?.game ?? null

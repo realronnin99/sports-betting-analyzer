@@ -26,7 +26,8 @@ const college = new Map(
   COLLEGE.trim().split("\n").flatMap((line) => {
     const [names, colors] = line.split("=");
     const [a, b] = colors.split(",");
-    return names.split("|").map((n) => [n, [`#${a}`, `#${b}`]] as [string, TeamColors]);
+    const all = names.split("|");
+    return all.map((n) => [n, { school: all[0], colors: [`#${a}`, `#${b}`] }] as [string, { school: string; colors: TeamColors }]);
   }),
 );
 
@@ -34,7 +35,7 @@ const college = new Map(
 const OTHER_SCHOOL = /^(state|tech|am|a|at|southern|northern|eastern|western|central|christian|international|atlantic|baptist|valley|city|upstate|oh|md|pa|ny|college|commerce|corpus)$/;
 
 /** Longest school name that starts the text, leaving only a mascot. */
-function schoolColors(name: string): TeamColors | null {
+function findSchool(name: string) {
   const words = normalize(name).split(" ");
   for (let n = words.length; n > 0; n--) {
     const found = college.get(words.slice(0, n).join(" "));
@@ -43,6 +44,12 @@ function schoolColors(name: string): TeamColors | null {
   return null;
 }
 
+/** One name per school, so "USC Trojans", "USC" and "Southern California" all match. null when it isn't in the list. */
+export const schoolOf = (name: string): string | null => findSchool(name)?.school ?? null;
+
+/** Whether the text is a school and nothing more, as in "Ole Miss" but not "Ole Miss Rebels". */
+export const isSchoolOnly = (name: string): boolean => college.has(normalize(name));
+
 /** null only for a school that isn't in the list. */
 export const teamColors = ({ league, abbr, name }: Pick<Team, "league" | "abbr" | "name">): TeamColors | null =>
-  league === "ncaaf" || league === "ncaab" ? schoolColors(name) : (pro.get(`${league} ${abbr}`) ?? null);
+  league === "ncaaf" || league === "ncaab" ? findSchool(name)?.colors ?? null : (pro.get(`${league} ${abbr}`) ?? null);
