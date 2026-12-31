@@ -31,6 +31,7 @@ import { homeCover, overTotal, projectDetail, teamForm } from "@/lib/model/game"
 import { chanceMove } from "@/lib/moves";
 import { formatLine } from "@/lib/odds";
 import { toPropRow } from "@/lib/prop-row";
+import { withMoreBooks } from "@/lib/more-books";
 import { teamColors } from "@/lib/team-colors";
 import type { BetMarket, TeamGameLog } from "@/lib/types";
 
@@ -49,10 +50,10 @@ const marginBars = (log: TeamGameLog[]) =>
 async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] }) {
   const provider = await getRequestProvider();
   const { id } = await params;
-  const detail = await provider.getGame(id);
+  const listed = await provider.getGame(id);
   const mine = await getMyBooks();
-  if (!detail) notFound();
-  const { game, odds, previous, homeLog, awayLog } = detail;
+  if (!listed) notFound();
+  const { game, previous, homeLog, awayLog } = listed;
   const { home, away, league } = game;
   const info = LEAGUES[league];
   const [awayColors, homeColors] = [teamColors(away), teamColors(home)];
@@ -62,6 +63,8 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
     return [];
   });
   const lines = isFight(game) ? null : (await provider.gameLines?.(league).catch(() => null))?.get(id);
+  const detail = withMoreBooks(listed, lines);
+  const { odds } = detail;
   // Undefined when this game can't have one, null when it couldn't be loaded.
   const injuries = league === "nfl" && provider.injuries ? await provider.injuries(game).then((r) => r ?? undefined, (e: unknown) => {
     console.error(e instanceof Error ? e.message : "Injury report failed");
@@ -73,7 +76,9 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
     spread: consensus(gameMarket(odds, "spread")),
     total: consensus(gameMarket(odds, "total")),
   };
-  const moved = chanceMove(odds, previous);
+  const change = chanceMove(odds, previous);
+  // Only some books were listed both times, so their change is applied to the chance shown here.
+  const moved = change && market.moneyline && { now: market.moneyline.a, was: Math.min(0.99, Math.max(0.01, market.moneyline.a - (change.now - change.was))) };
   // Told from the side of the team that gained.
   const gainer = moved && (moved.now > moved.was ? { abbr: home.abbr, ...moved } : { abbr: away.abbr, was: 1 - moved.was, now: 1 - moved.now });
   const event = matchup(game);
@@ -159,7 +164,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
 
       <Section title="Sportsbook odds">
         {previous ? <MovesNote /> : null}
-        {odds.length ? <PriceAge at={detail.pricesAt} className="mb-3" /> : null}
+        {odds.length ? <PriceAge at={detail.pricesAt} more={detail.more} className="mb-3" /> : null}
         {odds.length ? null : <p className="card p-5 text-sm text-muted"><PricesDue at={detail.pricesDue} /></p>}
         <div className="grid gap-4">
           {(fight ? (["moneyline"] as const) : MARKET_KEYS).map((key) => {

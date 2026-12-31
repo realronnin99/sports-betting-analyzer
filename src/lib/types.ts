@@ -54,6 +54,8 @@ export interface GameDetail {
   isPossible?: boolean;
   /** When real prices were last checked; simulated sources leave this out. */
   pricesAt?: string;
+  /** Sportsbooks whose prices came, at least partly, from the second feed, and when that was checked. */
+  more?: { books: string[]; at: string };
 }
 
 export interface Player {

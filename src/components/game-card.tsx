@@ -36,7 +36,7 @@ export function GameCard({ detail }: { detail: GameDetail }) {
       </div>
       {detail.isPossible ? <p className="mt-3 text-sm text-warn">Only happens if both teams advance.</p> : null}
       <div className="mt-3 flex flex-wrap items-baseline justify-end gap-x-3 gap-y-1">
-        {odds.length ? <PriceAge at={detail.pricesAt} className="mr-auto" /> : null}
+        {odds.length ? <PriceAge at={detail.pricesAt} more={detail.more} className="mr-auto" /> : null}
         <p className="text-right text-xs text-muted">{odds.length ? "Chance to win the game" : <PricesDue at={detail.pricesDue} />}</p>
       </div>
       <div className="mt-1 grid gap-3">

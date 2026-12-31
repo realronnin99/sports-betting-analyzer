@@ -18,7 +18,7 @@ import { Empty, LeagueTag, Loading, PageHeader, Probability, Section } from "@/c
 import { getProvider } from "@/lib/data";
 import { canProve } from "@/lib/data/proven";
 import { getMyBooks } from "@/lib/data/my-books";
-import { getRequestProvider } from "@/lib/data/request";
+import { addMoreBooks, getRequestProvider } from "@/lib/data/request";
 import { pct, signed } from "@/lib/format";
 import { compare, consensus, gameMarket } from "@/lib/market";
 import { projectDetail } from "@/lib/model/game";
@@ -46,13 +46,15 @@ async function Slate() {
 
   if (!games.length) return <div className="mt-8"><Empty title="No upcoming games">Check back later.</Empty></div>;
 
-  const priced = games.filter((g) => g.odds.length);
+  // Best value stays with the main feed, whose prices were all checked at the same time.
+  const everywhere = await addMoreBooks(games);
+  const priced = everywhere.filter((g) => g.odds.length);
   // An empty list shouldn't be the first thing people see.
   const value = <ValueList scan={scan} nextChecks={nextChecks} isSimulated={isSimulated} mine={mine.length} elsewhere={elsewhere} />;
   return (
     <>
       {scan.picks.length ? value : null}
-      <FollowedGames games={games.map(({ game, odds }) => {
+      <FollowedGames games={everywhere.map(({ game, odds }) => {
         const side = (t: Team) => ({ league: t.league, abbr: t.abbr, name: t.name, colors: teamColors(t) });
         return { id: game.id, league: game.league, startsAt: game.startsAt, away: side(game.away), home: side(game.home), homeChance: consensus(gameMarket(odds, "moneyline"))?.a ?? null };
       })} />

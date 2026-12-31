@@ -68,7 +68,9 @@ const DAYS_AHEAD = 4;
 
 /** Games whose winner can be bet on both ways, soonest first. Fights are left out because a draw or no contest can void one bet's bonus. */
 export function promoGames(games: GameDetail[], now: number): PromoGame[] {
-  return games.flatMap(({ game, odds, pricesAt }): PromoGame[] => {
+  return games.flatMap(({ game, odds, pricesAt: checkedAt, more }): PromoGame[] => {
+    // The oldest price decides whether they can be compared.
+    const pricesAt = checkedAt && more && more.at < checkedAt ? more.at : checkedAt;
     const wait = Date.parse(game.startsAt) - now;
     if (game.league === "mma" || wait <= 0 || wait > DAYS_AHEAD * 24 * HOUR || (pricesAt && now - Date.parse(pricesAt) > MAX_AGE_HOURS * HOUR)) return [];
     const quotes = gameMarket(odds, "moneyline").map(({ bookName, a, b }) => ({ bookName, a, b }));
