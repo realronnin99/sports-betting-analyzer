@@ -8,6 +8,7 @@ import { FriendsLink } from "@/components/friends-link";
 import { InstallCard } from "@/components/install-card";
 import { LocalTime } from "@/components/local-time";
 import { NextGames } from "@/components/next-games";
+import { HomeTop } from "@/components/home-top";
 import { StartCard } from "@/components/start-flow";
 import { TeamBadge } from "@/components/team";
 import { ThemeButton } from "@/components/theme-button";
@@ -86,11 +87,13 @@ export default function DashboardPage() {
     <>
       <Suspense fallback={null}><Welcome /></Suspense>
       <PageHeader title="Dashboard" action={<ThemeButton />} />
-      <StartCard />
       <CheckLink />
-      <DashboardPerformance settle={Boolean(results) && info.hasProps} prices={Boolean(pregamePrices)} />
-      {canProve() ? <FriendsLink /> : null}
-      <InstallCard />
+      <HomeTop>
+        <StartCard />
+        <DashboardPerformance settle={Boolean(results) && info.hasProps} prices={Boolean(pregamePrices)} />
+        {canProve() ? <FriendsLink /> : null}
+        <InstallCard />
+      </HomeTop>
       <Suspense fallback={<div className="mt-8"><Loading /></div>}>
         <Slate />
       </Suspense>

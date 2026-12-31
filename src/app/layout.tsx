@@ -15,6 +15,8 @@ import { ParlayBar } from "@/components/parlay-bar";
 import { SyncAgent } from "@/components/sync-card";
 import { WinToast } from "@/components/win-toast";
 import { getProvider } from "@/lib/data";
+import { BooksAgent } from "@/lib/use-books";
+import { HOME_SCRIPT } from "@/lib/home-height";
 import { siteUrl } from "@/lib/site";
 import { THEME_SCRIPT } from "@/lib/themes";
 import "./globals.css";
@@ -37,7 +39,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   const email = process.env.CONTACT_EMAIL;
   return (
     <html lang="en" className={GeistSans.variable} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${SPLASH_SCRIPT}` }} /></head>
+      <head><script dangerouslySetInnerHTML={{ __html: `${THEME_SCRIPT};${SPLASH_SCRIPT};${HOME_SCRIPT}` }} /></head>
       <body className="min-h-dvh antialiased">
         <Splash />
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-card focus:p-3">
@@ -48,6 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Suspense>
         <Suspense fallback={null}><AgeGate /></Suspense>
         <SyncAgent />
+        <BooksAgent />
         <AlertAgent />
         <WinToast />
         <Suspense fallback={null}><AutoUpdate /></Suspense>

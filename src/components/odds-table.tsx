@@ -29,6 +29,8 @@ export function OddsTable({ quotes: listed, before = [], market, betMarket, side
 }) {
   const quotes = mineFirst(listed, mine, (q) => q.bookName);
   const own = atMine(quotes, mine, (q) => q.bookName);
+  // Another book can still pay more, so say whose best it is.
+  const isOwn = mine.length > 0 && isMine(own[0]?.bookName ?? "", mine);
   const fair = consensus(quotes);
   if (!fair) return <p className="px-4 py-6 text-sm text-muted">No prices available for this market.</p>;
   const rows = order === "ab" ? (["a", "b"] as const) : (["b", "a"] as const);
@@ -60,8 +62,8 @@ export function OddsTable({ quotes: listed, before = [], market, betMarket, side
                   <span className="block text-[11px] font-normal tabular-nums text-muted sm:hidden">Fair {pct(p)}{fairLine !== undefined ? <span className="block">at {lineText(fairLine)}</span> : null}</span>
                 </th>
                 {quotes.map((q) => {
-                  // When every book ties, no single one is worth pointing out.
-                  const isBest = best.has(q.bookId) && best.size < own.length;
+                  // When every book ties, no single one is worth pointing out. Someone's only book always is.
+                  const isBest = best.has(q.bookId) && (best.size < own.length || (isOwn && own.length === 1));
                   const line = sideLine(side, q.line);
                   const move = priceMove(q, before.find((x) => x.bookId === q.bookId), side, market);
                   const oldLine = sideLine(side, move?.was.line);
@@ -78,7 +80,7 @@ export function OddsTable({ quotes: listed, before = [], market, betMarket, side
                           {line !== undefined ? <span className="block text-ink sm:mr-1 sm:inline">{lineText(line)} </span> : null}
                           {formatAmerican(q[side])}
                         </span>
-                        <span className="text-[11px] text-muted">{isBest ? (market === "moneyline" ? "Best" : "Best line") : pct(impliedProbability(q[side]))}</span>
+                        <span className="text-[11px] text-muted">{isBest ? isOwn ? "Your best" : (market === "moneyline" ? "Best" : "Best line") : pct(impliedProbability(q[side]))}</span>
                         {move ? <PriceMove move={move} was={oldLine !== undefined && oldLine !== line ? lineText(oldLine) : formatAmerican(move.was.price)} /> : null}
                         <span className="sr-only">. Add to tracker</span>
                         <Plus aria-hidden="true" className="absolute right-0.5 top-0.5 hidden size-3 text-muted group-hover:block" />
@@ -102,7 +104,7 @@ export function OddsTable({ quotes: listed, before = [], market, betMarket, side
 export function OddsNote({ mine = [] }: { mine?: readonly string[] }) {
   return (
     <p className="mt-3 max-w-3xl text-xs leading-relaxed text-muted">
-      {mine.length ? <>Your sportsbooks come first, with their names in color, and only they can be marked best. </> : null}Percentages under a price are its implied probability: the win rate needed to break even. Fair price averages the books at the most common line, or the middle one when they all differ, after removing their margin. On spreads, totals and props, &ldquo;best line&rdquo; is the
+      {mine.length ? <>Your sportsbooks come first, with their names in color, and &ldquo;your best&rdquo; is the best among them. </> : null}Percentages under a price are its implied probability: the win rate needed to break even. Fair price averages the books at the most common line, or the middle one when they all differ, after removing their margin. On spreads, totals and props, &ldquo;best line&rdquo; is the
       most favorable number, even when its price is worse, so check both. Select a
       price to add it to your tracker.
     </p>

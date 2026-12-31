@@ -12,6 +12,16 @@ export const readBooks = (value: string | undefined): string[] =>
   [...new Set((value ?? "").split(".").filter((k) => /^[a-z0-9]{1,30}$/.test(k)))].slice(0, MAX_BOOKS);
 export const writeBooks = (names: string[]): string => readBooks(names.map(bookKey).join(".")).join(".");
 
+/** A choice as devices share it. The cookie is only a copy that the server can read. */
+export interface BookChoice {
+  books: string[];
+  updatedAt: string;
+}
+export function isBookChoice(x: unknown): x is BookChoice {
+  const c = x as BookChoice | null;
+  return typeof c === "object" && c !== null && Array.isArray(c.books) && c.books.every((b) => typeof b === "string") && readBooks(c.books.join(".")).length === c.books.length && typeof c.updatedAt === "string" && !Number.isNaN(Date.parse(c.updatedAt));
+}
+
 /** Choosing none means all of them. */
 export const isMine = (name: string, mine: readonly string[]): boolean => !mine.length || mine.includes(bookKey(name));
 

@@ -87,7 +87,7 @@ describe("player history", () => {
 });
 
 describe("sync", () => {
-  const doc = (over: Partial<SyncDoc> = {}): SyncDoc => ({ bets: [], deleted: {}, limit: null, follows: null, record: null, friends: null, ...over });
+  const doc = (over: Partial<SyncDoc> = {}): SyncDoc => ({ bets: [], deleted: {}, limit: null, follows: null, record: null, friends: null, books: null, ...over });
   const at = (n: number) => `2026-12-30T0${n}:00:00.000Z`;
   it("keeps the latest change, the same way round on both devices", () => {
     const a = doc({ bets: [bet({ stake: 10, updatedAt: at(1) }), bet({ id: "2" })], limit: { amount: 50, period: "week", updatedAt: at(1) } });
@@ -120,7 +120,7 @@ describe("sync", () => {
     expect(readDoc({ follows: { teams: [{ league: "zzz", abbr: "X" }], updatedAt: at(1) } }).follows).toBeNull();
   });
   it("ignores junk", () => {
-    expect(readDoc({ bets: [{ id: 1 }, bet()], deleted: { a: 5, b: "nope", c: at(1) }, limit: { amount: -1 } })).toEqual({ bets: [bet()], deleted: { c: at(1) }, limit: null, follows: null, record: null, friends: null });
+    expect(readDoc({ bets: [{ id: 1 }, bet()], deleted: { a: 5, b: "nope", c: at(1) }, limit: { amount: -1 } })).toEqual({ bets: [bet()], deleted: { c: at(1) }, limit: null, follows: null, record: null, friends: null, books: null });
     expect(readDoc("x")).toEqual(doc());
   });
   it("locks data so only the same code opens it", async () => {

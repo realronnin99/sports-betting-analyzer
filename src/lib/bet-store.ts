@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { isBet } from "./bets";
+import { isBookChoice, type BookChoice } from "./books";
 import { isFollows, MAX_FOLLOWS, toggleTeam, type Follows, type TeamRef } from "./follows";
 import { isFriends, MAX_FRIENDS, type Friend, type Friends } from "./friends";
 import { isLimit, type SpendingLimit } from "./limits";
@@ -60,6 +61,7 @@ const limitStore = createStore("linescope.limit.v1", (raw): SpendingLimit | null
 const followStore = createStore("betorbit.follows.v1", (raw): Follows | null => { const x = json(raw); return isFollows(x) ? x : null; });
 const recordStore = createStore("betorbit.record.v1", (raw): MyRecord | null => { const x = json(raw); return isMyRecord(x) ? x : null; });
 const friendStore = createStore("betorbit.friends.v1", (raw): Friends | null => { const x = json(raw); return isFriends(x) ? x : null; });
+const bookStore = createStore("betorbit.books.v1", (raw): BookChoice | null => { const x = json(raw); return isBookChoice(x) ? x : null; });
 export const codeStore = createStore("linescope.sync.v1", (raw): string | null => { const x = json(raw); return typeof x === "string" ? x : null; });
 
 export const notify = () => listeners.forEach((l) => l());
@@ -130,6 +132,10 @@ export function followFriend({ id, name }: Friend): boolean {
 }
 export const unfollowFriend = (id: string): boolean => changed(friendStore.write({ people: (friendStore.read()?.people ?? NOBODY).filter((f) => f.id !== id), updatedAt: now() }));
 
+/** Null until someone picks. */
+export const useBookChoice = (): BookChoice | null => useSyncExternalStore(subscribe, bookStore.read, () => null);
+export const saveBookChoice = (books: string[], updatedAt = now()) => changed(bookStore.write({ books, updatedAt }));
+
 /** An empty id means it was deleted, so other devices forget it too. */
 export const saveMyRecord = (record: Omit<MyRecord, "updatedAt"> | null) => changed(recordStore.write({ ...(record ?? { id: "", key: "" }), updatedAt: now() }));
 
@@ -142,14 +148,14 @@ export function importBets(incoming: Bet[]): number | null {
   return changed(betStore.write([...bets, ...added])) ? added.length : null;
 }
 
-export const readLocal = (): SyncDoc => ({ bets: betStore.read(), deleted: deletedStore.read(), limit: limitStore.read(), follows: followStore.read(), record: recordStore.read(), friends: friendStore.read() });
+export const readLocal = (): SyncDoc => ({ bets: betStore.read(), deleted: deletedStore.read(), limit: limitStore.read(), follows: followStore.read(), record: recordStore.read(), friends: friendStore.read(), books: bookStore.read() });
 
 /** Folds in another device's copy and returns the result. Throws if the browser won't store it. */
 export function mergeLocal(remote: SyncDoc): SyncDoc {
   const local = readLocal();
   const merged = mergeDocs(local, remote);
   if (canonical(merged) !== canonical(local)) {
-    if (!(betStore.write(merged.bets) && deletedStore.write(merged.deleted) && limitStore.write(merged.limit) && followStore.write(merged.follows) && recordStore.write(merged.record) && friendStore.write(merged.friends))) throw new Error("This browser refused to save the synced bets");
+    if (!(betStore.write(merged.bets) && deletedStore.write(merged.deleted) && limitStore.write(merged.limit) && followStore.write(merged.follows) && recordStore.write(merged.record) && friendStore.write(merged.friends) && bookStore.write(merged.books))) throw new Error("This browser refused to save the synced bets");
     notify();
   }
   return merged;
