@@ -11,6 +11,7 @@ import { FeedbackLink } from "@/components/feedback-link";
 import { Logo } from "@/components/logo";
 import { BottomNav, SideNav } from "@/components/nav";
 import { Splash, SPLASH_SCRIPT } from "@/components/splash";
+import { ParlayBar } from "@/components/parlay-bar";
 import { SyncAgent } from "@/components/sync-card";
 import { WinToast } from "@/components/win-toast";
 import { getProvider } from "@/lib/data";
@@ -84,6 +85,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </footer>
         </div>
         <Suspense fallback={null}>
+          <ParlayBar />
           <BottomNav hasProps={info.hasProps} />
         </Suspense>
       </body>

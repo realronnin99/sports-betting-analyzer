@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BarChart } from "@/components/bar-chart";
+import { ParlaySwitch } from "@/components/parlay-bar";
 import { LinePicker } from "@/components/line-picker";
 import { LocalTime } from "@/components/local-time";
 import { OddsNote, OddsTable } from "@/components/odds-table";
@@ -67,6 +68,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
 
       {updated ? <p className="mt-2 text-sm text-muted">Player prices as of <LocalTime iso={updated} />. Lines move often, so confirm with the sportsbook.</p> : null}
 
+      <ParlaySwitch className="mt-4" />
       {line !== undefined && lines.length > 1 ? (
         <Section title="Move the line" note="Tap plus or minus to see what books pay at each number. Tap a price to add it to your bets.">
           <LinePicker options={lines} usual={line} subject={{ kind: "prop", player: player.name, stat }} recent={log.slice(0, 10).map((g) => g.value)} league={game.league} event={versus} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />

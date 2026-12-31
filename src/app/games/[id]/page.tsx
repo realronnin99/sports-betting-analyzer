@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BarChart } from "@/components/bar-chart";
+import { ParlaySwitch } from "@/components/parlay-bar";
 import { LinePicker } from "@/components/line-picker";
 import { LocalTime } from "@/components/local-time";
 import { PriceAge } from "@/components/price-age";
@@ -221,6 +222,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
   return (
     <>
       {header}
+      {odds.length || players ? <ParlaySwitch className="mt-5" /> : null}
       {players ? <GameTabs game={gamePanel} count={players} playersFirst={!odds.length} players={<PlayerPropList rows={props.map((p) => toPropRow(p, true))} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />} /> : gamePanel}
     </>
   );

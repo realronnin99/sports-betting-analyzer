@@ -53,8 +53,8 @@ export const isLockable = (b: Bet, now: number): boolean =>
 /** Prices are up to a day old, so allow the best listed payout and a little more. */
 const PAYOUT_ROOM = 1.05;
 
-/** One lock per question, so nobody can take both sides or repeat a pick. */
-const question = (p: Pick<Bet, "league" | "event" | "market" | "selection" | "startsAt">) => {
+/** The same for both sides and every line of a bet. One lock per question, so nobody can take both sides or repeat a pick. */
+export const question = (p: Pick<Bet, "league" | "event" | "market" | "selection" | "startsAt">) => {
   const prop = p.market === "Player prop" ? parsePropPick(p.selection) : null;
   const plain = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "");
   return [p.league, p.event, p.startsAt, p.market, prop ? plain(prop.player) + plain(prop.stat) : ""].join("|");

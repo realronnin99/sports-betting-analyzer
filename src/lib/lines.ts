@@ -19,7 +19,7 @@ export interface LineOption {
 }
 
 /** Two feeds can spell a book differently, such as "ESPN BET" and "ESPNBet". */
-const sameBook = (x: string, y: string) => x.toLowerCase().replace(/[^a-z0-9]/g, "") === y.toLowerCase().replace(/[^a-z0-9]/g, "");
+export const bookKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 /** Every line any book offers for a prop, lowest first. */
 export function lineOptions({ odds, alts = [] }: Pick<PropMarket, "odds" | "alts">): LineOption[] {
@@ -27,7 +27,7 @@ export function lineOptions({ odds, alts = [] }: Pick<PropMarket, "odds" | "alts
   const add = (line: number, price: LinePrice) => {
     const listed = lines.get(line) ?? [];
     // Main prices are added first and win over a repeat of the same line.
-    if (!listed.some((p) => sameBook(p.book, price.book))) lines.set(line, [...listed, price]);
+    if (!listed.some((p) => bookKey(p.book) === bookKey(price.book))) lines.set(line, [...listed, price]);
   };
   for (const o of odds) add(o.line, { book: o.bookName, over: o.over, under: o.under });
   for (const { bookName, lines: more } of alts) for (const [line, over, under] of more) add(line, { book: bookName, over, under });

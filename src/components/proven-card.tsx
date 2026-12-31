@@ -51,6 +51,9 @@ export function ProvenCard({ bets }: { bets: Bet[] }) {
     return () => { current = false; };
   }, [id]);
 
+  // Opened from a reminder, after the page has loaded far enough to have this section.
+  useEffect(() => { if (window.location.hash === "#proven") document.getElementById("proven")?.scrollIntoView(); }, []);
+
   const run = async (what: string, task: () => Promise<void>) => {
     setBusy(what);
     setError("");
@@ -95,7 +98,7 @@ export function ProvenCard({ bets }: { bets: Bet[] }) {
   const locked = new Set(data?.picks.map((p) => p.id));
   const waiting = bets.filter((b) => isLockable(b, now) && !locked.has(b.id));
   return (
-    <Section title="Proven record" note="Lock picks before the game so nobody can say you made them up.">
+    <div id="proven" className="scroll-mt-16"><Section title="Proven record" note="Lock picks before the game so nobody can say you made them up.">
       <div className="card grid gap-4 p-4">
         {!mine ? (
           <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); void start(); }}>
@@ -126,6 +129,6 @@ export function ProvenCard({ bets }: { bets: Bet[] }) {
         {error ? <p role="alert" className="text-sm text-loss">{error}</p> : null}
         <p role="status" className="text-sm text-accent empty:hidden">{message}</p>
       </div>
-    </Section>
+    </Section></div>
   );
 }

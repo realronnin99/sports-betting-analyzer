@@ -15,6 +15,8 @@ export interface AlertRequest {
   address: PushAddress;
   picks: AlertPick[];
   friends: string[];
+  /** Their own proven record, when they want reminders to lock picks. */
+  record?: string;
 }
 
 export interface AlertMessage {
@@ -67,11 +69,11 @@ export function readAddress(x: unknown): PushAddress | null {
 }
 
 export function readAlertRequest(x: unknown): AlertRequest | null {
-  const r = (typeof x === "object" && x !== null ? x : {}) as { address?: unknown; picks?: unknown; friends?: unknown };
+  const r = (typeof x === "object" && x !== null ? x : {}) as { address?: unknown; picks?: unknown; friends?: unknown; record?: unknown };
   const address = readAddress(r.address);
-  if (!address || !Array.isArray(r.picks) || r.picks.length > MAX_ALERT_PICKS || !Array.isArray(r.friends) || r.friends.length > MAX_FRIENDS || !r.friends.every(isRecordId)) return null;
+  if (!address || !Array.isArray(r.picks) || r.picks.length > MAX_ALERT_PICKS || !Array.isArray(r.friends) || r.friends.length > MAX_FRIENDS || !r.friends.every(isRecordId) || (r.record !== undefined && !isRecordId(r.record))) return null;
   const picks = r.picks.map(readPick);
-  return picks.every((p) => p !== null) ? { address, picks, friends: [...new Set(r.friends)] } : null;
+  return picks.every((p) => p !== null) ? { address, picks, friends: [...new Set(r.friends)], ...(r.record ? { record: r.record } : {}) } : null;
 }
 
 /** Newest first, so a long list keeps the bets that matter. Bets the person settles themselves are left out. */
@@ -91,5 +93,8 @@ export function resultMessage(settled: Bet[]): AlertMessage {
 }
 
 export const lockMessage = (id: string, name: string, pick: Bet): AlertMessage => ({ title: `${name} locked a pick`, body: `${pick.selection}${pick.market === "Moneyline" ? " to win" : ""}, ${pick.event}`, url: "/friends", tag: `friend-${id}` });
+
+export const remindMessage = (picks: Pick<Bet, "selection" | "event">[]): AlertMessage =>
+  ({ title: picks.length === 1 ? `Not locked yet: ${picks[0].selection}` : `${picks.length} picks aren't locked yet`, body: picks.length === 1 ? `${picks[0].event} starts soon.` : "Their games start soon.", url: "/bets#proven", tag: "lock" });
 
 export const HELLO: AlertMessage = { title: "Alerts are on", body: "You'll hear when a bet settles or a friend locks a pick.", url: "/bets", tag: "hello" };

@@ -48,6 +48,14 @@
     {
       "path": "/api/alerts/send",
       "schedule": "0 19 * * *"
+    },
+    {
+      "path": "/api/alerts/remind",
+      "schedule": "0 15 * * *"
+    },
+    {
+      "path": "/api/alerts/remind",
+      "schedule": "0 21 * * *"
     }
   ]
 }
