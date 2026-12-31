@@ -28,7 +28,8 @@ const RESULT: Record<BetResult, { text: string; tone: Tone }> = {
 
 /** Amounts stay off unless asked for: a shared picture can't be taken back. */
 export function betCard(bet: Bet, showMoney: boolean): CardData {
-  const amounts = bet.result === "pending" ? `${money(bet.stake)} bet` : `${money(betProfit(bet), true)} on ${money(bet.stake)}`;
+  const stake = `${money(bet.stake)}${bet.isBonus ? " bonus" : ""}`;
+  const amounts = bet.result === "pending" ? `${stake} bet` : `${money(betProfit(bet), true)} on ${bet.isBonus ? `a ${stake} bet` : stake}`;
   return {
     eyebrow: bet.legs ? "Parlay" : `${LEAGUES[bet.league].label} · ${bet.market}`,
     title: `${bet.selection} ${formatAmerican(bet.odds)}`,
@@ -61,7 +62,7 @@ export function settledCard(settled: Bet[], eyebrow: string, showMoney: boolean)
     detail: [`${settled.length} settled ${settled.length === 1 ? "bet" : "bets"}`, s.winRate === null ? "" : `${pct(s.winRate)} win rate`].filter(Boolean).join(" · "),
     legs: [],
     big: { text: signed(s.roi * 100, 1, "%"), tone: s.roi > 0 ? "gain" : s.roi < 0 ? "loss" : "ink" },
-    note: showMoney ? `${money(s.profit, true)} on ${money(s.staked)} bet` : "Return on everything bet",
+    note: showMoney ? `${money(s.profit, true)} on ${money(s.staked)} bet${s.bonus ? ", plus bonus bets" : ""}` : "Return on everything bet",
     line: [0, ...profitHistory(settled).map((p) => p.total)],
     isSample: false,
   };

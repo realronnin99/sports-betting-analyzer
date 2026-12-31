@@ -46,7 +46,7 @@ export function DashboardPerformance({ settle, prices }: Upkeep) {
       <div className="card p-5">
         <p className="text-sm text-muted">Profit</p>
         <p className={`mt-1 text-5xl font-bold tracking-tight tabular-nums ${s.profit > 0 ? "text-gain" : s.profit < 0 ? "text-loss" : ""}`}>{money(s.profit, true)}</p>
-        <p className="mt-2 text-sm text-muted">{signed((s.roi ?? 0) * 100, 1, "%")} return on {money(s.staked)} settled</p>
+        <p className="mt-2 text-sm text-muted">{s.roi === null ? "From bonus bets" : `${signed(s.roi * 100, 1, "%")} return on ${money(s.staked)} settled`}</p>
         <div className="mt-4"><h3 className="sr-only">Running profit</h3><ProfitChart points={profitHistory(bets)} /></div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-3">

@@ -1,3 +1,4 @@
+import { ownStake } from "./bets";
 import type { Bet } from "./types";
 
 export interface SpendingLimit {
@@ -21,10 +22,10 @@ export function periodStart(period: SpendingLimit["period"], now: Date): Date {
   return start;
 }
 
-/** Total staked this period, whatever the results: winnings don't free up more to bet. */
+/** Total staked this period, whatever the results: winnings don't free up more to bet. Bonus bets aren't spending. */
 export function staked(bets: Bet[], period: SpendingLimit["period"], now: Date, exceptId?: string): number {
   const from = periodStart(period, now).getTime();
-  const total = bets.filter((b) => !b.fromSampleData && b.id !== exceptId && Date.parse(b.placedAt) >= from).reduce((a, b) => a + b.stake, 0);
+  const total = bets.filter((b) => !b.fromSampleData && b.id !== exceptId && Date.parse(b.placedAt) >= from).reduce((a, b) => a + ownStake(b), 0);
   return Math.round(total * 100) / 100;
 }
 

@@ -1,4 +1,4 @@
-import { betProfit, groupSummaries, summarize, type BetSummary } from "./bets";
+import { betProfit, groupSummaries, ownStake, summarize, type BetSummary } from "./bets";
 import { summarizeClosing, type ClosingSummary } from "./closing";
 import { periodStart } from "./limits";
 import type { Bet } from "./types";
@@ -61,7 +61,7 @@ export function weekRecap(bets: Bet[], monday: Date, now: number): Recap {
     worstBet: last && betProfit(last) < 0 ? last : null,
     markets: groupSummaries(settled, (b) => b.market).sort((x, y) => y.profit - x.profit),
     closing: summarizeClosing(settled, now),
-    placed: { bets: placed.length, stake: cents(placed.reduce((a, b) => a + b.stake, 0)) },
+    placed: { bets: placed.length, stake: cents(placed.reduce((a, b) => a + ownStake(b), 0)) },
   };
 }
 

@@ -11,7 +11,7 @@ export function BetStats({ bets }: { bets: Bet[] }) {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <Stat label="Profit" value={money(s.profit, true)} tone={tone(s.profit)} detail={`${money(s.staked)} settled`} />
-      <Stat label="Return on stakes" value={s.roi === null ? "–" : signed(s.roi * 100, 1, "%")} tone={tone(s.roi)} detail="Profit per dollar bet" />
+      <Stat label="Return on stakes" value={s.roi === null ? "–" : signed(s.roi * 100, 1, "%")} tone={tone(s.roi)} detail={s.bonus ? "Profit per dollar bet, not counting bonus bets" : "Profit per dollar bet"} />
       <Stat label="Win rate" value={s.winRate === null ? "–" : pct(s.winRate, 1)} detail={s.breakEven === null ? "No settled bets yet" : `80% range ${pct(s.winRateRange.lo)}–${pct(s.winRateRange.hi)}; ${pct(s.breakEven, 1)} breaks even`} />
       <Stat label="Record" value={`${s.won}-${s.lost}${s.push ? `-${s.push}` : ""}`} detail={`${s.pending} open, ${money(s.openStake)} at stake`} />
     </div>

@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { parseDraft, trackHref } from "./bet-link";
 import { parseBets } from "./bet-store";
-import { betProfit, betsToCsv, isBet, profitHistory, summarize } from "./bets";
+import { betProfit, betsToCsv, groupSummaries, isBet, isRepeat, profitHistory, summarize } from "./bets";
+import { periodStart, staked } from "./limits";
+import { mirrorBets } from "./mirror";
+import { weekRecap } from "./recap";
+import { betCard } from "./share-card";
 import { resolveProvider } from "./data";
 import { sampleBets } from "./data/sample/bets";
 import { createSampleProvider } from "./data/sample/provider";
@@ -207,6 +211,23 @@ describe("bet tracking", () => {
     expect(s).toMatchObject({ won: 1, lost: 1, push: 1, pending: 1, staked: 36, profit: -10, openStake: 7, winRate: 0.5 });
     expect(s.roi).toBeCloseTo(-10 / 36);
     expect(profitHistory(bets).map((p) => p.total)).toEqual([0, -20, -10]);
+  });
+  it("never counts a bonus bet as money lost or spent", () => {
+    const [cash, lost, won] = [bet({ id: "a", result: "lost", stake: 20 }), bet({ id: "b", result: "lost", stake: 50, isBonus: true }), bet({ id: "c", result: "won", odds: 200, stake: 50, isBonus: true })];
+    expect([cash, lost, won].map(betProfit)).toEqual([-20, 0, 100]);
+    expect(summarize([cash, lost, won, bet({ id: "d", stake: 30, isBonus: true })])).toMatchObject({ won: 1, lost: 2, staked: 20, profit: 80, openStake: 0, roi: -1, bonus: 2 });
+    expect(summarize([won])).toMatchObject({ profit: 100, roi: null });
+    expect(groupSummaries([won], (b) => b.book)).toHaveLength(1);
+    const at = new Date(cash.placedAt);
+    expect(staked([cash, lost, won], "month", at)).toBe(20);
+    expect(weekRecap([lost], periodStart("week", at), at.getTime()).placed).toEqual({ bets: 1, stake: 0 });
+    expect(mirrorBets([cash, lost, won])).toEqual([cash]);
+    expect(betCard(lost, true).note).toBe("$0.00 on a $50.00 bonus bet");
+    expect(isRepeat(cash, { ...cash, id: "z" }) && !isRepeat(cash, { ...cash, id: "z", isBonus: true })).toBe(true);
+    // Saved, synced and restored like any other bet.
+    expect(parseBets(JSON.stringify([lost]))[0].isBonus).toBe(true);
+    expect(isBet({ ...lost, isBonus: "yes" })).toBe(false);
+    expect(betsToCsv([lost]).split("\n")[1]).toMatch(/,yes$/);
   });
   it("handles an empty history", () => {
     expect(summarize([])).toMatchObject({ roi: null, winRate: null, profit: 0 });

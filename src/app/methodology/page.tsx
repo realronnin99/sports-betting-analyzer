@@ -75,12 +75,13 @@ export default function MethodologyPage() {
       </Block>
       <Block title="Your results">
         <p>Return on stakes is profit divided by settled stakes, with pushes included. Win rates over a few dozen bets are mostly luck.</p>
+        <p>A losing bonus bet counts as $0, because it wasn&apos;t your money. A winning one adds to your profit, but isn&apos;t part of your return or your spending limit.</p>
         <p>The closing price is the last one the app saw before the game started, up to 12 hours earlier. It fills in for winners, spreads and totals when someone opens the app that day, using your sportsbook&apos;s price or the middle of the others. If the line moved, there&apos;s nothing fair to compare, so it stays empty. You can also type one in yourself.</p>
         <p>Doing better than closing means your price needed fewer wins to break even. That&apos;s often an early sign of good betting, though not a promise of profit.</p>
         <p>The winning and losing groups need at least five settled bets each. &ldquo;Probably more than luck&rdquo; means the 80% range of your win rate doesn&apos;t reach the rate you needed to break even. With many groups, one or two can still get there by chance.</p>
       </Block>
       <Block title="Honest Mirror">
-        <p>It adds up your settled bets again without the kinds you take out. &ldquo;Biggest bets&rdquo; are at least twice your middle stake. It says what did happen, not what would happen next time.</p>
+        <p>It adds up your settled bets again without the kinds you take out. &ldquo;Biggest bets&rdquo; are at least twice your middle stake. Bonus bets are left out. It says what did happen, not what would happen next time.</p>
       </Block>
       <Block title="Proven records">
         <p>The server stamps the time, refuses games that have started, and refuses odds more than 5% above the best payout it can see. Every pick counts as one unit, and results come from final scores the next morning. Picks can&apos;t be changed one by one, but the owner can delete the whole record.</p>

@@ -19,7 +19,8 @@ export const MIN_MIRROR_BETS = 10;
 
 const cents = (x: number) => Math.round(x * 100) / 100 || 0;
 
-export const mirrorBets = (bets: Bet[]) => bets.filter((b) => b.result !== "pending" && !b.fromSampleData);
+/** Bonus bets are left out: they weren't a choice about someone's own money. */
+export const mirrorBets = (bets: Bet[]) => bets.filter((b) => b.result !== "pending" && !b.fromSampleData && !b.isBonus);
 
 export function typicalStake(bets: Bet[]): number {
   const s = bets.map((b) => b.stake).sort((x, y) => x - y);

@@ -5,11 +5,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { BooksLink } from "@/components/book-picker";
 import { BarChart } from "@/components/bar-chart";
 import { InjuryReportCard } from "@/components/injury-report";
-import { ParlaySwitch } from "@/components/parlay-bar";
-import { PriceAlertSwitch } from "@/components/price-alert";
+import { PriceTools } from "@/components/price-tools";
 import { LinePicker } from "@/components/line-picker";
 import { LocalTime } from "@/components/local-time";
 import { PriceAge } from "@/components/price-age";
@@ -236,7 +234,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
   return (
     <>
       {header}
-      {odds.length || players ? <div className="mt-5 flex flex-wrap gap-2"><BooksLink /><ParlaySwitch />{canProve() ? <PriceAlertSwitch /> : null}</div> : null}
+      {odds.length || players ? <PriceTools canAlert={canProve()} className="mt-5" /> : null}
       {players ? <GameTabs game={gamePanel} count={players} playersFirst={!odds.length} players={<PlayerPropList rows={props.map((p) => ({ ...toPropRow(p, true, mine), injury: concerns([injuryOf(injuries, p.player.team?.abbr, p.player.name)].filter((i) => i !== null))[0] }))} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} mine={mine} />} /> : gamePanel}
     </>
   );

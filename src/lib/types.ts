@@ -152,4 +152,6 @@ export interface Bet {
   closingBy?: "app";
   /** True when the bet was started from a simulated price. */
   fromSampleData?: boolean;
+  /** Placed with a sportsbook's bonus: `stake` is the bonus, which isn't paid back and wasn't theirs to lose. */
+  isBonus?: boolean;
 }

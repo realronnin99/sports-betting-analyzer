@@ -16,6 +16,7 @@ export function Mirror() {
   const [flat, setFlat] = useState(false);
   if (!all) return <Loading />;
   const bets = mirrorBets(all);
+  const bonuses = all.filter((b) => b.isBonus && b.result !== "pending").length;
   const missing = MIN_MIRROR_BETS - bets.length;
   if (missing > 0) return <Empty title="Not enough history yet">Settle {missing} more {missing === 1 ? "bet" : "bets"} and your mirror appears here. A few bets are nearly all luck.</Empty>;
 
@@ -53,6 +54,7 @@ export function Mirror() {
             : change === 0 ? "That wouldn't have changed anything."
             : <>You&apos;d be {upDown(mirror.profit)} instead of {upDown(real.profit)}. That&apos;s {money(Math.abs(change))} {change > 0 ? "better" : "worse"}.</>}
         </p>
+        {bonuses ? <p className="mt-2 text-xs text-muted">Leaves out {bonuses} bonus {bonuses === 1 ? "bet" : "bets"}.</p> : null}
       </section>
 
       <h2 className="mt-8 mb-3 text-lg font-semibold">Take out</h2>
