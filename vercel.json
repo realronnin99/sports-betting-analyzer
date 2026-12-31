@@ -56,6 +56,30 @@
     {
       "path": "/api/alerts/remind",
       "schedule": "0 21 * * *"
+    },
+    {
+      "path": "/api/alerts/prices",
+      "schedule": "0 14 * * *"
+    },
+    {
+      "path": "/api/alerts/prices",
+      "schedule": "0 17 * * *"
+    },
+    {
+      "path": "/api/alerts/prices",
+      "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/alerts/prices",
+      "schedule": "0 20 * * *"
+    },
+    {
+      "path": "/api/alerts/prices",
+      "schedule": "0 22 * * *"
+    },
+    {
+      "path": "/api/alerts/prices",
+      "schedule": "0 23 * * *"
     }
   ]
 }

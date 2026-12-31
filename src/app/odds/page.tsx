@@ -5,6 +5,7 @@ import { BooksLink } from "@/components/book-picker";
 import { GameBrowser } from "@/components/game-browser";
 import { LocalTime } from "@/components/local-time";
 import { ParlaySwitch } from "@/components/parlay-bar";
+import { PriceAlertSwitch } from "@/components/price-alert";
 import { PriceAge } from "@/components/price-age";
 import { PricesDue } from "@/components/prices-due";
 import { MovesNote } from "@/components/price-move";
@@ -13,6 +14,7 @@ import { LinkHint } from "@/components/link-hint";
 import { TeamBadge } from "@/components/team";
 import { Empty, LeagueTabs, LeagueTag, Loading, PageHeader } from "@/components/ui";
 import { getProvider } from "@/lib/data";
+import { canProve } from "@/lib/data/proven";
 import { getMyBooks } from "@/lib/data/my-books";
 import { getRequestProvider, listGamesOrNull } from "@/lib/data/request";
 import { teamRef } from "@/lib/follows";
@@ -47,7 +49,7 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
         ))}
       </nav>
       <LeagueTabs base="/odds" current={league} extra={`market=${market}`} />
-      <div className="mb-3 flex flex-wrap gap-2"><BooksLink /><ParlaySwitch /></div>
+      <div className="mb-3 flex flex-wrap gap-2"><BooksLink /><ParlaySwitch />{canProve() ? <PriceAlertSwitch /> : null}</div>
       {games?.some((g) => g.previous) ? <MovesNote /> : null}
       {!games ? <Empty title="Couldn't load these odds">Try another league, or come back later. Your saved bets aren&apos;t affected.</Empty> : games.length ? (
         <GameBrowser wide now={new Date().getTime()} items={games.map(({ game, odds, previous, pricesAt, pricesDue }) => ({

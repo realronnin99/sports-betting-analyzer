@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { parseDraft, trackHref } from "@/lib/bet-link";
 import { isBuilding, setBuilding, tapPick, useParlay, useParlayMessage } from "@/lib/parlay-store";
+import { setChoosing } from "@/lib/watch-store";
 
 const PRICE = 'a[href^="/bets?track=1"]';
 
@@ -54,7 +55,7 @@ export function ParlayBar() {
 export function ParlaySwitch({ className = "" }: { className?: string }) {
   const { isOn, picks } = useParlay();
   return (
-    <button type="button" aria-pressed={isOn} onClick={() => setBuilding(!isOn)}
+    <button type="button" aria-pressed={isOn} onClick={() => { setChoosing(false); setBuilding(!isOn); }}
       className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-medium ${isOn ? "border-accent bg-accent-soft text-accent" : "border-line bg-card text-muted hover:text-ink"} ${className}`}>
       <Layers className="size-4" aria-hidden="true" />{isOn ? "Building a parlay" : picks.length ? `Continue parlay (${picks.length})` : "Build a parlay"}
     </button>
