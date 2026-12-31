@@ -15,8 +15,8 @@ describe("my sportsbooks", () => {
     expect([...LIVE_BOOKS].sort()).toEqual([...new Set([...Object.values(BOOK_NAMES), ...Object.values(PROP_BOOKS)])].sort());
   });
   it("survives the cookie and ignores junk", () => {
-    expect(writeBooks(["ESPN BET", "DraftKings", "DraftKings"])).toBe("espnbet.draftkings");
-    expect(readBooks("espnbet.draftkings")).toEqual(["espnbet", "draftkings"]);
+    expect(writeBooks(["ESPN BET", "DraftKings", "DraftKings"])).toBe("thescorebet.draftkings");
+    expect(readBooks("espnbet.draftkings")).toEqual(["thescorebet", "draftkings"]);
     for (const x of [undefined, "", "...", "<b>.A B"]) expect(readBooks(x)).toEqual([]);
   });
   it("shares the latest choice between devices, and copies from before it was shared", () => {
@@ -28,8 +28,8 @@ describe("my sportsbooks", () => {
     for (const books of [{ books: ["<b>"], updatedAt: "2027-01-01T00:00:00Z" }, { books: ["fanduel"], updatedAt: "x" }, { books: "fanduel" }]) expect(readDoc({ books }).books).toBeNull();
   });
   it("counts theirs, or everyone's when none is picked or listed", () => {
-    expect(isMine("ESPNBet", ["espnbet"])).toBe(true);
-    expect(names(["FanDuel", "ESPN BET"], ["espnbet"])).toEqual(["ESPN BET"]);
+    expect(isMine("theScore Bet", readBooks("espnbet"))).toBe(true);
+    expect(names(["FanDuel", "theScore Bet"], ["thescorebet"])).toEqual(["theScore Bet"]);
     expect(names(["FanDuel", "BetMGM"], ["espnbet"])).toEqual(["FanDuel", "BetMGM"]);
     expect(names(["FanDuel", "BetMGM"], [])).toEqual(["FanDuel", "BetMGM"]);
     expect([bookLabel("FanDuel", ["espnbet"]), bookLabel("FanDuel", []), bookLabel("FanDuel", ["fanduel"])]).toEqual(["FanDuel (turned off)", "FanDuel", "FanDuel"]);

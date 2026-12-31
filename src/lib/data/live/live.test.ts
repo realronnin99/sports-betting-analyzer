@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LEAGUE_IDS, type LeagueId } from "../../types";
-import { mapProps, matchGame, statLabel } from "./props-api";
+import { toBookOdds, mapProps, matchGame, statLabel } from "./props-api";
 import { loadProps, propsWindow, toLines, toMarkets } from "./props";
 import { mapOdds, mapSchedule, markPossible, unpricedGames } from "./odds-api";
 import { canSpare, liveProvider } from "./provider";
@@ -341,6 +341,12 @@ describe("player props", () => {
     expect(JSON.stringify(s).length).toBeLessThan(2_000_000);
     expect(s.props.length).toBeGreaterThan(5000);
     expect(s.props[0].stat).toBe("points");
+  });
+  it("shows theScore Bet once, whichever id the feed uses, and includes bet365", () => {
+    const namesFor = (books: Record<string, object>) => toBookOdds(mapProps([nba({ odds: { a: side("over", books), b: side("under", books) } })], NOW).props[0].quotes).map((q) => q.bookName);
+    const q = quote("-110", "11.5");
+    expect(namesFor({ espnbet: q, bet365: q })).toEqual(["theScore Bet", "bet365"]);
+    expect(namesFor({ espnbet: q, thescorebet: q })).toEqual(["theScore Bet"]);
   });
   it("labels statistics it has never seen", () => {
     expect(statLabel("receiving_receptions")).toBe("Receptions");

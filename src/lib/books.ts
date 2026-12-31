@@ -1,15 +1,21 @@
-/** Two feeds can spell a book differently, such as "ESPN BET" and "ESPNBet". */
-export const bookKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Books that changed their name. Old bets and choices still use the old one. */
+const RENAMED: Record<string, string> = { espnbet: "thescorebet" };
+
+/** Two feeds can spell a book differently, such as "theScore Bet" and "TheScoreBet". */
+export function bookKey(name: string): string {
+  const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return Object.hasOwn(RENAMED, key) ? RENAMED[key] : key;
+}
 
 /** Holds the sportsbooks someone has left on. It's a cookie so pages arrive with their best prices already worked out. */
 export const BOOKS_COOKIE = "books";
 const MAX_BOOKS = 20;
 
 /** Every sportsbook the two price feeds cover. */
-export const LIVE_BOOKS = ["DraftKings", "FanDuel", "BetMGM", "Caesars", "BetRivers", "ESPN BET", "Fanatics"];
+export const LIVE_BOOKS = ["DraftKings", "FanDuel", "BetMGM", "Caesars", "BetRivers", "theScore Bet", "Fanatics", "bet365"];
 
 export const readBooks = (value: string | undefined): string[] =>
-  [...new Set((value ?? "").split(".").filter((k) => /^[a-z0-9]{1,30}$/.test(k)))].slice(0, MAX_BOOKS);
+  [...new Set((value ?? "").split(".").filter((k) => /^[a-z0-9]{1,30}$/.test(k)).map(bookKey))].slice(0, MAX_BOOKS);
 export const writeBooks = (names: string[]): string => readBooks(names.map(bookKey).join(".")).join(".");
 
 /** A choice as devices share it. The cookie is only a copy that the server can read. */

@@ -62,7 +62,7 @@ export function FollowedGames({ games }: { games: SlimGame[] }) {
                   </span>
                   {g.homeChance !== null ? (
                     <span className="shrink-0 text-right text-xs text-muted tabular-nums">
-                      <span className="sr-only">Market win chance: </span>
+                      <span className="sr-only">Chance to win the game: </span>
                       <span className="block">{g.away.abbr} <strong className="text-sm text-ink">{pct(1 - g.homeChance)}</strong></span>
                       <span className="block">{g.home.abbr} <strong className="text-sm text-ink">{pct(g.homeChance)}</strong></span>
                     </span>

@@ -43,7 +43,7 @@ export function BooksAgent() {
     if (cookie === null) return;
     if (!choice) {
       if (cookie) saveBookChoice(readBooks(cookie), BEFORE_SYNC);
-    } else if (choice.books.join(".") !== cookie) {
+    } else if (writeBooks(choice.books) !== cookie) {
       void saveCookie(choice.books).then((ok) => { if (ok) { notify(); router.refresh(); } });
     }
   }, [cookie, choice, router]);

@@ -20,7 +20,7 @@ interface Side {
 export function WinBar({ away, home, homeChance }: { away: Side; home: Side; homeChance: number }) {
   const [a, h] = barColors(away.colors, home.colors);
   return (
-    <div role="img" aria-label={`Market win chance: ${away.name} ${pct(1 - homeChance)}, ${home.name} ${pct(homeChance)}`} className="flex h-2.5 gap-0.5">
+    <div role="img" aria-label={`Chance to win the game: ${away.name} ${pct(1 - homeChance)}, ${home.name} ${pct(homeChance)}`} className="flex h-2.5 gap-0.5">
       <span className="rounded-l-full" style={{ width: `${(1 - homeChance) * 100}%`, backgroundColor: a }} />
       <span className="flex-1 rounded-r-full" style={{ backgroundColor: h }} />
     </div>
