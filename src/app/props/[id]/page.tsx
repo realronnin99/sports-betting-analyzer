@@ -1,3 +1,4 @@
+import { injuryLabel, injuryOf } from "@/lib/injuries";
 import { matchup } from "@/lib/matchup";
 import { PAUSED } from "@/lib/data/live/history";
 import { ChevronLeft } from "lucide-react";
@@ -6,6 +7,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BarChart } from "@/components/bar-chart";
+import { InjurySource, injuryTone } from "@/components/injury-report";
 import { ParlaySwitch } from "@/components/parlay-bar";
 import { LinePicker } from "@/components/line-picker";
 import { LocalTime } from "@/components/local-time";
@@ -52,6 +54,9 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
   const gap = projection && market && line !== undefined ? compare(projection.over(line), market.a) : null;
   const hasGamePage = (await provider.getGame(game.id)) !== null;
   const updated = await provider.propsUpdatedAt?.(game.league);
+  // The game page says when this fails. Here it's extra, so it just stays out.
+  const report = await provider.injuries?.(game).catch(() => null);
+  const injury = injuryOf(report, player.team?.abbr, player.name);
   const versus = matchup(game);
   const digits = kind === "count" ? 0 : 1;
 
@@ -66,6 +71,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
         </p>
       </header>
 
+      {injury ? <p className="card mt-4 px-4 py-3 text-sm"><span className={`font-medium ${injuryTone(injury)}`}>{injuryLabel(injury)}{injury.reason ? ` (${injury.reason.toLowerCase()})` : ""}</span> <span className="text-muted">on this week&apos;s injury report{report?.updatedAt ? <>, as of <LocalTime iso={report.updatedAt} /></> : null}. Check for late news before betting. <InjurySource />.</span></p> : null}
       {updated ? <p className="mt-2 text-sm text-muted">Player prices as of <LocalTime iso={updated} />. Lines move often, so confirm with the sportsbook.</p> : null}
 
       <ParlaySwitch className="mt-4" />

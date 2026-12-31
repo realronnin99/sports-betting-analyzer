@@ -5,6 +5,7 @@ import { dayStart, sportsDay } from "../../results";
 import { LEAGUE_IDS, type GameDetail, type LeagueId } from "../../types";
 import type { SportsDataProvider } from "../provider";
 import { loadHistory, toLog } from "./history";
+import { loadInjuries } from "./injuries";
 import { loadProps, toLines, toMarkets } from "./props";
 import { once, onceEverywhere } from "./once";
 import { checkDay, isCheckDay, priceWindow } from "./schedule";
@@ -220,6 +221,7 @@ export const liveProvider: SportsDataProvider = {
     const { snapshot, games } = await propsAndGames(league);
     return toLines(snapshot, games);
   },
+  injuries: (game) => loadInjuries(game),
   propsUpdatedAt: async (league) => (await loadProps(league)).fetchedAt,
   async status() {
     const { snapshots, failed } = await loadMany(LEAGUE_IDS);

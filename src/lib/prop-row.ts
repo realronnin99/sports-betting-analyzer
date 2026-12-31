@@ -1,5 +1,6 @@
 import { matchup } from "./matchup";
 import type { TeamColors } from "./color";
+import type { Injury } from "./injuries";
 import { bestPrice, lineOptions } from "./lines";
 import { bestBooks, consensus, propMarket } from "./market";
 import { hitRate, projectProp } from "./model/prop";
@@ -26,6 +27,8 @@ export interface PropRow {
   last10: { overs: number; decided: number } | null;
   /** Lines around the usual one, lowest first, with the best price on each side. */
   lines?: RowLine[];
+  /** Set when the player may miss the game. */
+  injury?: Injury;
 }
 
 /** [line, best over price, its book, best under price, its book] */

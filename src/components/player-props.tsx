@@ -4,6 +4,7 @@ import { ChevronDown, Minus, Plus } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { trackHref } from "@/lib/bet-link";
+import { injuryLabel } from "@/lib/injuries";
 import { formatAmerican } from "@/lib/odds";
 import { groupByPlayer, propSelection } from "@/lib/player-props";
 import type { PropRow } from "@/lib/prop-row";
@@ -44,6 +45,7 @@ export function PlayerPropList({ rows, startsAt, isSimulated }: { rows: PropRow[
             <>
               {p.team ? <TeamBadge abbr={p.team} colors={first.colors} /> : null}
               <span className="min-w-0 flex-1 text-left"><span className="block font-medium break-words">{p.player}</span>
+                {first.injury ? <span className={`mt-0.5 block text-xs font-medium ${first.injury.status === "Out" ? "text-loss" : first.injury.status ? "text-warn" : "text-muted"}`}>{injuryLabel(first.injury)}{first.injury.reason ? ` (${first.injury.reason.toLowerCase()})` : ""}</span> : null}
                 {isOpen ? null : <span className="mt-0.5 block truncate text-xs text-muted">{p.props.length} {p.props.length === 1 ? "prop" : "props"}: {p.props.map((r) => r.stat).join(", ")}</span>}
               </span>
             </>
