@@ -1,5 +1,5 @@
 import type { Game, LeagueId, PropMarket, Team } from "../../types";
-import { leagueCode, mapProps, matchGame, statKind, statLabel, toBookOdds, type PropsSnapshot } from "./props-api";
+import { leagueCode, mapProps, matchGame, statKind, statLabel, toAlts, toBookOdds, type PropsSnapshot } from "./props-api";
 import { once, onceEverywhere } from "./once";
 import { restAfterFailure } from "./rest";
 import { eventsOrThrow, propsKey, requestEvents } from "./sgo";
@@ -28,11 +28,18 @@ async function download(league: LeagueId): Promise<PropsSnapshot> {
   const now = new Date();
   // Few filters on purpose: the vendor refuses some combinations. Books are filtered in mapProps.
   const simplest = { leagueID: leagueCode(league), oddsAvailable: "true", limit: String(MAX_GAMES[league]) };
-  let result = await requestEvents(league, key, {
+  const dated = {
     ...simplest,
     startsAfter: now.toISOString(),
     startsBefore: new Date(now.getTime() + HOURS_AHEAD[league] * 3_600_000).toISOString(),
-  });
+  };
+  // Other lines cost nothing extra but make a bigger download, so props must still load without them.
+  let result = await requestEvents(league, key, { ...dated, includeAltLines: "true" }).catch((e: Error) => ({ status: 0, body: null, reason: e.message }));
+  // A bad key (401) or a used-up limit (429) would only be refused again.
+  if (![200, 401, 429].includes(result.status)) {
+    console.error(`SportsGameOdds sent no other lines for ${league}: ${result.reason || "no reason given"}`);
+    result = await requestEvents(league, key, dated);
+  }
   if (result.status === 400) {
     console.error(`SportsGameOdds refused the dated request for ${league}: ${result.reason || "no reason given"}`);
     result = await requestEvents(league, key, { ...simplest, limit: String(Math.min(MAX_GAMES[league], 25)) });
@@ -41,7 +48,7 @@ async function download(league: LeagueId): Promise<PropsSnapshot> {
 }
 
 /** The window is part of the key, so a new day waits for fresh props instead of showing old ones. */
-const cached = sharedCopy("player-props-v1", DAY_SECONDS, (league: LeagueId, window: string) => { void window; return download(league); });
+const cached = sharedCopy("player-props-v2", DAY_SECONDS, (league: LeagueId, window: string) => { void window; return download(league); });
 
 export const loadProps = async (league: LeagueId): Promise<PropsSnapshot> => !MAX_GAMES[league] ? { fetchedAt: new Date().toISOString(), downloaded: 0, events: [], props: [] } : once(`props ${league}`, () => restAfterFailure(`props ${league}`, () => loadToday(league)));
 
@@ -49,8 +56,8 @@ async function loadToday(league: LeagueId): Promise<PropsSnapshot> {
   const now = new Date();
   const load = (window: string) => onceEverywhere(`props ${league} ${window}`, () => cached(league, window));
   const today = await load(propsWindow(now));
-  // An empty response costs nothing, so look again hourly until something is posted.
-  return today.downloaded ? today : load(`hour-${Math.floor(now.getTime() / 3_600_000)}`);
+  // Even an empty response counts as one game, so look again every 3 hours until something is posted.
+  return today.downloaded ? today : load(`retry-${Math.floor(now.getTime() / 10_800_000)}`);
 }
 
 /** Upcoming props, tied to the odds feed's games wherever the two agree. */
@@ -71,6 +78,7 @@ export function toMarkets(league: LeagueId, snapshot: PropsSnapshot, games: Game
       kind: statKind(p.stat),
       log: [],
       odds: toBookOdds(p.quotes),
+      ...(p.alts ? { alts: toAlts(p.alts) } : {}),
     }];
   });
 }

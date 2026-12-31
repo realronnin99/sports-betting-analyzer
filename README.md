@@ -36,7 +36,7 @@ Vercel publishes the `main` branch as your main site. Other branches get their o
 | --- | --- |
 | Dashboard | Your results and open bets, games for the teams you follow, the day's best-priced bets, upcoming games and model disagreements; switch between five color themes |
 | Games | Matchups with projections, 80% ranges, recent form and every book's prices |
-| Props | Player history, hit rates and projections, with search |
+| Props | Player history, hit rates and projections, with search, and buttons that move the line up and down |
 | Odds | Side-by-side moneyline, spread and total prices |
 | Bets | Scan a photo of a bet slip or add bets by hand, including parlays pick by pick; set a spending limit; see profit, win rate and where you win and lose; look back week by week; back up, restore and sync |
 | Slip Check | Scan or type a bet before placing it to see its average cost, fair chance and which book pays more |

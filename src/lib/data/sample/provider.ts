@@ -176,7 +176,16 @@ function buildProps({ game }: GameDetail, gameIndex: number, today: number): Pro
           const p = pOver(spec.kind, mu * (1 + r.normal(0, 0.015)), spec, line);
           return { ...book, line, over: price(p), under: price(1 - p) };
         });
-        return { id, game, player, stat: spec.stat, kind: spec.kind, log, odds };
+        // Two books, one of which only offers the over away from its main line, as real ones often do.
+        const gap = spec.kind === "continuous" ? 5 : 1;
+        const alts = odds.slice(0, 2).map(({ bookName, line }, b) => ({
+          bookName,
+          lines: [-3, -2, -1, 1, 2, 3].map((n) => line + n * gap).filter((l) => l > 0).flatMap((l): [number, number | null, number | null][] => {
+            const p = pOver(spec.kind, mu, spec, l);
+            return p > 0.04 && p < 0.94 ? [[l, price(p), b ? null : price(1 - p)]] : [];
+          }),
+        }));
+        return { id, game, player, stat: spec.stat, kind: spec.kind, log, odds, alts };
       });
     }),
   );

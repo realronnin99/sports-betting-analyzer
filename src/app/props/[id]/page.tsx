@@ -6,6 +6,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BarChart } from "@/components/bar-chart";
+import { LinePicker } from "@/components/line-picker";
 import { LocalTime } from "@/components/local-time";
 import { OddsNote, OddsTable } from "@/components/odds-table";
 import { TeamBadge } from "@/components/team";
@@ -13,6 +14,7 @@ import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components
 import { PendingLink } from "@/components/pending-link";
 import { getRequestProvider } from "@/lib/data/request";
 import { chance, shortDate } from "@/lib/format";
+import { lineOptions } from "@/lib/lines";
 import { compare, consensus, propMarket } from "@/lib/market";
 import { hitRates, projectProp } from "@/lib/model/prop";
 import { teamColors } from "@/lib/team-colors";
@@ -44,6 +46,7 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
   const quotes = propMarket(prop.odds);
   const market = consensus(quotes);
   const line = market?.line;
+  const lines = lineOptions(prop);
   const projection = projectProp(kind, log);
   const gap = projection && market && line !== undefined ? compare(projection.over(line), market.a) : null;
   const hasGamePage = (await provider.getGame(game.id)) !== null;
@@ -63,6 +66,12 @@ async function Prop({ params, searchParams }: Pick<PageProps<"/props/[id]">, "pa
       </header>
 
       {updated ? <p className="mt-2 text-sm text-muted">Player prices as of <LocalTime iso={updated} />. Lines move often, so confirm with the sportsbook.</p> : null}
+
+      {line !== undefined && lines.length > 1 ? (
+        <Section title="Move the line" note="Tap plus or minus to see what books pay at each number. Tap a price to add it to your bets.">
+          <LinePicker options={lines} usual={line} player={player.name} stat={stat} recent={log.slice(0, 10).map((g) => g.value)} league={game.league} event={versus} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />
+        </Section>
+      ) : null}
 
       {canLoadHistory && !log.length ? (
         <Section title="Recent games">

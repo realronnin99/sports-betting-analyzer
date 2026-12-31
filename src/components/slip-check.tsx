@@ -181,8 +181,9 @@ function Report({ checked: { picks, prices, odds, stake } }: { checked: Checked 
   const isParlay = picks.length > 1;
   const amount = stake ?? EXAMPLE_STAKE;
   const found = prices.filter((p) => p.found);
+  const judged = found.filter((p) => p.fair !== null);
   const oldest = found.flatMap((p) => (p.pricesAt ? [p.pricesAt] : [])).sort()[0];
-  const missing = prices.length - found.length;
+  const missing = prices.length - judged.length;
   return (
     <>
       <section className="card p-5" aria-label="Result">
@@ -205,10 +206,10 @@ function Report({ checked: { picks, prices, odds, stake } }: { checked: Checked 
           </>
         ) : (
           <>
-            <h2 className="text-xl font-bold tracking-tight">{r.sameGame ? "Can't judge a same-game parlay" : found.length ? "Can't judge the whole parlay" : "Can't judge this one"}</h2>
+            <h2 className="text-xl font-bold tracking-tight">{r.sameGame ? "Can't judge a same-game parlay" : judged.length ? "Can't judge the whole parlay" : "Can't judge this one"}</h2>
             <p className="mt-2 leading-relaxed text-muted">
               {r.sameGame ? "Picks from one game affect each other, so their chances can't just be multiplied. Books usually build a bigger margin into these."
-                : isParlay && found.length ? `${missing} of its ${prices.length} picks couldn't be priced. See below.` : isParlay ? "None of its picks could be priced. See below." : "See the reason below."}
+                : isParlay && judged.length ? `${missing} of its ${prices.length} picks couldn't be judged. See below.` : isParlay ? "None of its picks could be judged. See below." : "See the reason below."}
             </p>
           </>
         )}
@@ -240,8 +241,8 @@ function PriceRow({ pick, price, slipOdds, stake }: { pick: CheckPick; price: Pi
       <p className="mt-1 text-xs leading-relaxed text-muted"><LeagueTag league={pick.league} /> {price.found ? <>{price.event} · <LocalTime iso={price.startsAt} /></> : pick.event}</p>
       {price.found && best ? (
         <>
-          <p className="mt-2 text-sm">{extra >= 0.005 ? <><strong className="text-gain">{best.book} pays {formatAmerican(best.odds)}</strong>, {money(extra)} more if {money(stake)} wins.</> : slipOdds !== null ? "No other listed book pays more." : <>Best single price: <strong>{formatAmerican(best.odds)}</strong> at {best.book}. Fair chance {pct(price.fair)}.</>}</p>
-          {price.books < 3 ? <p className="mt-1 text-xs text-muted">Only {price.books} {price.books === 1 ? "book lists" : "books list"} this line, so the estimate is rough.</p> : null}
+          <p className="mt-2 text-sm">{extra >= 0.005 ? <><strong className="text-gain">{best.book} pays {formatAmerican(best.odds)}</strong>, {money(extra)} more if {money(stake)} wins.</> : slipOdds !== null ? "No other listed book pays more." : <>Best single price: <strong>{formatAmerican(best.odds)}</strong> at {best.book}.{price.fair === null ? "" : ` Fair chance ${pct(price.fair)}.`}</>}</p>
+          {price.fair === null ? <p className="mt-1 text-xs text-muted">Books only price one side of this line, so its fair chance can&apos;t be worked out.</p> : price.books < 3 ? <p className="mt-1 text-xs text-muted">Only {price.books} {price.books === 1 ? "book lists" : "books list"} this line, so the estimate is rough.</p> : null}
           {price.quotes.length > 1 ? (
             <details className="mt-1 text-sm">
               <summary className="flex min-h-11 cursor-pointer items-center text-muted hover:text-ink">All {price.quotes.length} prices</summary>

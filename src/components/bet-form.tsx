@@ -1,6 +1,6 @@
 "use client";
 
-import { Camera, X } from "lucide-react";
+import { Camera, Minus, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { BetDraft } from "@/lib/bet-link";
 import { money, pct } from "@/lib/format";
@@ -9,6 +9,7 @@ import { formatAmerican, impliedProbability, profitOnWin } from "@/lib/odds";
 import { absorbDoubleTap } from "@/lib/absorb-tap";
 import { isRepeat } from "@/lib/bets";
 import { useBets, useLimit } from "@/lib/bet-store";
+import { shiftLine } from "@/lib/lines";
 import { limitLevel, staked } from "@/lib/limits";
 import { parlayResult } from "@/lib/results";
 import type { SlipResult } from "@/lib/slip";
@@ -46,6 +47,8 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
   const [errors, setErrors] = useState<Record<string, string>>({});
   /** They were told this bet is already saved. */
   const [warned, setWarned] = useState(false);
+  /** The line was moved here, so the odds may belong to the old one. */
+  const [moved, setMoved] = useState(false);
   const [pasting, setPasting] = useState(paste);
   const [review, setReview] = useState<SlipResult | null>(null);
   useEffect(() => {
@@ -71,6 +74,7 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
         odds: r.odds === undefined ? "" : formatAmerican(r.odds), stake: r.stake === undefined ? "" : String(r.stake), result: r.result ?? "pending", closing: "",
       });
       setLegs(r.legs ?? []);
+      setMoved(false);
       setErrors({});
       setWarned(false);
       setPasting(false);
@@ -163,6 +167,17 @@ export function BetForm({ initial, paste = false, onSave, onClose }: {
           <>
             {input("event", "Game", { placeholder: "BUF @ KC" })}
             {input("selection", "Selection", { placeholder: "KC −3.5" })}
+            {(f.market === "Player prop" || f.market === "Total") && (shiftLine(f.selection, 1) || shiftLine(f.selection, -1)) ? (
+              <div>
+                <div role="group" aria-label="Move the line" className="grid grid-cols-2 gap-3">
+                  {([[-1, "Lower line", Minus], [1, "Higher line", Plus]] as const).map(([by, label, Icon]) => {
+                    const next = shiftLine(f.selection, by);
+                    return <button key={by} type="button" className="btn" disabled={!next} onClick={() => { if (next) { setF({ ...f, selection: next }); setMoved(true); } }}><Icon className="size-4" aria-hidden="true" />{label}</button>;
+                  })}
+                </div>
+                <p role="status" className="text-xs text-muted">{moved ? <span className="mt-2 block">Now {f.selection}. Each line pays differently, so make sure the odds match your slip.</span> : null}</p>
+              </div>
+            ) : null}
             {f.market === "Parlay" ? <button type="button" className="btn" onClick={() => setLegs([blankLeg(f.league), blankLeg(f.league)])}>List each pick</button> : null}
           </>
         )}

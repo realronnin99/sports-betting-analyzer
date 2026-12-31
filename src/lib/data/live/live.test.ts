@@ -277,6 +277,35 @@ describe("player props", () => {
     expect(toMarkets("nba", s, [], NOW)[0].game.id).toBe("nba_evt1");
     expect(toMarkets("nba", s, [game], new Date("2026-12-30T01:00:00Z"))).toEqual([]);
   });
+  it("reads each book's other lines, skipping closed, repeated and bad ones", () => {
+    const alt = (overUnder: string, odds: string, extra: object = {}) => ({ overUnder, odds, available: true, ...extra });
+    const odds = {
+      a: side("over", { draftkings: quote("-115", "11.5", { altLines: [alt("10.5", "-190"), alt("9.5", "-300"), alt("11.5", "-115"), alt("12.5", "+140", { available: false }), alt("x", "-110"), alt("8.5", "50")] }) }),
+      b: side("under", { draftkings: quote("-105", "11.5", { altLines: [alt("10.5", "+150")] }) }),
+    };
+    const s = mapProps([nba({ odds })], NOW);
+    expect(s.props[0].alts).toEqual([["draftkings", [[10.5, -190, 150], [9.5, -300, null]]]]);
+    expect(toMarkets("nba", s, [], NOW)[0].alts).toEqual([{ bookName: "DraftKings", lines: [[10.5, -190, 150], [9.5, -300, null]] }]);
+  });
+  it("still loads props when other lines are refused or fail", async () => {
+    vi.stubEnv("SPORTSGAMEODDS_API_KEY", "k");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const [league, refuse] of [["nba", () => Response.json({ error: "not on your plan" }, { status: 403 })], ["nhl", () => { throw new TypeError("cut off"); }]] as const) {
+      const fetch = vi.fn(async (url: string) => (url.includes("includeAltLines") ? refuse() : Response.json({ data: [nba()] })));
+      vi.stubGlobal("fetch", fetch);
+      expect((await loadProps(league)).props).toHaveLength(1);
+      expect(fetch.mock.calls.filter(([u]) => u.includes("sportsgameodds"))).toHaveLength(2);
+    }
+  });
+  it("drops other lines before any prop when space runs out", () => {
+    const altLines = Array.from({ length: 12 }, (_, i) => ({ overUnder: `${i + 1}.5`, odds: "-110", available: true }));
+    const odds: Record<string, object> = {};
+    for (let i = 0; i < 6_000; i++) for (const s of ["over", "under"]) odds[`${i}${s}`] = side(s, { draftkings: quote("-110", "100.5", { altLines }) }, { playerID: `PLAYER_NUMBER_${i}_NBA` });
+    const s = mapProps([nba({ odds })], NOW);
+    expect(JSON.stringify(s).length).toBeLessThan(2_000_000);
+    expect(s.props).toHaveLength(6_000);
+    expect(s.props.some((p) => p.alts)).toBe(true);
+  });
   it("keeps the cached copy under the host's limit", () => {
     const books = Object.fromEntries(["draftkings", "fanduel", "betmgm", "caesars", "espnbet", "fanatics", "betrivers"].map((b) => [b, quote("-110", "100.5")]));
     const odds: Record<string, object> = {};
@@ -324,15 +353,15 @@ describe("player props", () => {
     vi.unstubAllGlobals();
     vi.unstubAllEnvs();
   });
-  it("retries a refused request once, more simply, and reports the reason without the key", async () => {
+  it("retries a refused request more simply each time, and reports the reason without the key", async () => {
     vi.stubEnv("SPORTSGAMEODDS_API_KEY", " secret-key ");
     vi.spyOn(console, "error").mockImplementation(() => {});
     const refuse = () => Response.json({ success: false, error: "Bad thing for secret-key" }, { status: 400 });
     const fetch = vi.fn(async (...args: [string, RequestInit]) => { void args; return refuse(); });
     vi.stubGlobal("fetch", fetch);
     await expect(loadProps("nba")).rejects.toThrow("SportsGameOdds answered 400 for nba: Bad thing for [key]");
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(Object.keys(Object.fromEntries(new URL(fetch.mock.calls[1][0]).searchParams))).toEqual(["leagueID", "oddsAvailable", "limit"]);
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(Object.keys(Object.fromEntries(new URL(fetch.mock.calls[2][0]).searchParams))).toEqual(["leagueID", "oddsAvailable", "limit"]);
     forgetFailures();
     fetch.mockClear();
     fetch.mockResolvedValueOnce(refuse()).mockResolvedValueOnce(Response.json({ data: [nba()] }));

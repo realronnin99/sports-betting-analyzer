@@ -2,6 +2,7 @@ import { matchup } from "./matchup";
 import { marketSide } from "./closing";
 import { consensus, gameMarket, propMarket, type TwoWay } from "./market";
 import { samePlayer, sameStat } from "./names";
+import { fairOver, lineOptions } from "./lines";
 import { americanToDecimal, expectedValue, removeVig } from "./odds";
 import { isGame, parsePropPick } from "./results";
 import { mean } from "./stats";
@@ -21,11 +22,11 @@ export type PickPrice =
       gameId: string;
       event: string;
       startsAt: string;
-      /** Win chance with the books' margin removed, averaged over `books` of them. */
-      fair: number;
+      /** Win chance with the books' margin removed, averaged over `books` of them. Null when none prices both sides. */
+      fair: number | null;
       books: number;
       /** What a single bet on this side costs on average, per 1 staked, at a typical book. */
-      margin: number;
+      margin: number | null;
       /** Best price first. */
       quotes: Quote[];
       pricesAt?: string;
@@ -59,8 +60,24 @@ function price(quotes: TwoWay[], side: "a" | "b", line: number, game: GameDetail
   return {
     found: true, gameId: game.id, event: matchup(game), startsAt: game.startsAt,
     fair: mean(fair.map((f) => f[side])), books: same.length, margin: mean(fair.map((f) => f.margin / (1 + f.margin))),
-    quotes: same.map((q) => ({ book: q.bookName, odds: q[side] })).sort((x, y) => americanToDecimal(y.odds) - americanToDecimal(x.odds) || x.book.localeCompare(y.book)),
+    quotes: same.map((q) => ({ book: q.bookName, odds: q[side] })).sort(payout),
     ...(pricesAt ? { pricesAt } : {}),
+  };
+}
+
+const payout = (x: Quote, y: Quote) => americanToDecimal(y.odds) - americanToDecimal(x.odds) || x.book.localeCompare(y.book);
+
+/** Props can be bought at other lines too, where a book may price just one side. */
+function priceProp(prop: PropMarket, side: "over" | "under", line: number, pricesAt?: string): PickPrice {
+  const listed = lineOptions(prop).find((o) => o.line === line)?.prices ?? [];
+  const quotes = listed.flatMap((p): Quote[] => { const odds = p[side]; return odds === null ? [] : [{ book: p.book, odds }]; }).sort(payout);
+  if (!prop.odds.length) return { found: false, why: "price" };
+  if (!quotes.length) return { found: false, why: "line", line: consensus(propMarket(prop.odds))?.line };
+  const fair = fairOver(listed);
+  return {
+    found: true, gameId: prop.game.id, event: matchup(prop.game), startsAt: prop.game.startsAt,
+    fair: fair && (side === "over" ? fair.over : 1 - fair.over), books: fair?.books ?? 0, margin: fair?.margin ?? null,
+    quotes, ...(pricesAt ? { pricesAt } : {}),
   };
 }
 
@@ -78,7 +95,7 @@ export function pricePick(pick: CheckPick, games: GameDetail[], props: PropMarke
     if (!found.length) return { found: false, why: "price" };
     if (new Set(found.map((p) => p.player.id)).size > 1) return { found: false, why: "wording" };
     // "250 or more" is the same bet as over 249.5.
-    return price(propMarket(found[0].odds), want.over ? "a" : "b", want.atLeast ? want.line - 0.5 : want.line, found[0].game, propsAt);
+    return priceProp(found[0], want.over ? "over" : "under", want.atLeast ? want.line - 0.5 : want.line, propsAt);
   }
   if (pick.market !== "Moneyline" && pick.market !== "Spread" && pick.market !== "Total") return { found: false, why: "wording" };
   // A team is enough to find its game, but "Over 47.5" isn't.
@@ -113,17 +130,18 @@ const TYPICAL_COST = 0.065;
 const SUSPICIOUS = 0.1;
 
 export function reportSlip(prices: PickPrice[], odds: number): SlipReport {
-  const found = prices.filter((p) => p.found);
+  const found = prices.flatMap((p) => (p.found ? [p] : []));
+  const judged = found.flatMap(({ fair, margin }) => (fair !== null && margin !== null ? [{ fair, margin }] : []));
   const isParlay = prices.length > 1;
   const sameGame = new Set(found.map((p) => p.gameId)).size < found.length;
-  if (!prices.length || found.length < prices.length || sameGame) return { fair: null, edge: null, verdict: null, singlesEdge: null, sameGame };
-  const fair = found.reduce((p, x) => p * x.fair, 1);
+  if (!prices.length || judged.length < prices.length || sameGame) return { fair: null, edge: null, verdict: null, singlesEdge: null, sameGame };
+  const fair = judged.reduce((p, x) => p * x.fair, 1);
   const edge = expectedValue(fair, odds);
   // Margins multiply with each pick, so a fair-sounding parlay costs more than one bet.
   const typical = 1 - (1 - TYPICAL_COST) ** prices.length;
   return {
     fair, edge, sameGame,
     verdict: edge > SUSPICIOUS ? "suspicious" : edge >= 0 ? "better" : edge >= -typical ? "typical" : "poor",
-    singlesEdge: isParlay ? -mean(found.map((p) => p.margin)) : null,
+    singlesEdge: isParlay ? -mean(judged.map((p) => p.margin)) : null,
   };
 }

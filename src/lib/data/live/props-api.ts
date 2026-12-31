@@ -1,5 +1,5 @@
 import { isValidAmerican } from "../../odds";
-import type { Game, LeagueId, PropBookOdds, StatKind } from "../../types";
+import type { Game, LeagueId, PropAlts, PropBookOdds, StatKind } from "../../types";
 
 /**
  * Maps SportsGameOdds (v2) events into a compact form that is cheap to cache.
@@ -53,6 +53,8 @@ export const statKind = (statId: string): StatKind => (/yards/i.test(statId) ? "
 
 /** [book id, line, over price, under price] */
 type Quote = [string, number, number, number];
+/** [book id, its other lines] */
+type Alts = [string, PropAlts["lines"]];
 export interface CompactProp {
   event: number;
   playerId: string;
@@ -61,6 +63,7 @@ export interface CompactProp {
   side: "home" | "away" | null;
   stat: string;
   quotes: Quote[];
+  alts?: Alts[];
 }
 export interface CompactEvent {
   id: string;
@@ -84,6 +87,25 @@ const number = (x: unknown) => (typeof x === "number" || (typeof x === "string" 
 /** "LEBRON_JAMES_1_NBA" becomes "Lebron James" when the feed has no proper name. */
 export function nameFromId(id: string) {
   return id.replace(/_\d+_[A-Z]+$/, "").split("_").map((w) => w.charAt(0) + w.slice(1).toLowerCase()).join(" ");
+}
+
+/** Far-off lines are long shots nobody needs, and every line takes up space. */
+const MAX_ALTS = 12;
+
+/** A book's lines besides its main one, closest to the main line first. */
+function otherLines(over: Json, under: Json, main: number): PropAlts["lines"] {
+  const lines = new Map<number, [number, number | null, number | null]>();
+  for (const [side, book] of [[1, over], [2, under]] as const) {
+    for (const raw of Array.isArray(book.altLines) ? book.altLines : []) {
+      const alt = obj(raw);
+      const [line, odds] = [number(alt.overUnder), number(alt.odds)];
+      if (alt.available === false || !(line > 0) || line === main || !isValidAmerican(odds)) continue;
+      const entry = lines.get(line) ?? [line, null, null];
+      entry[side] = odds;
+      lines.set(line, entry);
+    }
+  }
+  return [...lines.values()].sort((x, y) => Math.abs(x[0] - main) - Math.abs(y[0] - main) || x[0] - y[0]).slice(0, MAX_ALTS);
 }
 
 /** The host's cache rejects entries over 2 MB, and an uncached response would be paid for on every visit. */
@@ -128,11 +150,15 @@ export function mapProps(data: unknown[], now: Date): PropsSnapshot {
         return isValidAmerican(pa) && isValidAmerican(pb) ? [[book, line, pa, pb]] : [];
       });
       if (!quotes.length) continue;
+      const alts = quotes.flatMap(([book, line]): Alts[] => {
+        const lines = otherLines(obj(over[book]), obj(under[book]), line);
+        return lines.length ? [[book, lines]] : [];
+      });
       const player = obj(obj(e.players)[playerId]);
       const full = [text(player.firstName), text(player.lastName)].filter(Boolean).join(" ");
       const teamId = text(player.teamID);
       props.push({
-        event: index, playerId, stat, quotes,
+        event: index, playerId, stat, quotes, ...(alts.length ? { alts } : {}),
         player: text(player.name) ?? (full || nameFromId(playerId)),
         side: teamId && teamId === home.teamID ? "home" : teamId && teamId === away.teamID ? "away" : null,
       });
@@ -144,12 +170,17 @@ export function mapProps(data: unknown[], now: Date): PropsSnapshot {
   const rank = (p: CompactProp) => (PRIORITY.indexOf(p.stat) + PRIORITY.length + 1) % (PRIORITY.length + 1);
   props.sort((x, y) => rank(x) - rank(y) || events[x.event].startsAt.localeCompare(events[y.event].startsAt));
   let bytes = 0;
-  const kept = props.filter((p) => (bytes += JSON.stringify(p).length + 1) <= MAX_BYTES);
+  // Every prop's main lines come first. Its other lines only use what space is left.
+  const size = (x: unknown) => JSON.stringify(x).length + 9;
+  const kept = props.flatMap(({ alts, ...p }) => ((bytes += size(p)) <= MAX_BYTES ? [{ p, alts }] : []))
+    .map(({ p, alts }): CompactProp => (alts && (bytes += size(alts)) <= MAX_BYTES ? { ...p, alts } : p));
   return { fetchedAt: now.toISOString(), downloaded: data.length, events, props: kept };
 }
 
 export const toBookOdds = (quotes: Quote[]): PropBookOdds[] =>
   quotes.map(([bookId, line, over, under]) => ({ bookId, bookName: PROP_BOOKS[bookId] ?? bookId, line, over, under }));
+
+export const toAlts = (alts: Alts[]): PropAlts[] => alts.map(([bookId, lines]) => ({ bookName: PROP_BOOKS[bookId] ?? bookId, lines }));
 
 const simple = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 
