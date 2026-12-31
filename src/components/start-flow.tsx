@@ -4,7 +4,7 @@ import { ChevronRight, Sparkles, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { createStore, notify, subscribe, useFollows } from "@/lib/bet-store";
+import { createStore, notify, subscribe, useBets, useFollows } from "@/lib/bet-store";
 import { useMyBooks } from "@/lib/use-books";
 import { useAgeConfirmed } from "./age-gate";
 import { BookPicker } from "./book-picker";
@@ -47,12 +47,13 @@ export function StartFlow({ books, teams }: { books: string[]; teams: React.Reac
   );
 }
 
-/** Offers the quick start to anyone who hasn't picked their sportsbooks. */
+/** Offers the quick start to anyone with a bet who hasn't picked their sportsbooks. Before that, StartList does. */
 export function StartCard() {
   const isDone = useSyncExternalStore(subscribe, doneStore.read, () => true);
   const books = useMyBooks();
+  const bets = useBets();
   const isAdult = useAgeConfirmed();
-  if (isDone || !books || books.length || !isAdult) return null;
+  if (isDone || !bets?.length || !books || books.length || !isAdult) return null;
   return (
     <section aria-labelledby="start-title" className="card mb-3 flex items-center gap-1 border-accent! bg-accent-soft! pr-1">
       <Link href="/start" className="flex min-h-[4.5rem] min-w-0 flex-1 items-center gap-3 py-3 pl-4">

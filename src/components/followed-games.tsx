@@ -3,7 +3,7 @@
 import { Star } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
-import { useFollows } from "@/lib/bet-store";
+import { useBets, useFollows } from "@/lib/bet-store";
 import type { TeamColors } from "@/lib/color";
 import { splitByFollowed, teamKey, type TeamRef } from "@/lib/follows";
 import { pct } from "@/lib/format";
@@ -33,8 +33,11 @@ const SHOWN = 5;
 export function FollowedGames({ games }: { games: SlimGame[] }) {
   const follows = useFollows();
   const keys = useFollowedKeys();
-  if (!follows) return null;
+  const bets = useBets();
+  if (!follows || !bets) return null;
   if (!follows.length) {
+    // Until the first bet, the Get started card asks this.
+    if (!bets.length) return null;
     return (
       <div className="card mt-8 flex min-h-[4.5rem] items-center gap-3 px-4 py-3">
         <Star className="size-5 shrink-0 text-accent" aria-hidden="true" />
