@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { BooksLink } from "@/components/book-picker";
 import { BarChart } from "@/components/bar-chart";
 import { InjuryReportCard } from "@/components/injury-report";
 import { ParlaySwitch } from "@/components/parlay-bar";
@@ -18,6 +19,7 @@ import { GameTabs } from "@/components/game-tabs";
 import { PlayerPropList } from "@/components/player-props";
 import { matchupTint, TeamBadge, WinBar } from "@/components/team";
 import { LeagueTag, Loading, Probability, RangeBar, Section } from "@/components/ui";
+import { getMyBooks } from "@/lib/data/my-books";
 import { getRequestProvider } from "@/lib/data/request";
 import { chance, pct, shortDate, signed } from "@/lib/format";
 import { LEAGUES } from "@/lib/leagues";
@@ -48,6 +50,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
   const provider = await getRequestProvider();
   const { id } = await params;
   const detail = await provider.getGame(id);
+  const mine = await getMyBooks();
   if (!detail) notFound();
   const { game, odds, previous, homeLog, awayLog } = detail;
   const { home, away, league } = game;
@@ -168,7 +171,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
             if (!odds.length && !onlyLines) return null;
             const picker = usual !== null && (onlyLines || options.length > 1) ? (
               <>
-                <LinePicker isBare options={options} usual={usual} subject={key === "spread" ? { kind: "spread", home: home.abbr, away: away.abbr } : { kind: "total" }} league={league} event={event} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />
+                <LinePicker isBare options={options} usual={usual} subject={key === "spread" ? { kind: "spread", home: home.abbr, away: away.abbr } : { kind: "total" }} league={league} event={event} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} mine={mine} />
                 {/* These come from another feed, so they can be older or newer than the prices above. */}
                 <PriceAge at={lines?.at} className="px-4 pb-4 sm:px-5" />
               </>
@@ -176,7 +179,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
             return (
               <div key={key} className="card overflow-hidden">
                 <h3 className="px-3 pt-3 text-sm font-medium">{key === "spread" ? info.spreadLabel : title}</h3>
-                {onlyLines ? <div className="pt-3">{picker}</div> : <OddsTable quotes={quotes} before={gameMarket(previous ?? [], key)} market={key} betMarket={title} league={league} event={event} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
+                {onlyLines ? <div className="pt-3">{picker}</div> : <OddsTable quotes={quotes} before={gameMarket(previous ?? [], key)} market={key} betMarket={title} league={league} event={event} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} mine={mine}
                   order={key === "total" ? "ab" : "ba"}
                   sides={key === "total" ? { a: "Over", b: "Under" } : { a: home.abbr, b: away.abbr }}
                   selection={(side, line) => key === "total" ? `${side === "a" ? "Over" : "Under"} ${line}` : `${side === "a" ? home.abbr : away.abbr}${line !== undefined ? ` ${formatLine(line)}` : ""}`} />}
@@ -190,7 +193,7 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
             );
           })}
         </div>
-        {odds.length ? <OddsNote /> : null}
+        {odds.length ? <OddsNote mine={mine} /> : null}
       </Section>
 
       {homeLog.length && awayLog.length ? <Section title="Recent form" note="Past results against the spread or total describe what happened. They rarely predict what comes next.">
@@ -231,8 +234,8 @@ async function Matchup({ params }: { params: PageProps<"/games/[id]">["params"] 
   return (
     <>
       {header}
-      {odds.length || players ? <ParlaySwitch className="mt-5" /> : null}
-      {players ? <GameTabs game={gamePanel} count={players} playersFirst={!odds.length} players={<PlayerPropList rows={props.map((p) => ({ ...toPropRow(p, true), injury: concerns([injuryOf(injuries, p.player.team?.abbr, p.player.name)].filter((i) => i !== null))[0] }))} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} />} /> : gamePanel}
+      {odds.length || players ? <div className="mt-5 flex flex-wrap gap-2"><BooksLink /><ParlaySwitch /></div> : null}
+      {players ? <GameTabs game={gamePanel} count={players} playersFirst={!odds.length} players={<PlayerPropList rows={props.map((p) => ({ ...toPropRow(p, true, mine), injury: concerns([injuryOf(injuries, p.player.team?.abbr, p.player.name)].filter((i) => i !== null))[0] }))} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} mine={mine} />} /> : gamePanel}
     </>
   );
 }

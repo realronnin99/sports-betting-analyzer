@@ -1,9 +1,10 @@
 "use client";
 
 import { APP_NAME } from "@/lib/brand";
-import { BookOpen, Calculator, CalendarDays, Layers, LayoutDashboard, Scale, ShieldCheck, UserRound, UsersRound, Wallet } from "lucide-react";
+import { BookOpen, Calculator, CalendarDays, Layers, Landmark, LayoutDashboard, Menu, Scale, ShieldCheck, Sparkles, Star, UserRound, UsersRound, Wallet, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRef } from "react";
 import { Logo } from "./logo";
 import { LinkHint } from "./link-hint";
 
@@ -17,9 +18,22 @@ const MAIN = [
 const EXTRA = [
   { href: "/check", label: "Slip Check", icon: ShieldCheck },
   { href: "/parlay", label: "Parlay", icon: Layers },
+  { href: "/sportsbooks", label: "My books", icon: Landmark },
   { href: "/friends", label: "Friends", icon: UsersRound },
   { href: "/calculator", label: "Calculator", icon: Calculator },
   { href: "/methodology", label: "Methods", icon: BookOpen },
+];
+
+/** What doesn't fit in the phone's bottom bar, in the order people are likely to want it. */
+const MORE = [
+  { href: "/parlay", label: "Parlay builder", icon: Layers },
+  { href: "/check", label: "Slip Check", icon: ShieldCheck },
+  { href: "/friends", label: "Friends", icon: UsersRound },
+  { href: "/sportsbooks", label: "My sportsbooks", icon: Landmark },
+  { href: "/teams", label: "My teams", icon: Star },
+  { href: "/calculator", label: "Calculator", icon: Calculator },
+  { href: "/methodology", label: "How it works", icon: BookOpen },
+  { href: "/?tour", label: "Take the tour", icon: Sparkles },
 ];
 
 const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(`${href}/`));
@@ -40,7 +54,7 @@ const visible = (items: typeof MAIN, hasProps: boolean) => items.filter((i) => h
 export function SideNav({ hasProps }: NavProps) {
   const path = usePathname();
   return (
-    <nav aria-label="Main" className="fixed inset-y-0 left-0 z-30 hidden w-20 flex-col gap-1 border-r border-line bg-card/85 px-2 backdrop-blur-lg pt-[calc(1rem+env(safe-area-inset-top))] md:flex lg:w-56 lg:px-3">
+    <nav aria-label="Main" className="fixed inset-y-0 left-0 z-30 hidden w-20 flex-col gap-1 overflow-y-auto border-r border-line bg-card/85 px-2 backdrop-blur-lg pt-[calc(1rem+env(safe-area-inset-top))] md:flex lg:w-56 lg:px-3">
       <Link href="/" className="mb-4 flex min-h-11 items-center justify-center gap-2.5 text-lg font-semibold lg:justify-start lg:px-2">
         <Logo />
         <span className="sr-only lg:not-sr-only">{APP_NAME}</span>
@@ -81,11 +95,40 @@ export function BottomNav({ hasProps }: NavProps) {
             aria-current={active ? "page" : undefined}
             className={`relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium ${active ? "text-accent" : "text-muted"}`}
           >
-            <span className={`relative flex h-7 w-14 items-center justify-center rounded-full transition-colors ${active ? "bg-accent-soft" : ""}`}><Icon className="size-5" aria-hidden="true" /><LinkHint /></span>
-            {label}
+            <span className={`relative flex h-7 w-12 items-center justify-center rounded-full transition-colors ${active ? "bg-accent-soft" : ""}`}><Icon className="size-5" aria-hidden="true" /><LinkHint /></span>
+            {label === "Dashboard" ? "Home" : label}
           </Link>
         );
       })}
+      <MoreMenu path={path} />
     </nav>
+  );
+}
+
+function MoreMenu({ path }: { path: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const isHere = MORE.some((i) => !i.href.includes("?") && isActive(path, i.href));
+  const close = () => dialog.current?.close();
+  return (
+    <>
+      <button type="button" aria-haspopup="dialog" onClick={() => dialog.current?.showModal()}
+        className={`flex min-h-16 flex-1 cursor-pointer flex-col items-center justify-center gap-1 text-[11px] font-medium ${isHere ? "text-accent" : "text-muted"}`}>
+        <span className={`flex h-7 w-12 items-center justify-center rounded-full ${isHere ? "bg-accent-soft" : ""}`}><Menu className="size-5" aria-hidden="true" /></span>
+        More
+      </button>
+      {/* Taps on the dimmed page land on the dialog itself. */}
+      <dialog ref={dialog} aria-label="More" onClick={(e) => { if (e.target === e.currentTarget) close(); }}
+        className="more-menu mx-auto mt-auto mb-0 max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-line bg-card text-ink">
+        <div className="px-4 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))]">
+          <div className="flex items-center justify-between"><h2 className="text-lg font-semibold">More</h2><button type="button" aria-label="Close" onClick={close} className="-mr-2 flex size-11 cursor-pointer items-center justify-center text-muted hover:text-ink"><X className="size-5" aria-hidden="true" /></button></div>
+          <ul className="mt-1 grid grid-cols-2 gap-2">
+            {MORE.map(({ href, label, icon: Icon }) => {
+              const active = !href.includes("?") && isActive(path, href);
+              return <li key={href} className="grid"><Link href={href} onClick={() => { slide(path, href); close(); }} aria-current={active ? "page" : undefined} className={`flex min-h-14 items-center gap-3 rounded-xl border px-3 text-sm font-medium ${active ? "border-accent bg-accent-soft text-accent" : "border-line bg-raised"}`}><Icon className={`size-5 shrink-0 ${active ? "" : "text-muted"}`} aria-hidden="true" />{label}</Link></li>;
+            })}
+          </ul>
+        </div>
+      </dialog>
+    </>
   );
 }

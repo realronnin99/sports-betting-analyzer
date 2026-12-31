@@ -4,6 +4,7 @@ import { LocalTime } from "@/components/local-time";
 import { PropList } from "@/components/prop-list";
 import { Empty, LeagueTabs, Loading, PageHeader } from "@/components/ui";
 import { getProvider } from "@/lib/data";
+import { getMyBooks } from "@/lib/data/my-books";
 import { getRequestProvider } from "@/lib/data/request";
 import { parseLeague, PROP_LEAGUES } from "@/lib/leagues";
 import { toPropRow } from "@/lib/prop-row";
@@ -35,6 +36,7 @@ async function Props({ searchParams }: { searchParams: PageProps<"/props">["sear
     console.error(e instanceof Error ? e.message : "Props request failed");
     failed = true;
   }
+  const mine = await getMyBooks();
   return (
     <>
       <LeagueTabs base="/props" current={league} all={isSimulated} leagues={PROP_LEAGUES} />
@@ -43,7 +45,7 @@ async function Props({ searchParams }: { searchParams: PageProps<"/props">["sear
         <Empty title="Couldn't load these player props">
           <p>The data source isn&apos;t answering right now. Try another league, or come back in a few minutes.</p>
         </Empty>
-      ) : props.length ? <PropList key={league ?? "all"} rows={props.map((p) => toPropRow(p))} searchable /> : <Empty title="No player props right now">Books usually post them within a day of the game. Try another league.</Empty>}
+      ) : props.length ? <PropList key={league ?? "all"} rows={props.map((p) => toPropRow(p, false, mine))} mine={mine} searchable /> : <Empty title="No player props right now">Books usually post them within a day of the game. Try another league.</Empty>}
     </>
   );
 }

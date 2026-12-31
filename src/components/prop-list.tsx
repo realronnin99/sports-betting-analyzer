@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useFollows } from "@/lib/bet-store";
 import { splitByFollowed, teamKey } from "@/lib/follows";
+import { bookLabel } from "@/lib/books";
 import { pct } from "@/lib/format";
 import { formatAmerican } from "@/lib/odds";
 import type { PropRow } from "@/lib/prop-row";
@@ -13,7 +14,7 @@ import { Empty, LeagueTag, Probability } from "./ui";
 const PAGE = 24;
 
 /** Prop cards; `searchable` adds the name search and stat filter. */
-export function PropList({ rows, searchable = false }: { rows: PropRow[]; searchable?: boolean }) {
+export function PropList({ rows, mine, searchable = false }: { rows: PropRow[]; mine: readonly string[]; searchable?: boolean }) {
   const [query, setQuery] = useState("");
   const [stat, setStat] = useState("");
   const [game, setGame] = useState("");
@@ -60,7 +61,7 @@ export function PropList({ rows, searchable = false }: { rows: PropRow[]; search
                   {(["over", "under"] as const).map((side) => (
                     <div key={side} className="rounded-xl border border-line bg-page/60 px-3 py-2">
                       <dt className="text-xs text-muted">Best {side} <span className="tabular-nums">{r.best![side].line}</span></dt>
-                      <dd className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2"><strong className="text-base font-semibold tabular-nums">{formatAmerican(r.best![side].odds)}</strong> <span className="text-xs text-muted">{r.best![side].book}</span></dd>
+                      <dd className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2"><strong className="text-base font-semibold tabular-nums">{formatAmerican(r.best![side].odds)}</strong> <span className="text-xs text-muted">{bookLabel(r.best![side].book, mine)}</span></dd>
                     </div>
                   ))}
                 </dl>

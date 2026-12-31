@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { BooksLink } from "@/components/book-picker";
 import { GameBrowser } from "@/components/game-browser";
 import { LocalTime } from "@/components/local-time";
 import { ParlaySwitch } from "@/components/parlay-bar";
@@ -12,6 +13,7 @@ import { LinkHint } from "@/components/link-hint";
 import { TeamBadge } from "@/components/team";
 import { Empty, LeagueTabs, LeagueTag, Loading, PageHeader } from "@/components/ui";
 import { getProvider } from "@/lib/data";
+import { getMyBooks } from "@/lib/data/my-books";
 import { getRequestProvider, listGamesOrNull } from "@/lib/data/request";
 import { teamRef } from "@/lib/follows";
 import { parseLeague } from "@/lib/leagues";
@@ -30,6 +32,7 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
   const league = parseLeague(query.league);
   const market = MARKET_KEYS.find((k) => k === query.market) ?? "moneyline";
   const provider = await getRequestProvider();
+  const mine = await getMyBooks();
   // Fights only have prices on who wins.
   const all = await listGamesOrNull(league);
   const games = market === "moneyline" ? all : all && all.filter((g) => !isFight(g.game));
@@ -44,7 +47,7 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
         ))}
       </nav>
       <LeagueTabs base="/odds" current={league} extra={`market=${market}`} />
-      <ParlaySwitch className="mb-3" />
+      <div className="mb-3 flex flex-wrap gap-2"><BooksLink /><ParlaySwitch /></div>
       {games?.some((g) => g.previous) ? <MovesNote /> : null}
       {!games ? <Empty title="Couldn't load these odds">Try another league, or come back later. Your saved bets aren&apos;t affected.</Empty> : games.length ? (
         <GameBrowser wide now={new Date().getTime()} items={games.map(({ game, odds, previous, pricesAt, pricesDue }) => ({
@@ -55,7 +58,7 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
                 <span className="flex items-center gap-2 text-xs text-muted"><LeagueTag league={game.league} /><LocalTime iso={game.startsAt} /></span>
               </div>
               {odds.length ? <PriceAge at={pricesAt} className="px-3 pb-2" /> : null}
-              {!odds.length ? <p className="px-4 pb-5 text-sm text-muted"><PricesDue at={pricesDue} /></p> : <OddsTable quotes={gameMarket(odds, market)} before={gameMarket(previous ?? [], market)} market={market} betMarket={TITLES[market]} league={game.league} event={matchup(game)} startsAt={game.startsAt} isSimulated={provider.info.isSimulated}
+              {!odds.length ? <p className="px-4 pb-5 text-sm text-muted"><PricesDue at={pricesDue} /></p> : <OddsTable quotes={gameMarket(odds, market)} before={gameMarket(previous ?? [], market)} market={market} betMarket={TITLES[market]} league={game.league} event={matchup(game)} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} mine={mine}
                 order={market === "total" ? "ab" : "ba"}
                 sides={market === "total" ? { a: "Over", b: "Under" } : { a: game.home.abbr, b: game.away.abbr }}
                 selection={(side, line) => market === "total" ? `${side === "a" ? "Over" : "Under"} ${line}` : `${side === "a" ? game.home.abbr : game.away.abbr}${line !== undefined ? ` ${formatLine(line)}` : ""}`} />}
@@ -63,7 +66,7 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
           ),
         }))} />
       ) : all?.length ? <Empty title="Fights don't have these">Pick Moneyline above to see who&apos;s favored to win.</Empty> : <Empty title="No odds available">Try another league.</Empty>}
-      <OddsNote />
+      <OddsNote mine={mine} />
     </>
   );
 }

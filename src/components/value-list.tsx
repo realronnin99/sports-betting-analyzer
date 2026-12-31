@@ -32,16 +32,20 @@ const NextChecks = ({ checks }: { checks: Checks }) => (
     {checks.map(({ league, at }) => <li key={league}>{LEAGUES[league].label}: {at ? <>new prices from <LocalTime iso={at} /></> : "new prices later today"}</li>)}
   </ul>
 );
-const Record = () => <Suspense fallback={<div className="min-h-14 border-t border-line bg-raised/40" />}><ValueRecordStrip /></Suspense>;
+const Record = ({ mine }: { mine: number }) => <><Suspense fallback={<div className="min-h-14 border-t border-line bg-raised/40" />}><ValueRecordStrip /></Suspense>{mine ? <p className="bg-raised/40 px-4 pb-2.5 text-xs text-muted">The record covers every sportsbook, not just yours.</p> : null}</>;
 
 /** Today's prices that beat the other books. The record is only kept for real prices. */
-export function ValueList({ scan, nextChecks, isSimulated }: {
+export function ValueList({ scan, nextChecks, isSimulated, mine, elsewhere }: {
   scan: ValueScan;
   nextChecks: Checks;
   isSimulated: boolean;
+  /** How many of the visitor's sportsbooks this covers, or 0 for every one. */
+  mine: number;
+  /** Good prices at sportsbooks they don't use, when theirs have none. */
+  elsewhere: number;
 }) {
   const { picks } = scan;
-  const empty = emptyReason(scan);
+  const empty = elsewhere ? { title: "Nothing stands out at your sportsbooks", text: `${elsewhere} better-than-usual ${elsewhere === 1 ? "price is" : "prices are"} at others.` } : emptyReason(scan);
   if (!picks.length) {
     return (
       <Section title="Best value today" action={<MoreLink href="/value#how">How it works</MoreLink>}>
@@ -51,13 +55,13 @@ export function ValueList({ scan, nextChecks, isSimulated }: {
             <p className="mt-0.5 text-sm text-muted">{empty.text}</p>
             {nextChecks.length ? <NextChecks checks={nextChecks} /> : null}
           </div>
-          {isSimulated ? null : <Record />}
+          {isSimulated ? null : <Record mine={mine} />}
         </div>
       </Section>
     );
   }
   return (
-    <Section title="Best value today" action={<MoreLink href="/value#how">How it works</MoreLink>} note="Where one book pays clearly more than the others. A better price, not a prediction.">
+    <Section title="Best value today" action={<MoreLink href="/value#how">How it works</MoreLink>} note={mine ? "Where one of your sportsbooks pays clearly more than the others. A better price, not a prediction." : "Where one book pays clearly more than the others. A better price, not a prediction."}>
       <div className="card overflow-hidden">
           <ul className="divide-y divide-line">
             {picks.map((p) => {
@@ -84,7 +88,7 @@ export function ValueList({ scan, nextChecks, isSimulated }: {
           </ul>
         <p className="border-t border-line px-4 py-2.5 text-xs leading-relaxed text-muted">{isSimulated ? "Simulated prices, so these aren't real bets and no record is kept." : "Prices are checked once a day, a few hours before games, and may have moved. If the book now pays less than the fair price, the value is gone."}</p>
         {nextChecks.length ? <div className="border-t border-line px-4 pb-2.5"><NextChecks checks={nextChecks} /></div> : null}
-        {isSimulated ? null : <Record />}
+        {isSimulated ? null : <Record mine={mine} />}
       </div>
     </Section>
   );

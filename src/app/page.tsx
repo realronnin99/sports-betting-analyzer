@@ -8,6 +8,7 @@ import { FriendsLink } from "@/components/friends-link";
 import { InstallCard } from "@/components/install-card";
 import { LocalTime } from "@/components/local-time";
 import { NextGames } from "@/components/next-games";
+import { StartCard } from "@/components/start-flow";
 import { TeamBadge } from "@/components/team";
 import { ThemeButton } from "@/components/theme-button";
 import { ValueList } from "@/components/value-list";
@@ -15,6 +16,7 @@ import { Welcome } from "@/components/welcome";
 import { Empty, LeagueTag, Loading, PageHeader, Probability, Section } from "@/components/ui";
 import { getProvider } from "@/lib/data";
 import { canProve } from "@/lib/data/proven";
+import { getMyBooks } from "@/lib/data/my-books";
 import { getRequestProvider } from "@/lib/data/request";
 import { pct, signed } from "@/lib/format";
 import { compare, consensus, gameMarket } from "@/lib/market";
@@ -26,7 +28,10 @@ async function Slate() {
   const provider = await getRequestProvider();
   const games = await provider.listGames();
   const { isSimulated } = provider.info;
-  const scan = scanValue(games, new Date().getTime(), isSimulated ? SAMPLE_HOURS_AHEAD : undefined);
+  const mine = await getMyBooks();
+  const scanFor = (books: string[]) => scanValue(games, new Date().getTime(), isSimulated ? SAMPLE_HOURS_AHEAD : undefined, books);
+  const scan = scanFor(mine);
+  const elsewhere = mine.length && !scan.picks.length ? scanFor([]).picks.length : 0;
   const nextChecks = await Promise.all(scan.waiting.map(async (league) => ({ league, at: await provider.nextPriceCheck?.(league) })));
 
   const gaps = games
@@ -42,7 +47,7 @@ async function Slate() {
 
   const priced = games.filter((g) => g.odds.length);
   // An empty list shouldn't be the first thing people see.
-  const value = <ValueList scan={scan} nextChecks={nextChecks} isSimulated={isSimulated} />;
+  const value = <ValueList scan={scan} nextChecks={nextChecks} isSimulated={isSimulated} mine={mine.length} elsewhere={elsewhere} />;
   return (
     <>
       {scan.picks.length ? value : null}
@@ -50,7 +55,7 @@ async function Slate() {
         const side = (t: Team) => ({ league: t.league, abbr: t.abbr, name: t.name, colors: teamColors(t) });
         return { id: game.id, league: game.league, startsAt: game.startsAt, away: side(game.away), home: side(game.home), homeChance: consensus(gameMarket(odds, "moneyline"))?.a ?? null };
       })} />
-      {priced.length ? <NextGames games={priced.slice(0, 6)} /> : null}
+      {priced.length ? <NextGames games={priced.slice(0, 6)} mine={mine} /> : null}
       {scan.picks.length ? null : value}
       {gaps.length ? <Section title="Where the model disagrees" note="Usually the simple model is missing something, so treat these as questions, not picks.">
         <ul className="card overflow-hidden divide-y divide-line">
@@ -81,6 +86,7 @@ export default function DashboardPage() {
     <>
       <Suspense fallback={null}><Welcome /></Suspense>
       <PageHeader title="Dashboard" action={<ThemeButton />} />
+      <StartCard />
       <CheckLink />
       <DashboardPerformance settle={Boolean(results) && info.hasProps} prices={Boolean(pregamePrices)} />
       {canProve() ? <FriendsLink /> : null}
