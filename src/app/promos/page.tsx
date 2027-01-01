@@ -4,14 +4,15 @@ import { PromoHelper } from "@/components/promo-helper";
 import { Loading, PageHeader } from "@/components/ui";
 import { getProvider } from "@/lib/data";
 import { listBooks } from "@/lib/data/my-books";
-import { listGamesOrNull } from "@/lib/data/request";
+import { addMoreBooks, listGamesOrNull } from "@/lib/data/request";
 import { promoGames } from "@/lib/promos";
 
 export const metadata: Metadata = { title: "Promo helper" };
 
 /** The calculators still work when prices can't be loaded. */
 async function Promos() {
-  const games = await listGamesOrNull();
+  const listed = await listGamesOrNull();
+  const games = listed && await addMoreBooks(listed);
   return <PromoHelper games={games && promoGames(games, new Date().getTime())} books={listBooks()} />;
 }
 

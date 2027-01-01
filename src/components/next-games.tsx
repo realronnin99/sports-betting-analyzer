@@ -24,7 +24,9 @@ export function NextGames({ games, mine }: { games: GameDetail[]; mine: readonly
                 <span className="flex items-center justify-between gap-3 text-xs text-muted"><LeagueTag league={game.league} /><LocalTime iso={game.startsAt} /></span>
                 {([["b", game.away], ["a", game.home]] as const).map(([side, team]) => {
                   const best = quotes.filter((q) => bestBooks(quotes, side, "moneyline").has(q.bookId));
-                  const move = bestPriceMove(quotes, before, side);
+                  // A sportsbook without an earlier price can't show a change.
+                  const seen = quotes.filter((q) => before.some((x) => x.bookId === q.bookId));
+                  const move = best.some((q) => seen.includes(q)) ? bestPriceMove(seen, before, side) : null;
                   return (
                     <span key={side} className="mt-2.5 flex items-center gap-3">
                       <TeamBadge abbr={team.abbr} colors={teamColors(team)} />

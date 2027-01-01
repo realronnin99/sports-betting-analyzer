@@ -40,6 +40,7 @@ export function OddsTable({ quotes: listed, before = [], market, betMarket, side
   const [isLong, isVeryLong] = [longest > 8, longest > 11];
   const minWidth = quotes.length > 4 ? 64 + quotes.length * 74 : quotes.length === 4 ? (isVeryLong ? 104 : isLong ? 84 : 72) + 4 * 66 : undefined;
   return (
+    <>
     <div className="overflow-x-auto">
       {mine.length && !isOwn ? <p className="px-4 pb-3 text-sm text-muted">None of your sportsbooks lists this, so here are the ones you turned off.</p> : null}
       <table className="w-full table-fixed" style={{ minWidth }}>
@@ -98,6 +99,23 @@ export function OddsTable({ quotes: listed, before = [], market, betMarket, side
         </tbody>
       </table>
     </div>
+    {/* On a phone the best price can be off to the side. */}
+    {quotes.length > 4 ? (
+      <dl className="grid gap-1 border-t border-line px-3 py-2.5 text-sm sm:hidden">
+        {rows.map((side) => {
+          const best = bestBooks(quotes, side, market);
+          const winners = quotes.filter((q) => best.has(q.bookId));
+          const line = sideLine(side, winners[0].line);
+          return (
+            <div key={side} className="flex flex-wrap justify-between gap-x-3">
+              <dt className="text-muted">{isOwn ? "Your best" : "Best"} for {sides[side]}</dt>
+              <dd><strong className="font-semibold text-accent tabular-nums">{line !== undefined ? `${lineText(line)} ` : ""}{formatAmerican(winners[0][side])}</strong> {winners.length === quotes.length ? "everywhere" : winners.length > 2 ? `at ${winners.length} books` : `at ${winners.map((q) => q.bookName).join(" and ")}`}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    ) : null}
+    </>
   );
 }
 

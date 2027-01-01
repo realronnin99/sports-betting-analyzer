@@ -14,7 +14,7 @@ import { Empty, LeagueTabs, LeagueTag, Loading, PageHeader } from "@/components/
 import { getProvider } from "@/lib/data";
 import { canProve } from "@/lib/data/proven";
 import { getMyBooks } from "@/lib/data/my-books";
-import { getRequestProvider, listGamesOrNull } from "@/lib/data/request";
+import { addMoreBooks, getRequestProvider, listGamesOrNull } from "@/lib/data/request";
 import { teamRef } from "@/lib/follows";
 import { parseLeague } from "@/lib/leagues";
 import { isFight, matchup, matchupName } from "@/lib/matchup";
@@ -34,7 +34,8 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
   const provider = await getRequestProvider();
   const mine = await getMyBooks();
   // Fights only have prices on who wins.
-  const all = await listGamesOrNull(league);
+  const listed = await listGamesOrNull(league);
+  const all = listed && await addMoreBooks(listed);
   const games = market === "moneyline" ? all : all && all.filter((g) => !isFight(g.game));
   return (
     <>
@@ -50,14 +51,14 @@ async function Odds({ searchParams }: { searchParams: PageProps<"/odds">["search
       <PriceTools canAlert={canProve()} className="mb-4" />
       {games?.some((g) => g.previous) ? <MovesNote /> : null}
       {!games ? <Empty title="Couldn't load these odds">Try another league, or come back later. Your saved bets aren&apos;t affected.</Empty> : games.length ? (
-        <GameBrowser wide now={new Date().getTime()} items={games.map(({ game, odds, previous, pricesAt, pricesDue }) => ({
+        <GameBrowser wide now={new Date().getTime()} items={games.map(({ game, odds, previous, pricesAt, pricesDue, more }) => ({
           id: game.id, startsAt: game.startsAt, teams: [teamRef(game.away), teamRef(game.home)], names: `${game.away.name} ${game.home.name}`, card: (
             <article className="card overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-x-4 px-3 py-2">
                 <h3 className="text-sm font-medium"><Link href={`/games/${game.id}`} className="flex min-h-14 items-center gap-2 hover:text-accent"><span className="flex shrink-0 gap-1"><TeamBadge abbr={game.away.abbr} colors={teamColors(game.away)} /><TeamBadge abbr={game.home.abbr} colors={teamColors(game.home)} /></span><span>{matchupName(game)}</span></Link></h3>
                 <span className="flex items-center gap-2 text-xs text-muted"><LeagueTag league={game.league} /><LocalTime iso={game.startsAt} /></span>
               </div>
-              {odds.length ? <PriceAge at={pricesAt} className="px-3 pb-2" /> : null}
+              {odds.length ? <PriceAge at={pricesAt} more={more} className="px-3 pb-2" /> : null}
               {!odds.length ? <p className="px-4 pb-5 text-sm text-muted"><PricesDue at={pricesDue} /></p> : <OddsTable quotes={gameMarket(odds, market)} before={gameMarket(previous ?? [], market)} market={market} betMarket={TITLES[market]} league={game.league} event={matchup(game)} startsAt={game.startsAt} isSimulated={provider.info.isSimulated} mine={mine}
                 order={market === "total" ? "ab" : "ba"}
                 sides={market === "total" ? { a: "Over", b: "Under" } : { a: game.home.abbr, b: game.away.abbr }}
