@@ -38,7 +38,7 @@ export function parseGamePick(bet: Pick<Bet, "league" | "market" | "selection">,
     return home === away ? null : home;
   };
   if (bet.market === "Moneyline") {
-    const home = isHome(text.replace(/,? \(?(ml|money ?line)\)?$/i, ""));
+    const home = isHome(text.replace(/,? \(?(ml|money ?line|to win)\)?$/i, ""));
     return home === null ? null : { key: "moneyline", home };
   }
   if (bet.market === "Spread") {

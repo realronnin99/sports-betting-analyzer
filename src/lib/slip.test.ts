@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseSlip } from "./slip";
+import { isTailgate, parseSlip } from "./slip";
 
 // Layouts are modeled on common slips, not copied from a real receipt.
 const slip = (...lines: string[]) => parseSlip(lines.join("\n"));
@@ -64,6 +64,21 @@ describe("parseSlip", () => {
     expect(parseSlip(text, sparse).event).toBe("SAS @ MEM");
     // No repair that makes the sum work: leave the stake out
     expect(parseSlip(text.replace("$3717", "$91")).missing).toEqual(["stake"]);
+  });
+  it("reads Tailgate's helmet layout, where only the second look finds the price", () => {
+    const text = ["19:45 ull 565 CO", "{ep", "Someone12", "@Handle97", "0 Followers 16 Following", "MY STATS", "+$63.81 >", "© NFL", "~ Today, 8:15PM 3", "Ravens Bengals", "I\" Y Someone12", "O n n", "Bengals to win", "-510", "$149.22", "What cashing out pays now, after fees*"].join("\n");
+    const sparse = ["{ep", "Someone12", "MY STATS", "+$63.81", "© NFL", "Today, 8:15PM", "Ravens", "Bengals", "Someone12", "Bengals to win", "~ Xi", "$153", "-510", "$180", "-500", "$149.22", "What cashing out pays now, after fees*", "Sell"].join("\n\n");
+    expect(isTailgate(text)).toBe(true);
+    const r = parseSlip(text, sparse);
+    expect(r).toMatchObject({ league: "nfl", market: "Moneyline", event: "BAL @ CIN", selection: "Bengals", stake: 153, odds: -567, result: "pending", book: "Tailgate", missing: [] });
+    expect(r.notes[0]).toMatch(/shows −510.*−567.*whole dollars/);
+  });
+  it("reads a prop on DraftKings' share screen", () => {
+    const lines = ["19:59 ul’ 56% ED", "Share Your Activity X", "Your post is ready!", "A shareable post was created in DK Social. Customize your post by V4", "adding a message and adjusting audience settings.", "Under 8.5 1 -120 Open", "Samaje Perine Rushing Attempts O/U",
+      "Wager: $20.00 | To Pay: $36.66", "Gn", "If the bet is cashed out the promo will be forfeited", "“> BAL Today 20:15 CIN", "Preview: Recipients see full bet. Hide Stake", "Share", "& 4 (_) -", "Copy Save Image Messages More"];
+    expect(slip(...lines)).toMatchObject({ league: "nfl", market: "Player prop", event: "BAL @ CIN", selection: "Samaje Perine Under 8.5 Rushing Attempts", odds: -120, stake: 20, result: "pending", book: "DraftKings", missing: [], notes: [] });
+    // Without a statistic, Baltimore at Cincinnati could be football or baseball
+    expect(slip("Over 44.5 | -110", "Total", "Wager: $20.00", "BAL Today 20:15 Watch CIN")).toMatchObject({ event: "BAL @ CIN", selection: "Over 44.5", missing: ["league"] });
   });
   it("splits a parlay into picks with their own games", () => {
     const r = slip("3 Pick Parlay +595", "Boston Celtics", "Moneyline", "BOS Celtics @ NY Knicks", "Josh Allen 250+", "Passing Yards", "BUF Bills @ KC Chiefs", "Over 6.5", "Total Goals", "NY Rangers @ BOS Bruins", "Wager: $10.00 To Pay: $69.50");
