@@ -73,6 +73,26 @@ describe("parseSlip", () => {
     expect(r).toMatchObject({ league: "nfl", market: "Moneyline", event: "BAL @ CIN", selection: "Bengals", stake: 153, odds: -567, result: "pending", book: "Tailgate", missing: [] });
     expect(r.notes[0]).toMatch(/shows −510.*−567.*whole dollars/);
   });
+  it("reads a parlay in Tailgate's feed without the rest of the screen", () => {
+    const text = ["7s", "ia", "08:00 wl =", "\\ Someone12 LY)", "[1] @Handle97 (", ". Someone12 .", "‘0 6m ago :", "Parlay - 3 Picks - Filled", "Bought $176 To Win $236", "@ College Basketball", "PA Murray State Racers To Win", "Drake Bulldogs ®@ Murray State Racers -1456", "(3 Marist Red Foxes To Win 787", "Canisius Golden Griffins @ Marist Red Foxes",
+      "© College Football", "Georgia Bulldogs To Win -809", "BYU Cougars @ Georgia Bulldogs", "Hide All A", "0 +0 CID", "Amma", "Cash Balance", "1.76", "Deposit Withdraw", "Winn dc1oNn", "> a v 8 (©", "PEAVEY)"].join("\n");
+    expect(isTailgate(text)).toBe(true);
+    const r = parseSlip(text);
+    expect(r).toMatchObject({ league: "ncaab", market: "Parlay", selection: "3-leg parlay", event: "3 games", stake: 176, odds: -293, result: "pending", book: "Tailgate", missing: [] });
+    expect(r.legs).toEqual([
+      { league: "ncaab", market: "Moneyline", selection: "Murray State Racers", event: "Drake Bulldogs @ Murray State Racers", result: "pending" },
+      { league: "ncaab", market: "Moneyline", selection: "Marist Red Foxes", event: "Canisius Golden Griffins @ Marist Red Foxes", result: "pending" },
+      { league: "ncaaf", market: "Moneyline", selection: "Georgia Bulldogs", event: "BYU Cougars @ Georgia Bulldogs", result: "pending" },
+    ]);
+    const other = parseSlip(["Parlay - 2 Picks - Filled", "Bought $10.00 To Win $36.40", "Pro Basketball", "Stephon Castle Over 14.5 Points -110", "Memphis Grizzlies @ San Antonio Spurs", "Pro Football", "Kansas City Chiefs -3.5 -110", "Buffalo Bills @ Kansas City Chiefs", "Hide All"].join("\n"));
+    expect(other.legs?.map((l) => [l.league, l.market, l.selection])).toEqual([["nba", "Player prop", "Stephon Castle Over 14.5 Points"], ["nfl", "Spread", "Kansas City Chiefs -3.5"]]);
+    expect(other.notes).toEqual([]);
+  });
+  it("leaves the picks out when it reads far more than the slip says", () => {
+    const r = slip("2 Pick Parlay", "+264", "Home Feed", "Search things", "Boston Celtics", "Moneyline", "BOS Celtics @ NY Knicks", "Lots More", "Wager: $10.00 To Pay: $36.40");
+    expect(r.legs).toBeUndefined();
+    expect(r.notes.join()).toMatch(/add them by hand/);
+  });
   it("reads a prop on DraftKings' share screen", () => {
     const lines = ["19:59 ul’ 56% ED", "Share Your Activity X", "Your post is ready!", "A shareable post was created in DK Social. Customize your post by V4", "adding a message and adjusting audience settings.", "Under 8.5 1 -120 Open", "Samaje Perine Rushing Attempts O/U",
       "Wager: $20.00 | To Pay: $36.66", "Gn", "If the bet is cashed out the promo will be forfeited", "“> BAL Today 20:15 CIN", "Preview: Recipients see full bet. Hide Stake", "Share", "& 4 (_) -", "Copy Save Image Messages More"];

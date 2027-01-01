@@ -118,13 +118,69 @@ const listMissing = (out: SlipResult) => {
 
 /** "$37.17 @ -194 = $54.86", with room for symbols the reader drops */
 const TAILGATE_PRICE = /\$\s?([\d,]+(?:\.\d{1,2})?)\s*(?:@|[©®]|\(@\))?\s*([+-]\s?\d{3,6})\s*(?:=|[^\s\w$]{1,3})?\s*(?:[^\s\w$]{1,3}\s*)?\$\s?([\d,]+(?:\.\d{1,2})?)/;
-export const isTailgate = (text: string) => /\b(open|closed|settled) position\b/i.test(text) || (TAILGATE_PRICE.test(text) && /buy more|cashout/i.test(text)) || /\bwhat cashing out pays\b/i.test(text);
+/** A bet in Tailgate's feed: "Bought $176 To Win $236", where the second amount is the whole payout */
+const TAILGATE_POST = /\bbought \$\s?([\d,]+(?:\.\d{1,2})?) to win \$\s?([\d,]+(?:\.\d{1,2})?)/i;
+export const isTailgate = (text: string) => /\b(open|closed|settled) position\b/i.test(text) || (TAILGATE_PRICE.test(text) && /buy more|cashout/i.test(text)) || /\bwhat cashing out pays\b/i.test(text) || TAILGATE_POST.test(text);
 
 /** Full team names in the order they're first shown, such as "Ravens" and "Bengals" under their helmets. */
 function namedTeams(league: LeagueId, text: string): string[] {
   const words = ` ${text.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `;
   const teams = proTeams().find((l) => l.league === league)?.teams ?? [];
   return teams.map((t) => ({ abbr: t.abbr, at: words.indexOf(` ${t.name.toLowerCase().replace(/[^a-z0-9]+/g, " ")} `) })).filter((t) => t.at >= 0).sort((x, y) => x.at - y.at).map((t) => t.abbr);
+}
+
+const SPORTS: [RegExp, LeagueId][] = [
+  [/\bcollege football\b/i, "ncaaf"], [/\bcollege basketball\b/i, "ncaab"], [/\b(pro football|nfl)\b/i, "nfl"], [/\bwnba\b/i, "wnba"], [/\b(pro basketball|nba)\b/i, "nba"],
+  [/\b(pro baseball|mlb)\b/i, "mlb"], [/\b(pro hockey|nhl)\b/i, "nhl"], [/\b(ufc|mma)\b/i, "mma"],
+];
+
+/** Reads one post from Tailgate's feed: a sport, then each pick with its game underneath. */
+function parseTailgatePost(text: string): SlipResult {
+  const out: SlipResult = { book: "Tailgate", missing: [], notes: [] };
+  const lines = text.split(/\r?\n/).map((l) => l.replace(/[®©]?@/g, "@").replace(/\s+/g, " ").trim()).filter(Boolean);
+  const start = lines.findIndex((l) => TAILGATE_POST.test(l));
+  const [stake, payout] = TAILGATE_POST.exec(lines[start])!.slice(1).map((x) => Number(x.replaceAll(",", "")));
+  const heading = lines.slice(Math.max(0, start - 2), start).join(" ");
+  const length = lines.slice(start + 1).findIndex((l) => /^(hide all|show all|tail this|cash balance|deposit|bought \$)/i.test(l));
+  const body = lines.slice(start + 1, length < 0 ? undefined : start + 1 + length);
+  if (stake > 0) out.stake = stake;
+  if (payout > stake && stake > 0) {
+    out.odds = Math.round(decimalToAmerican(payout / stake));
+    if (Number.isInteger(stake) && Number.isInteger(payout)) out.notes.push("The slip rounds to whole dollars, so these odds are close but not exact.");
+  }
+  out.result = /\bwon\b/i.test(heading) ? "won" : /\blost\b/i.test(heading) ? "lost" : "pending";
+
+  const legs: BetLeg[] = [];
+  let league: LeagueId | undefined;
+  let pick = "";
+  for (const line of body) {
+    const game = /^(.*[a-z].*?) @ (.+?)( [+-]?\d{3,6})?$/i.exec(line);
+    if (game && pick) {
+      const teams = [game[1], game[2]].map((t) => t.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9.)]+$/g, ""));
+      const said = pick.replace(/ ?(?<![\d.])[+-]?\d{3,6}$/, "").trim();
+      // The reader turns a jersey or helmet into a few stray letters in front of the name.
+      const team = teams.find((t) => said.toLowerCase().includes(t.toLowerCase()));
+      const selection = (team ? said.slice(said.toLowerCase().indexOf(team.toLowerCase())) : said.replace(/^(?:[^A-Za-z0-9]+|\(?\w{1,2} )+(?=[A-Z])/, "")).replace(/ to win$/i, "");
+      const market: BetMarket = PROP.test(selection) && !team ? "Player prop" : /^(over|under)\b/i.test(selection) ? "Total" : /[+-]\d{1,2}(\.5)?$/.test(selection) ? "Spread" : "Moneyline";
+      const at = teams.join(" @ ");
+      legs.push({ league: league ?? majority(teamsIn(at)) ?? "nfl", event: at.slice(0, 120), market, selection: selection.slice(0, 120), result: "pending" });
+      pick = "";
+      continue;
+    }
+    const sport = SPORTS.find(([re]) => re.test(line) && line.length < 28)?.[1];
+    if (sport) league = sport;
+    else if (/[a-z]{3}/i.test(line)) pick = pick ? `${pick} ${line}` : line;
+  }
+  const count = Number(/\b(\d+) (?:picks?|legs?)\b/i.exec(heading)?.[1] ?? 0);
+  if (legs.length > 1 || count > 1) {
+    out.market = "Parlay";
+    out.league = legs[0]?.league ?? league;
+    out.event = `${new Set(legs.map((l) => l.event)).size || count} games`;
+    out.selection = `${count || legs.length}-leg parlay`;
+    if (legs.length > 1) out.legs = legs;
+    if (count && count !== legs.length) out.notes.push(`The slip says ${count} picks, but ${legs.length} ${legs.length === 1 ? "was" : "were"} found.`);
+  } else if (legs.length) Object.assign(out, { league: legs[0].league, event: legs[0].event, market: legs[0].market, selection: legs[0].selection });
+  return listMissing(out);
 }
 
 /** Tailgate shows a price as a sum and puts each team on its own side of the score. */
@@ -229,6 +285,9 @@ function readCodes(lines: string[], body: string): { line: string; event: string
 
 /** `sparse` is a second reading of a photo that finds scattered words better. */
 export function parseSlip(raw: string, sparse = ""): SlipResult {
+  const post = [raw, sparse].map((t) => t.slice(0, 5000).replace(/[−–—]/g, "-")).filter((t) => TAILGATE_POST.test(t)).map(parseTailgatePost);
+  // Two readings of a photo can each miss something, so keep the one that made out more picks.
+  if (post.length) return post.reduce((best, p) => ((p.legs?.length ?? 0) > (best.legs?.length ?? 0) ? p : best));
   if (isTailgate(raw)) return parseTailgate(raw.slice(0, 5000).replace(/[−–—]/g, "-"), sparse.slice(0, 5000).replace(/[−–—]/g, "-"));
   const text = raw.slice(0, 5000).replace(/[−–—]/g, "-").replace(/\u00a0/g, " ").replace(/ (?:[©®]|\(@\)|\(a\)) /gi, " @ ")
     .split(/\r?\n/).filter((l) => !SHARE_SCREEN.test(l.trim())).join("\n");
@@ -291,13 +350,16 @@ export function parseSlip(raw: string, sparse = ""): SlipResult {
   if (parlay) {
     const count = /\b(\d+)[ -]*(pick|leg|team)/i.exec(text)?.[1];
     const legs = readLegs(lines, new Map(games.map((g) => [g.line, g.event])), out.league);
-    if (legs.length > 1 && legs.length <= 30) {
+    // Far more than the slip says means the rest of the screen was read too.
+    const isMess = Boolean(count) && legs.length > Number(count);
+    if (legs.length > 1 && legs.length <= 30 && !isMess) {
       out.legs = legs;
       // A mixed parlay has no single league; the first pick's is as good as any.
       out.league ??= events.length ? legs[0].league : undefined;
     }
-    if (count && Number(count) !== legs.length) out.notes.push(`The slip says ${count} picks, but ${legs.length} ${legs.length === 1 ? "was" : "were"} found.`);
-    out.selection = `${count ? `${count}-leg parlay` : "Parlay"}${picks.length ? `: ${picks.join(", ")}` : ""}`;
+    if (count && !isMess && Number(count) !== legs.length) out.notes.push(`The slip says ${count} picks, but ${legs.length} ${legs.length === 1 ? "was" : "were"} found.`);
+    if (isMess) out.notes.push("The picks couldn't be told apart, so add them by hand.");
+    out.selection = `${count ? `${count}-leg parlay` : "Parlay"}${picks.length && !isMess ? `: ${picks.join(", ")}` : ""}`;
   } else if (picks.length) {
     // Props name the statistic on its own line: "Josh Allen Over 249.5" / "Passing Yards O/U"
     const stat = out.market === "Player prop" && !PROP.test(picks[0]) ? picks.slice(1).find((p) => PROP.test(p)) : undefined;
