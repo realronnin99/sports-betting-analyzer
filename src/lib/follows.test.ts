@@ -28,10 +28,13 @@ describe("followed teams", () => {
     expect(SCHOOLS).toHaveLength(365);
     expect(new Set(SCHOOLS.map((s) => teamKey({ league: "ncaaf", abbr: s.name }))).size).toBe(365);
     for (const { name } of SCHOOLS) expect(teamColors({ league: "ncaaf", abbr: name, name }), name).not.toBeNull();
+    // The one change for the 2026-27 season
+    expect(SCHOOLS.some((s) => s.name === "West Florida")).toBe(true);
+    expect(SCHOOLS.some((s) => s.name === "Saint Francis")).toBe(false);
     const popular = SCHOOLS.filter((s) => s.isPopular).map((s) => s.name);
     expect(popular).toHaveLength(66);
     expect(popular).toEqual(expect.arrayContaining(["Penn State", "Ohio State", "Michigan", "USC", "Miami"]));
-    for (const [listed, full] of [["Penn State", "Penn State Nittany Lions"], ["USC", "USC Trojans"], ["Miami", "Miami Hurricanes"], ["Miami (OH)", "Miami (OH) RedHawks"], ["Texas A&M", "Texas A&M Aggies"], ["Pitt", "Pittsburgh Panthers"], ["St. John's", "St. John's Red Storm"], ["UConn", "Connecticut Huskies"]]) {
+    for (const [listed, full] of [["Penn State", "Penn State Nittany Lions"], ["USC", "USC Trojans"], ["Miami", "Miami Hurricanes"], ["Miami (OH)", "Miami (OH) RedHawks"], ["Texas A&M", "Texas A&M Aggies"], ["Pitt", "Pittsburgh Panthers"], ["St. John's", "St. John's Red Storm"], ["UConn", "Connecticut Huskies"], ["West Florida", "West Florida Argonauts"]]) {
       expect(teamKey({ league: "ncaab", abbr: shortName("ncaab", full) }), full).toBe(teamKey({ league: "ncaaf", abbr: listed }));
     }
   });
