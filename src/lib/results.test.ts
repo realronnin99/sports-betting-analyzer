@@ -17,6 +17,7 @@ describe("gradeBet", () => {
   it("grades game bets in both the app's and a slip's wording", () => {
     expect(grade("Moneyline", "CIN")).toBe("won");
     expect(grade("Moneyline", "BAL Ravens ML")).toBe("lost");
+    expect(grade("Moneyline", "Ravens to win")).toBe("lost");
     expect(grade("Spread", "CIN −2.5")).toBe("won");
     expect(grade("Spread", "Cincinnati Bengals -3")).toBe("push");
     expect(grade("Spread", "BAL +3.5")).toBe("won");
