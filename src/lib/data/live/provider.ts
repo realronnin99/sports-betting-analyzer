@@ -7,7 +7,7 @@ import type { SportsDataProvider } from "../provider";
 import { loadHistory, toLog } from "./history";
 import { loadInjuries } from "./injuries";
 import { loadProps, toLines, toMarkets } from "./props";
-import { once, onceEverywhere } from "./once";
+import { onceEverywhere } from "./once";
 import { checkDay, isCheckDay, priceWindow } from "./schedule";
 import { restAfterFailure } from "./rest";
 import { loadResults } from "./scores";
@@ -45,7 +45,7 @@ async function loadSchedule(league: LeagueId, now: Date, every: "day" | "hour" =
   const key = apiKey();
   const stamp = every === "day" ? sportsDay(now.getTime()) : now.toISOString().slice(0, 13);
   try {
-    return await once(`schedule ${league} ${stamp}`, () => restAfterFailure(`schedule ${league} ${every}`, async () => {
+    return await restAfterFailure(`schedule ${league} ${every}`, () => onceEverywhere(`schedule ${every} ${league} ${stamp}`, async () => {
       const response = await fetch(`https://api.the-odds-api.com/v4/sports/${SPORT_KEYS[league]}/events?${new URLSearchParams({ apiKey: key, dateFormat: "iso" })}`, {
         headers: { [`x-schedule-${every}`]: stamp },
         cache: "force-cache",
@@ -53,7 +53,7 @@ async function loadSchedule(league: LeagueId, now: Date, every: "day" | "hour" =
         signal: AbortSignal.timeout(5_000),
       });
       return mapSchedule(response.ok ? await response.json() : null);
-    }));
+    }, { isPaid: false }));
   } catch {
     // Falls through: without a schedule, prices are checked at the usual morning time.
   }

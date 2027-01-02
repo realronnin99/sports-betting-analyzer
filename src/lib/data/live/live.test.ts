@@ -5,6 +5,7 @@ import { loadProps, propsWindow, toLines, toMarkets } from "./props";
 import { mapOdds, mapSchedule, markPossible, unpricedGames } from "./odds-api";
 import { canSpare, liveProvider } from "./provider";
 import { forgetFailures, restAfterFailure } from "./rest";
+import { forgetSaved } from "./once";
 import { checkDay, checkTime, isCheckDay, priceWindow } from "./schedule";
 import { dayStart, sportsDay } from "../../results";
 import { shortName, teamsIn } from "./teams";
@@ -25,7 +26,7 @@ const event = (over: object = {}) => ({
   bookmakers: [book("fanduel", [h2h(-150, 130), spreads(-3, 3), totals]), book("bovada", [h2h(-140, 120)], "2026-12-29T11:59:00Z")], ...over,
 });
 
-afterEach(forgetFailures);
+afterEach(() => { forgetFailures(); forgetSaved(); });
 
 it("leaves a source alone for a minute after it fails", async () => {
   vi.useFakeTimers();
@@ -90,6 +91,9 @@ describe("live provider", () => {
     expect(paid()).toHaveLength(LEAGUE_IDS.length);
     for (const [url, init] of fetch.mock.calls) expect(init).toMatchObject({ cache: "force-cache", next: { revalidate: url.includes("/odds?") ? 777_600 : "x-schedule-day" in (init.headers as object) ? 777_600 : 7_200 } });
     fetch.mockClear();
+    await liveProvider.getGame("nfl_abc");
+    expect(paid()).toHaveLength(0); // already in memory
+    forgetSaved();
     expect((await liveProvider.getGame("nfl_abc"))?.game.id).toBe("nfl_abc");
     expect(paid()).toHaveLength(1);
     expect(await liveProvider.getGame("zzz")).toBeNull();
@@ -99,6 +103,7 @@ describe("live provider", () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("nfl") ? new Response("{}", { status: 500 }) : Response.json([]))));
     expect(await liveProvider.status!()).toEqual({ updatedAt: null, failed: ["nfl"] });
+    forgetSaved();
     vi.stubGlobal("fetch", vi.fn(async (url: string) => { throw new TypeError(`failed ${url}`); }));
     const error = await liveProvider.listGames().catch((e: Error) => e);
     expect(error).toBeInstanceOf(Error);
@@ -149,12 +154,14 @@ describe("live provider", () => {
   it("keeps showing a league's games when its prices fail, and reports the league", async () => {
     vi.stubEnv("ODDS_API_KEY", "test-key");
     forgetFailures();
+    forgetSaved();
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("/events") ? Response.json([future]) : new Response("{}", { status: 500 }))));
     expect((await liveProvider.listGames("nfl")).map((g) => g.odds)).toEqual([[]]);
     await expect(liveProvider.pregamePrices!("nfl")).rejects.toThrow("500");
     expect((await liveProvider.status!()).failed).toContain("nfl");
     forgetFailures();
+    forgetSaved();
   });
   it("shows games added after the morning's schedule", async () => {
     vi.stubEnv("ODDS_API_KEY", "test-key");
@@ -380,6 +387,7 @@ describe("player props", () => {
     await loadProps("nfl");
     expect(empty).toHaveBeenCalledTimes(2);
     // Games without props were still paid for, so they aren't requested again.
+    forgetSaved();
     const paid = respond([nba({ odds: {} })]);
     await loadProps("nfl");
     expect(paid).toHaveBeenCalledTimes(1);
@@ -396,9 +404,11 @@ describe("player props", () => {
     expect(fetch).toHaveBeenCalledTimes(3);
     expect(Object.keys(Object.fromEntries(new URL(fetch.mock.calls[2][0]).searchParams))).toEqual(["leagueID", "oddsAvailable", "limit"]);
     forgetFailures();
+    forgetSaved();
     fetch.mockClear();
     fetch.mockResolvedValueOnce(refuse()).mockResolvedValueOnce(Response.json({ data: [nba()] }));
     expect((await loadProps("nba")).props).toHaveLength(1);
+    forgetSaved();
     fetch.mockClear();
     fetch.mockResolvedValueOnce(new Response("", { status: 401 }));
     await expect(loadProps("nba")).rejects.toThrow("answered 401 for nba");

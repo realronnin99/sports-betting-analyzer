@@ -1,6 +1,6 @@
 import { STATUSES, type Injury, type InjuryReport, type Practice } from "../../injuries";
 import type { Game } from "../../types";
-import { once } from "./once";
+import { onceEverywhere } from "./once";
 import { restAfterFailure } from "./rest";
 import { sharedCopy } from "./shared-copy";
 
@@ -70,7 +70,8 @@ const cached = sharedCopy("injuries-v1", 2 * 3_600, (season: number, hour: strin
 export async function loadInjuries(game: Game, now = Date.now()): Promise<InjuryReport | null> {
   const when = game.league === "nfl" ? nflWeek(game.startsAt) : null;
   if (!when) return null;
-  const { rows, updatedAt } = await once(`injuries ${when.season}`, () => restAfterFailure("injuries", () => cached(when.season, new Date(now).toISOString().slice(0, 13))));
+  const hour = new Date(now).toISOString().slice(0, 13);
+  const { rows, updatedAt } = await restAfterFailure("injuries", () => onceEverywhere(`injuries ${when.season} ${hour}`, () => cached(when.season, hour), { isPaid: false }));
   const teams: InjuryReport["teams"] = {};
   for (const { week, ...injury } of rows) if (week === when.week && (injury.team === game.home.abbr || injury.team === game.away.abbr)) (teams[injury.team] ??= []).push(injury);
   return { teams, updatedAt };

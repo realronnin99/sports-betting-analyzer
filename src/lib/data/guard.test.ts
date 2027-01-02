@@ -35,12 +35,39 @@ describe("one download across servers", () => {
     });
     return kv;
   };
+  it("remembers a download, and other servers read its copy instead of paying again", async () => {
+    const kv = storage();
+    const prices = { games: Array.from({ length: 500 }, (_, i) => ({ id: i, book: "DraftKings", name: "Montréal" })) };
+    const task = vi.fn(async () => prices);
+    expect(await onceEverywhere("p", task)).toEqual(prices);
+    const copy = [...kv.entries()].find(([k]) => k.startsWith("copy:"))!;
+    expect(copy[1].length).toBeLessThan(JSON.stringify(prices).length / 4);
+    const asked = vi.fn(globalThis.fetch);
+    vi.stubGlobal("fetch", asked);
+    await onceEverywhere("p", task);
+    expect(asked).not.toHaveBeenCalled();
+    forgetSaved(); // another server
+    expect(await onceEverywhere("p", task)).toEqual(prices);
+    expect(task).toHaveBeenCalledTimes(1);
+    forgetSaved();
+    kv.set(copy[0], "damaged");
+    expect(await onceEverywhere("p", task)).toEqual(prices);
+    expect(task).toHaveBeenCalledTimes(2);
+  });
+  it("loads free things without claiming them, and keeps no failures", async () => {
+    const kv = storage();
+    await expect(onceEverywhere("f", async () => { throw new Error("down"); }, { isPaid: false })).rejects.toThrow("down");
+    expect(await onceEverywhere("f", async () => [], { isPaid: false })).toEqual([]);
+    expect([...kv.keys()].every((k) => k.startsWith("copy:"))).toBe(true);
+  });
   it("waits while another server is downloading, then reads the saved copy", async () => {
     const kv = storage();
     await onceEverywhere("x", async () => 1);
-    const [key] = [...kv.keys()];
+    const key = [...kv.keys()].find((k) => k.startsWith("once:"))!;
     expect(kv.get(key)).toMatch(/^done \d+$/);
     forgetSaved();
+    // An older release saved no copy of its own
+    kv.delete([...kv.keys()].find((k) => k.startsWith("copy:"))!);
     kv.set(key, "busy");
     let started = false;
     const other = onceEverywhere("x", async () => { started = true; return 2; });

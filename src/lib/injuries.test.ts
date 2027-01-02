@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { concerns, injuryLabel, injuryOf, type Injury } from "./injuries";
 import { nflWeek, parseInjuries } from "./data/live/injuries";
 import { forgetFailures } from "./data/live/rest";
+import { forgetSaved } from "./data/live/once";
 import type { Game } from "./types";
 
 vi.mock("next/cache", () => ({ unstable_cache: (task: unknown) => task }));
@@ -19,7 +20,7 @@ const CSV = [
 ].join("\r\n");
 const team = (abbr: string) => ({ id: abbr, league: "nfl" as const, name: abbr, abbr });
 const game = (startsAt: string, home = "CIN", away = "BAL"): Game => ({ id: "nfl_1", league: "nfl", startsAt, home: team(home), away: team(away) });
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); forgetFailures(); });
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); forgetFailures(); forgetSaved(); });
 
 describe("injury reports", () => {
   it("numbers weeks the way the file does", () => {
@@ -51,10 +52,12 @@ describe("injury reports", () => {
   });
   it("skips other leagues, waits for a new season's file and reports failures", async () => {
     const fetch = vi.fn(async () => new Response("", { status: 404 }));
+    forgetSaved();
     vi.stubGlobal("fetch", fetch);
     expect(await loadInjuries({ ...game("2027-01-01T01:16:00Z"), league: "nba" })).toBeNull();
     expect(fetch).not.toHaveBeenCalled();
     expect(await loadInjuries(game("2027-01-01T01:16:00Z"))).toEqual({ teams: {}, updatedAt: null });
+    forgetSaved();
     vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
     await expect(loadInjuries(game("2027-01-01T01:16:00Z"))).rejects.toThrow();
   });
