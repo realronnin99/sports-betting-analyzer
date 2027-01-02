@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { mapResults } from "./data/live/scores";
-import { daysToCheck, gradeBet, isDayOver, settleBets, sportsDay, type GameResult } from "./results";
+import { daysToCheck, gradeBet, isDayOver, isGame, settleBets, sportsDay, type GameResult } from "./results";
 import type { Bet } from "./types";
 
 vi.mock("next/cache", () => ({ unstable_cache: <T,>(f: T) => f }));
@@ -43,6 +43,12 @@ describe("gradeBet", () => {
     expect(grade("Moneyline", "KC")).toBeNull();
     expect(grade("Parlay", "CIN")).toBeNull();
   });
+  it("accepts a slip's own code for a school only beside a team it knows", () => {
+    const g = { away: "UCLA Bruins", home: "Maryland Terrapins" };
+    const is = (event: string, league: Bet["league"] = "ncaab") => isGame({ league, event }, g);
+    expect(is("UCLA @ MARY")).toBe(true);
+    for (const no of ["UCLA @ MICH", "UCLA @ MA", "UCLA @ Mary", "UCL @ MARY", "USC @ MARY", "UCLA"]) expect(is(no), no).toBe(false);
+  });
   it("keeps similarly named schools apart", () => {
     const g = { ...game, home: "Georgia Bulldogs", away: "Georgia Tech Yellow Jackets" };
     expect(grade("Moneyline", "Georgia", "ncaaf", g)).toBe("won");
@@ -60,7 +66,7 @@ describe("settling", () => {
   it("asks only for the days it needs", () => {
     expect(daysToCheck(bet({ startsAt: game.startsAt }), NOW)).toEqual(["2026-12-31"]);
     expect(daysToCheck(bet(), NOW)).toEqual(["2026-12-29", "2026-12-30", "2026-12-31", "2027-01-01"]);
-    for (const no of [{ result: "won" }, { fromSampleData: true }, { settledBy: "you" }, { league: "ncaab" }, { league: "mlb" }, { market: "Parlay" }] as Partial<Bet>[]) expect(daysToCheck(bet(no), NOW)).toEqual([]);
+    for (const no of [{ result: "won" }, { fromSampleData: true }, { settledBy: "you" }, { league: "wnba" }, { league: "ncaab", market: "Player prop" }, { league: "mlb" }, { market: "Parlay" }] as Partial<Bet>[]) expect(daysToCheck(bet(no), NOW)).toEqual([]);
     expect(daysToCheck(bet({ placedAt: "2026-06-01T00:00:00Z" }), NOW)).toEqual([]);
   });
   it("settles the right game and marks who settled it", async () => {
