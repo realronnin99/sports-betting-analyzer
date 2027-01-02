@@ -48,8 +48,8 @@ export function SlipReader({ onRead }: { onRead: (result: SlipResult) => void })
   );
 }
 
-/** Any words can pass for a selection, so a real slip needs one more recognizable detail. */
-export const isSlip = (r: SlipResult) => r.missing.length < 5;
+/** Any words can pass for a selection, so a real slip needs a game, a price or a stake. */
+export const isSlip = (r: SlipResult) => r.missing.length < 5 && (r.event !== undefined || r.odds !== undefined || r.stake !== undefined);
 
 export function SlipReview({ result }: { result: SlipResult | null }) {
   return (

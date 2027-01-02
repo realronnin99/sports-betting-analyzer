@@ -1,6 +1,6 @@
 "use client";
 
-import { isTailgate } from "./slip";
+import { isComplete, isTailgate, parseSlip } from "./slip";
 
 /** Reads the text in a photo of a bet slip. Everything happens on this device. */
 const MAX_PIXELS = 6_000_000;
@@ -74,8 +74,8 @@ export async function readPhoto(file: File, onProgress: (fraction: number) => vo
     // One column of text, so a price stays on the same line as its pick.
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_COLUMN });
     const { text } = (await worker.recognize(canvas)).data;
-    if (!isTailgate(text)) return { text, sparse: "" };
-    // Its team names are scattered around the score, which needs another look.
+    if (!isTailgate(text) && isComplete(parseSlip(text))) return { text, sparse: "" };
+    // Words scattered around a card, such as team codes and a status badge, need another look.
     await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
     return { text, sparse: (await worker.recognize(canvas)).data.text };
   } finally {
