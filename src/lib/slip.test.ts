@@ -12,7 +12,7 @@ describe("parseSlip", () => {
   });
   it("reads a player prop with the statistic on its own line", () => {
     expect(slip("DraftKings Sportsbook", "WON", "Jalen Brunson Over 27.5", "+105", "Points O/U", "BOS Celtics at NY Knicks", "Wager", "Paid", "$20.00", "$41.00")).toMatchObject({
-      league: "nba", market: "Player prop", selection: "Jalen Brunson Over 27.5, Points O/U", event: "BOS Celtics @ NY Knicks", odds: 105, stake: 20, result: "won", missing: [], notes: [],
+      league: "nba", market: "Player prop", selection: "Jalen Brunson Over 27.5 Points", event: "BOS Celtics @ NY Knicks", odds: 105, stake: 20, result: "won", missing: [], notes: [],
     });
   });
   it("keeps a parlay's own price, not a leg's", () => {
@@ -97,20 +97,61 @@ describe("parseSlip", () => {
     const lines = ["19:59 ul’ 56% ED", "Share Your Activity X", "Your post is ready!", "A shareable post was created in DK Social. Customize your post by V4", "adding a message and adjusting audience settings.", "Under 8.5 1 -120 Open", "Samaje Perine Rushing Attempts O/U",
       "Wager: $20.00 | To Pay: $36.66", "Gn", "If the bet is cashed out the promo will be forfeited", "“> BAL Today 20:15 CIN", "Preview: Recipients see full bet. Hide Stake", "Share", "& 4 (_) -", "Copy Save Image Messages More"];
     expect(slip(...lines)).toMatchObject({ league: "nfl", market: "Player prop", event: "BAL @ CIN", selection: "Samaje Perine Under 8.5 Rushing Attempts", odds: -120, stake: 20, result: "pending", book: "DraftKings", missing: [], notes: [] });
-    // Without a statistic, Baltimore at Cincinnati could be football or baseball
-    expect(slip("Over 44.5 | -110", "Total", "Wager: $20.00", "BAL Today 20:15 Watch CIN")).toMatchObject({ event: "BAL @ CIN", selection: "Over 44.5", missing: ["league"] });
+    // Baltimore at Cincinnati could be football or baseball, and only a big total settles it
+    expect(slip("Over 44.5 | -110", "Total", "Wager: $20.00", "BAL Today 20:15 Watch CIN")).toMatchObject({ event: "BAL @ CIN", selection: "Over 44.5", league: "nfl", missing: [] });
+    expect(slip("Over 8.5 | -110", "Total", "Wager: $20.00", "BAL Today 20:15 Watch CIN")).toMatchObject({ event: "BAL @ CIN", selection: "Over 8.5", missing: ["league"] });
   });
   it("splits a parlay into picks with their own games", () => {
     const r = slip("3 Pick Parlay +595", "Boston Celtics", "Moneyline", "BOS Celtics @ NY Knicks", "Josh Allen 250+", "Passing Yards", "BUF Bills @ KC Chiefs", "Over 6.5", "Total Goals", "NY Rangers @ BOS Bruins", "Wager: $10.00 To Pay: $69.50");
     expect(r.legs).toEqual([
       { league: "nba", market: "Moneyline", selection: "Boston Celtics", event: "BOS Celtics @ NY Knicks", result: "pending" },
-      { league: "nfl", market: "Player prop", selection: "Josh Allen 250+, Passing Yards", event: "BUF Bills @ KC Chiefs", result: "pending" },
+      { league: "nfl", market: "Player prop", selection: "Josh Allen 250+ Passing Yards", event: "BUF Bills @ KC Chiefs", result: "pending" },
       { league: "nhl", market: "Total", selection: "Over 6.5", event: "NY Rangers @ BOS Bruins", result: "pending" },
     ]);
     expect(r.notes).toEqual([]);
     const same = slip("Same Game Parlay", "4 Picks", "+850", "BUF Bills @ KC Chiefs", "Josh Allen 250+", "Passing Yards", "KC Chiefs ML", "Wager: $5.00 To Pay: $47.50");
-    expect(same.legs?.map((l) => [l.selection, l.event])).toEqual([["Josh Allen 250+, Passing Yards", "BUF Bills @ KC Chiefs"], ["KC Chiefs ML", "BUF Bills @ KC Chiefs"]]);
+    expect(same.legs?.map((l) => [l.selection, l.event])).toEqual([["Josh Allen 250+ Passing Yards", "BUF Bills @ KC Chiefs"], ["KC Chiefs ML", "BUF Bills @ KC Chiefs"]]);
     expect(same.notes[0]).toMatch(/4 picks, but 2 were found/);
+  });
+  it("reads a prop from DraftKings' My Activity screen without the app around it", () => {
+    // Copied from what the reader made of a real screenshot
+    const lines = ["18:41 wl = 68%", ". [J", "My Activity (1%) Depo o pA joy", "Bets Trades Pick'Em Horse Bets Betting Groups Pools", "-9 | a) Cash Out Live Settled", "§ Over 27.5 1 -122 Open", "abd Lauri Markkanen Points + Rebounds + Assists O/U", "Wager: $20.86 | To Pay: $37.95", ":",
+      "® BOS Today 21:40 UTA", "< Share @ Track on Lock Screen", "Bet BetID: DK639344436153075400 Placed: Jan 1, 2027, 18:40:15", "5) «@ [+] ©", "Home Live My Activity Casino Rewards"];
+    const pick = { league: "nba", market: "Player prop", event: "BOS @ UTA", selection: "Lauri Markkanen Over 27.5 Points + Rebounds + Assists", book: "DraftKings", odds: -122, stake: 20.86, result: "pending", missing: [], notes: [] };
+    expect(slip(...lines)).toEqual(pick);
+    // A wrapped statistic, a scrap in place of the price, small type without capitals
+    expect(slip(...lines.slice(0, 5), "Over 27.5 1 =", "CJ) Lauri Markkanen Points + Rebounds (a", "ry + Assists O/U", "Wager: $20.86 | To Pay: $37.95", "Lj Bos Today 21:40 uta [", ...lines.slice(10))).toEqual(pick);
+    const won = slip("My Activity", "Under 21.5 | +102 Lost", "CJ McCollum Points + Assists O/U", "Wager: $6.00 | Paid: $0.00", "WAS 90 Final 121 CLE");
+    expect(won).toMatchObject({ league: "nba", event: "WAS @ CLE", selection: "CJ McCollum Under 21.5 Points + Assists", odds: 102, result: "lost" });
+  });
+  it("reads amounts above their labels, and a game joined by at", () => {
+    expect(slip("My Bets", "Active Settled", "Detroit Pistons -259", "MONEYLINE", "Orlando Magic @ Detroit Pistons", "Fri 9:40PM ET", "$10.00 $13.86", "TOTAL WAGER TOTAL PAYOUT", "BET ID: 0/1234567/0000123")).toMatchObject({ league: "nba", market: "Moneyline", selection: "Detroit Pistons", book: "FanDuel", odds: -259, stake: 10, result: "pending", missing: [] });
+    expect(slip("Open Settled Cash Out", "Single Won", "Georgia Bulldogs -809", "Money Line", "BYU Cougars at Georgia Bulldogs", "Stake Payout", "$50.00 $56.18")).toMatchObject({ event: "BYU Cougars @ Georgia Bulldogs", selection: "Georgia Bulldogs", result: "won", missing: ["league"] });
+  });
+  it("reads scorers and milestones", () => {
+    expect(slip("Saquon Barkley", "Anytime Touchdown Scorer -135", "Dallas Cowboys @ Philadelphia Eagles", "Wager: $20.00 To Pay: $34.81").selection).toBe("Saquon Barkley Anytime Touchdown Scorer");
+    expect(slip("Hard Rock Bet", "Single Bet Lost", "Stephen Curry 25+", "Points -115", "Los Angeles Lakers @ Golden State Warriors", "Wager: $10.00 Paid: $0.00")).toMatchObject({ league: "nba", selection: "Stephen Curry 25+ Points", odds: -115, result: "lost", book: "Hard Rock Bet" });
+  });
+  it("never gives a parlay pick another pick's game", () => {
+    const lines = ["3 Pick Parlay | +386 Open", "Wager: $10.00 | To Pay: $48.60", "Over 27.5 | -122", "Lauri Markkanen Points + Rebounds + Assists O/U", "BOS Today 21:40 UTA", "[] Kansas City Chiefs | -180", "Moneyline", "Bac Sun 13:00 Lxc", "Over 3.5 | -125", "Connor McDavid Shots on Goal O/U", "EDM Sun 13:00 CGY"];
+    const r = slip(...lines);
+    expect(r.legs?.map((l) => [l.league, l.event])).toEqual([["nba", "BOS @ UTA"], ["nfl", ""], ["nhl", "EDM @ CGY"]]);
+    expect(r).toMatchObject({ event: "3 games", odds: 386 });
+    expect(r.notes.join()).toMatch(/too blurry/);
+    // The second look can still find it
+    const two = parseSlip(lines.join("\n"), lines.join("\n").replace("Bac Sun 13:00 Lxc", "KC\nSun 13:00\nLAC"));
+    expect(two.legs?.[1]).toMatchObject({ league: "nfl", event: "KC @ LAC" });
+    expect(two.notes).toEqual([]);
+  });
+  it("reads the first of several bets, and nothing from a screen without one", () => {
+    const r = slip("Over 27.5 | -122", "Lauri Markkanen Points O/U", "Wager: $20.00 | To Pay: $36.39", "BOS Today 21:40 UTA", "Bet ID: DK639344436153075400", "Detroit Pistons | -259", "Moneyline", "Wager: $10.00 | To Pay: $13.86", "ORL Today 21:40 DET", "Bet ID: DK639344436153075401");
+    expect(r).toMatchObject({ event: "BOS @ UTA", selection: "Lauri Markkanen Over 27.5 Points", stake: 20 });
+    expect(r.notes.join()).toMatch(/more than one bet/);
+    const none = slip("$10.00 + °", "$0.09 @ Jo", "Play $5+ on Slots or $25+ on", "Available Balance", "Wager $20+ on Casino to earn", "Withdrawable");
+    expect([none.odds, none.stake, none.event]).toEqual([undefined, undefined, undefined]);
+    // A second look can't turn that screen into a bet either
+    const again = parseSlip("$0.09 @ Jo\nAvailable Balance", "Wager $100\nTo Pay: $101.00");
+    expect([again.odds, again.stake]).toEqual([undefined, undefined]);
   });
   it("copes with long junk", () => {
     const start = Date.now();

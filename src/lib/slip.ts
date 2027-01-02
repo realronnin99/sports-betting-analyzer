@@ -24,7 +24,7 @@ export interface SlipResult {
 }
 
 const BOOKS: [RegExp, string][] = [
-  [/draft\s?kings|\bDK\d{8,}|\bDK social\b/i, "DraftKings"], [/fan\s?duel/i, "FanDuel"], [/bet\s?mgm/i, "BetMGM"], [/caesars/i, "Caesars"],
+  [/draft\s?kings|\bDK\d{8,}|\bDK social\b/i, "DraftKings"], [/fan\s?duel|\bbet id:? ?[o0]\/\d{5,}\/\d+/i, "FanDuel"], [/bet\s?mgm/i, "BetMGM"], [/caesars/i, "Caesars"],
   [/espn\s?bet|the\s?score\s?bet/i, "theScore Bet"], [/fanatics/i, "Fanatics"], [/bet\s?rivers/i, "BetRivers"], [/bet365/i, "bet365"], [/hard rock/i, "Hard Rock Bet"], [/\btailgate\b/i, "Tailgate"],
 ];
 const LEAGUE_WORDS: [RegExp, LeagueId][] = [
@@ -34,7 +34,7 @@ const LEAGUE_WORDS: [RegExp, LeagueId][] = [
 ];
 const PROP = /\b(passing|rushing|receiving|receptions|rebounds|assists|strikeouts|home runs?|hits|total bases|touchdowns?|tds?|threes|3-?pointers|three pointers|shots on goal|saves|goal\s?scorer|player)\b|(?<!total )\bpoints\b/i;
 const ODDS = /(?<![\w.,$])[+-]\s?\d{3,6}(?![\d.,]\d|\w)/g;
-const SAME_AS_LINE = /^(moneyline|money line|spread|point spread|run line|puck line|total|total points|total runs|total goals|game lines?|fight winner|to win fight)( \(.*\))?$/i;
+const SAME_AS_LINE = /^(moneyline|money line|spread|point spread|run line|puck line|total|totals|total points|total runs|total goals|spread betting|spreads|game total|game lines?|fight winner|to win fight)( \(.*\))?$/i;
 const PART = /\b(1st|2nd|3rd|4th|first|second|third|fourth) (half|quarter|period|\d* ?innings?)\b|\bteam total\b/i;
 const STATUS = /^(won|win|winner|lost|loss|open|pending|live|settled|push|pushed|void|voided|cashed out)[.!]?$/i;
 const NOISE = [
@@ -43,7 +43,7 @@ const NOISE = [
   /^((all|open|live|settled|won|lost)( |$)){2,}/i,
   /\b(wager|stake|risk|payout|to pay|to win|paid|returns?|cash(ed)? ?out|bet id|placed|bonus bet|free bet|my bets|bet slip|receipt|share|profit boost|final score|responsibly|gambl)/i,
   /\bDK\d{6,}/i, /\$\s?\d/, /^ufc\b/i, /^(nfl|w?nba|mlb|nhl|ufc|mma|ncaa\w?|cfb|cbb|college (foot|basket)ball)$/i,
-  /^(draft\s?kings|fan\s?duel|bet\s?mgm|caesars|espn\s?bet|the\s?score\s?bet|bet\s?rivers|bet365|fanatics)( sportsbook)?$/i,
+  /^(draft\s?kings|fan\s?duel|bet\s?mgm|caesars|espn\s?bet|the\s?score\s?bet|bet\s?rivers|bet365|fanatics|bet\s?rivers|hard rock( bet)?)( sportsbook)?$/i,
   /^(straight|single|sgpx?|same game parlay)\b/i, /\bparlay\b/i, /^\d+ (picks?|legs?)\b/i,
   // Dates, times and bare numbers such as scores
   /\b\d{1,2}:\d{2}\b/, /^(mon|tue|wed|thu|fri|sat|sun|today|tomorrow)\w*\b.*\d/i, /^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d/i, /^[\d\s.:/-]+$/,
@@ -54,7 +54,8 @@ function readMoney(text: string) {
   const waiting: string[] = [];
   const found: Record<string, number> = {};
   let wagers = 0;
-  const token = /\b(total wager|wager|total stake|stake|risk|bet amount)\b|\b(to win)\b|\b(total payout|potential payout|payout|to pay|to return|total return|returns?|paid)\b|\$\s?([\d,]+(?:\.\d{1,2})?)/gi;
+  // "Play $20+" in an ad is not a bet.
+  const token = /\b(total wager|wager|total stake|stake|risk|bet amount|bet(?= \$))\b|\b(to win)\b|\b(total payout|potential payout|pa[yv]out|to pay|to return|total return|returned|returns?|paid|won on fanduel)\b|\$\s?([\d,]+(?:\.\d{1,2})?)(?![\d.]*\+)/gi;
   for (const m of text.replace(/cash(ed)? ?out:?\s*\$\s?[\d,.]+/gi, "").matchAll(token)) {
     if (m[4]) {
       const label = waiting.shift();
@@ -68,7 +69,7 @@ function readMoney(text: string) {
 }
 
 const strip = (l: string) => l.replace(ODDS, "").replace(/\s+/g, " ").replace(/[\s:|-]+$/, "").trim();
-const isPick = (l: string) => /[a-z]/i.test(l) && !NOISE.some((re) => re.test(l));
+const isPick = (l: string) => /[a-z]{2}|^[a-z]\d/i.test(l) && !NOISE.some((re) => re.test(l));
 
 const majority = (leagues: LeagueId[]): LeagueId | undefined => {
   const votes = new Map<LeagueId, number>();
@@ -77,16 +78,23 @@ const majority = (leagues: LeagueId[]): LeagueId | undefined => {
   return ranked.length && ranked[0][1] !== ranked[1]?.[1] ? ranked[0][0] : undefined;
 };
 
+/** Holds the place of a game too blurry to read, so its pick isn't given the next one. */
+const UNREAD = "?";
+const BLURRY = "too blurry to read";
+const blurryNote = (count: number) => `${count === 1 ? "One game was" : `${count} games were`} ${BLURRY}, so add ${count === 1 ? "it" : "them"} by hand.`;
+/** Whether a second look at the photo has nothing to add. */
+export const isComplete = (r: SlipResult) => !r.missing.length && Boolean(r.result) && !r.legs?.some((l) => !l.event);
+
 /** Splits a parlay into picks. Slips name the game either above or below its picks. */
-function readLegs(lines: string[], eventOf: Map<string, string>, fallback: LeagueId | undefined): BetLeg[] {
-  const legs: { selection: string; label: string; event: string }[] = [];
+function readLegs(lines: string[], eventOf: Map<string, string>, fallback: LeagueId | undefined, leagueOf: Map<string, LeagueId>): BetLeg[] {
+  let legs: { selection: string; label: string; event: string; sure: boolean }[] = [];
   const firstEvent = lines.findIndex((l) => eventOf.has(l));
   const firstPick = lines.findIndex((l) => !eventOf.has(l) && isPick(strip(l)));
   const eventFirst = firstEvent >= 0 && firstEvent < firstPick;
   let event = "";
   for (const line of lines) {
     const game = eventOf.get(line);
-    if (game) {
+    if (game !== undefined) {
       if (eventFirst) event = game;
       else for (const leg of legs) leg.event ||= game;
       continue;
@@ -98,15 +106,18 @@ function readLegs(lines: string[], eventOf: Map<string, string>, fallback: Leagu
     else if (!isPick(text)) continue;
     // "Josh Allen 250+", then "Passing Yards" on its own line
     else if (last && PROP.test(text) && !PROP.test(last.selection) && !/\d/.test(text) && !last.label) last.selection += `, ${text}`;
-    else legs.push({ selection: text, label: "", event });
+    else legs.push({ selection: text, label: "", event, sure: text !== line || PROP.test(text) || /\b(over|under|ml)\b|[+-]\d|\d\+/i.test(text) });
   }
+  // A real pick has a price, a number or a bet type. Anything else is a stray word from the screen.
+  const sure = legs.filter((l) => l.sure || l.label);
+  if (sure.length > 1) legs = sure;
   const only = new Set(eventOf.values()).size === 1 ? [...eventOf.values()][0] : "";
   return legs.map((leg): BetLeg => {
-    const at = leg.event || only;
+    const at = (leg.event || only).replace(UNREAD, "");
     const market: BetMarket = PROP.test(leg.selection) ? "Player prop"
       : /money|fight/i.test(leg.label) ? "Moneyline" : /spread|run line|puck line/i.test(leg.label) ? "Spread" : /total/i.test(leg.label) || /^(over|under)\b/i.test(leg.selection) ? "Total"
       : /[+-]\d{1,2}(\.5)?$/.test(leg.selection) ? "Spread" : "Moneyline";
-    return { league: majority(teamsIn(at)) ?? fallback ?? "nfl", event: at.slice(0, 120), market, selection: leg.selection.slice(0, 120), result: "pending" };
+    return { league: leagueOf.get(at) ?? majority(teamsIn(at)) ?? majority(teamsIn(leg.selection)) ?? (market === "Total" && Number(/\d{3}/.exec(leg.selection)?.[0]) > 190 ? "nba" : fallback) ?? "nfl", event: at.slice(0, 120), market, selection: leg.selection.slice(0, 120), result: "pending" };
   });
 }
 
@@ -249,38 +260,143 @@ function parseTailgate(text: string, sparse: string): SlipResult {
 /** Words on DraftKings' share screen that aren't part of the bet. */
 const SHARE_SCREEN = /share your activity|your post ?is ?ready|shareable post|customize your post|adjusting audience|recipients see|hide stake|promo will be forfeited|save image|^share$/i;
 const STAT = "(?:passing|rushing|receiving|receptions?|rebounds?|assists?|points|threes|3-?pointers|three pointers|strikeouts|home runs?|hits|total bases|touchdowns?|tds?|shots on goal|saves|steals|blocks|tackles|sacks|pts|reb|ast)\\b";
-const TITLE = new RegExp(`^(.{3,40}?) (${STAT}.*?) O/U$`, "i");
+const LINE = "(?:(?:over|under) \\(?\\d{1,3}(?:\\.5)?\\)?|\\d{1,3}\\+)";
+const PRICE = "[+-]\\d{3,6}";
+/** Buttons, tabs and menus around a bet in the sportsbooks' own apps. */
+const SCREEN = /^(my activity|my bets|deposit|home|live|casino|sports|rewards|active settled|betting groups|straight bet|single)\b(?!.*\d{3})|track on lock|trades pick|horse bets|^(open|active) settled|^\W*share\W*$|^\d{1,2}:\d{2}(?! ?[ap]m)\D{0,14}$/i;
+const CLOSING = /^(.*\S)\s+(open|live|won|lost|void|push)$/i;
 
-/** DraftKings puts "Under 8.5 | -120   Open" above "Samaje Perine Rushing Attempts O/U". Joins them into one readable pick. */
-function joinPicks(lines: string[]): string[] {
-  const split = lines.flatMap((l) => {
-    // The reader often takes the divider for a 1 or an l
-    const clean = l.replace(/^((?:over|under) \d{1,3}(?:\.5)?) [|1lI!] (?=[+-]\d{3})/i, "$1 ");
-    const end = /^((?:over|under) .*[+-]\d{3,6}) (open|won|lost|void|push)$/i.exec(clean);
-    return end ? [end[2], end[1]] : [clean];
-  });
-  return split.flatMap((l, i) => {
-    const pick = /^((?:over|under) \d{1,3}(?:\.5)?)( [+-]\d{3,6})?$/i;
-    const [title, line] = [TITLE.exec(split[i + 1] ?? ""), pick.exec(l)];
-    if (line && title) return [`${title[1]} ${line[1]} ${title[2]}${line[2] ?? ""}`];
-    return TITLE.test(l) && pick.test(split[i - 1] ?? "") ? [] : [l];
-  });
+/** A player's photo or a team's badge often turns into stray marks and letters in front of the name. */
+function dropBadge(line: string): string {
+  const words = line.replace(/^[^A-Za-z0-9+-]+/, "").split(" ");
+  const name = (w: string) => /^[A-Z][A-Za-z.'’-]+$/.test(w);
+  while (words.length > 2 && !/^(over|under)$/i.test(words[0])) {
+    const stray = !/[A-Za-z]/.test(words[0]) ? !/^\d{2}$/.test(words[0]) : !/^[A-Za-z0-9.'’&()-]+$/.test(words[0]) || /^[a-z]/.test(words[0]) || /^\w$|^[^(]*\)/.test(words[0])
+      // "Hs Lauri Markkanen", but not "CJ McCollum"
+      || (/^[A-Z][A-Za-z]$/.test(words[0]) && words.length > 3 && name(words[1]) && name(words[2]) && !/^(jr|sr|ii|iii|over|under)/i.test(words[2]) && !new RegExp(`^${STAT}`, "i").test(words[2]) && !teamsIn(words.slice(0, 3).join(" ")).length);
+    if (!stray) break;
+    words.shift();
+    words[0] = words[0].replace(/^[^A-Za-z0-9+-]+/, "");
+  }
+  return words.join(" ");
 }
 
-/** A game shown as two short codes around its start time: "BAL Today 20:15 CIN" */
-const CODES = /(?:^|[^\w])([A-Z]{2,4}) (?:today|tomorrow|mon|tue|wed|thu|fri|sat|sun)[a-z]*,? .*?\d{1,2}:\d{2}.*?\b(?!AM\b|PM\b|ET\b|EST\b|EDT\b)([A-Z]{2,4})\b/i;
-function readCodes(lines: string[], body: string): { line: string; event: string; league?: LeagueId } | null {
-  for (const line of lines) {
-    const m = CODES.exec(line);
-    if (!m || m[1] !== m[1].toUpperCase() || m[2] !== m[2].toUpperCase()) continue;
-    const fits = proTeams().map((l) => l.league).filter((l) => proTeam(l, m[1]) && proTeam(l, m[2]));
+const calm = (t: string) => (t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s'’.-])([a-z])/g, (_, a: string, b: string) => a + b.toUpperCase()) : t);
+const statName = (t: string) => calm(t.replace(/\s*\b[o0]+\/u\b.*$/i, "").replace(/^player\s+/i, "").replace(/\s*[=*~]\s*$/, "").trim());
+const sameWords = (a: string, b: string) => a.toLowerCase().replace(/[^a-z]/g, "") === b.toLowerCase().replace(/[^a-z]/g, "");
+
+/** Where the last statistic in a line ends, before any stray marks. */
+const lastStat = (line: string) => Math.max(...[...line.matchAll(new RegExp(`\\b${STAT}`, "gi"))].map((m) => m.index + m[0].length), 0) || line.length;
+
+/** Turns a screenshot's lines into one readable line per pick, without the app around it. */
+function tidy(input: string[]): string[] {
+  const moneyWords = /^(total wager|wager|stake|total payout|potential payout|payout|returned|won on fanduel|\s)+$/i;
+  let lines = input.map((l) => l.replace(/^[^A-Za-z0-9$+-]+/, "").replace(/-[=~]\s?(?=\d)/, "-").replace(/ ?(?:[1lI!|\]] ?)?[=~|\]] ?(?=[+-]\d{3})/g, " ")
+    // The reader often takes the divider for a 1 or an l
+    .replace(/^((?:over|under) \d{1,3}(?:\.5)?) [1lI!] (?=[+-]\d{3})/i, "$1 ").replace(/\s*[|]$/, "").replace(/\((\d{1,3}(?:\.5)?)\)/, "$1").replace(/\b(over|under)(?=\d)/i, "$1 ")
+    // A price that came out as scraps, such as "Over 27.5 1 =" or "Under 277.5 -14". The payout gives it instead.
+    .replace(/((?:over|under) \d{1,3}(?:\.5)?) (?:[1lI!|] ?)?(?:[^\w\s]+|[+-]\d{1,2})$/i, "$1").trim());
+  // "Jalen Brunson Over 27.5", then its price alone
+  lines = lines.flatMap((l, i) => (new RegExp(`^${PRICE}$`).test(l) && new RegExp(`${LINE}$`, "i").test(lines[i - 1] ?? "") ? [] : new RegExp(`${LINE}$`, "i").test(l) && new RegExp(`^${PRICE}$`).test(lines[i + 1] ?? "") ? [`${l} ${lines[i + 1]}`] : [l]));
+  // A status badge beside a pick, in the corner of its card
+  lines = lines.flatMap((l) => {
+    const m = CLOSING.exec(l);
+    return m && !STATUS.test(l) && (new RegExp(`${PRICE}$`).test(m[1]) || PROP.test(m[1]) || SAME_AS_LINE.test(m[1]) || SCREEN.test(m[1]) || /^\d{3}$|\b(single|straight)( bet)?$/i.test(m[1])) ? [m[2], m[1]] : [l];
+  });
+  // "Points + Rebounds =" / "+ Assists O/U"
+  for (let i = lines.length - 1; i > 0; i--) {
+    const [above, line] = [lines[i - 1], lines[i]];
+    const wrapped = PROP.test(above) && ((/^[^A-Za-z0-9]*\+\s*[A-Za-z]/.test(line) && PROP.test(line)) || (/[+&]$/.test(above) && new RegExp(`^${STAT}`, "i").test(line)) || /^\W*o+\/u$/i.test(line)
+      || (new RegExp(`^(?:\\w{1,3} )?\\W*${STAT}.*o/u$`, "i").test(line) && !/o\/u$/i.test(above) && lines.slice(Math.max(0, i - 3), i - 1).some((l) => /\b(over|under) \d/i.test(l))));
+    if (wrapped) lines.splice(i - 1, 2, /o\/u$/i.test(line) && !PROP.test(line) ? `${above} O/U` : `${above.slice(0, lastStat(above))} + ${line.slice(Math.max(0, line.search(new RegExp(`\\b${STAT}`, "i"))))}`);
+  }
+  // Two codes around a start time, when each landed on its own line
+  lines = lines.flatMap((l, i) => (/^\W*(\w{1,2} )?[A-Za-z]{2,4}( \w{1,3})?\W*$/.test(l) && /^(today|tomorrow|final|(mon|tue|wed|thu|fri|sat|sun)[a-z]*)\b/i.test(lines[i + 1] ?? "") && /^\W*(\d{1,3} )?[A-Za-z]{2,4}( \w{1,2})?\W*$/.test(lines[i + 2] ?? "") ? [`${l} ${lines[i + 1]} ${lines[i + 2]}`] : [l]));
+  // FanDuel puts amounts above their labels
+  for (let i = 0; i + 1 < lines.length; i++) {
+    if (/^(\$\s?[\d,.]+\s*)+$/.test(lines[i]) && moneyWords.test(lines[i + 1]) && !moneyWords.test(lines[i - 1] ?? "")) {
+      const [amounts, labels] = [lines[i], lines[i + 1]];
+      lines.splice(i, 2, labels, amounts);
+      i++;
+    }
+  }
+
+  // Each prop becomes "Lauri Markkanen Over 27.5 Points + Rebounds + Assists -122"
+  const out: string[] = [];
+  const over = new RegExp(`^(.*?)\\b(${LINE})(?: (${PRICE}))?$`, "i");
+  const overStat = new RegExp(`^(${LINE}) ((?:player )?${STAT}.*)$`, "i");
+  const title = new RegExp(`^(.{3,60}?)(?: -|:)? (${STAT}.*?)( [o0]+/u)?$`, "i");
+  const only = new RegExp(`^(?:player )?${STAT}`, "i");
+  const scorer = new RegExp(`^(?:(?:anytime|first|last|1st) )?(?:touchdown|td|goal) ?scorer(?: ${PRICE})?$`, "i");
+  for (let i = 0; i < lines.length; i++) {
+    const m = over.exec(lines[i]);
+    // A status badge can land between the two
+    const at = STATUS.test(lines[i + 1] ?? "") ? i + 2 : i + 1;
+    // The price can sit beside either line
+    const [, next, below] = new RegExp(`^(.*?)(?: (${PRICE}))?$`).exec(lines[at] ?? "")!;
+    const split = overStat.exec(next);
+    const priced = new RegExp(`^(.*[A-Za-z]{2}.*?) (${PRICE})$`).exec(lines[i]);
+    let pick = "";
+    const odds = m?.[3] ?? below;
+    const plain = lines[i].replace(new RegExp(` ${PRICE}$`), "");
+    if (SAME_AS_LINE.test(next)) pick = "";
+    else if (!m && scorer.test(next) && /^\D+$/.test(plain) && isPick(plain)) pick = `${dropBadge(plain)} ${calm(next)}${priced ? ` ${priced[2]}` : below ? ` ${below}` : ""}`;
+    else if (m && only.test(next) && m[1].trim()) pick = `${dropBadge(m[1].trim())} ${m[2]} ${statName(next)}${odds ? ` ${odds}` : ""}`;
+    else if (m) {
+      const t = title.exec(next);
+      const who = dropBadge(m[1].trim());
+      const named = t ? dropBadge(t[1].trim()) : "";
+      if (t && /[A-Za-z]{2}/.test(named) && (!who || !/[A-Za-z]{3}/.test(who) || sameWords(who, named))) pick = `${who.length > 2 && sameWords(who, named) ? who : calm(named)} ${m[2]} ${statName(t[2])}${odds ? ` ${odds}` : ""}`;
+    } else if (split && priced && !PROP.test(priced[1])) pick = `${dropBadge(priced[1])} ${split[1]} ${statName(split[2])} ${priced[2]}`;
+    if (pick) {
+      if (at > i + 1) out.push(lines[i + 1]);
+      out.push(pick);
+      i = at;
+    } else out.push(lines[i]);
+  }
+
+  // Everything above the bet itself is the app's own screen.
+  const price = new RegExp(`(^|\\s)${PRICE}$`);
+  const start = out.findIndex((l, i) => price.test(l) || over.test(l) || /\bparlay\b|\bsgpx?\b/i.test(l) || (/[a-z]{3}.* [+-]\d{1,2}(\.5)?$/i.test(l) && !/deposit/i.test(l)) || SAME_AS_LINE.test(out[i + 1] ?? "") || (PROP.test(l) && /\d/.test(l)));
+  const alone = start > 0 && !/[a-z]{2}/i.test(out[start].replace(new RegExp(PRICE, "g"), ""));
+  return out.filter((l, i) => {
+    if (SCREEN.test(l) && !BOOKS.some(([re]) => re.test(l))) return false;
+    return start < 0 || i >= start || (alone && i === start - 1) || STATUS.test(l) || /\$\s?\d/.test(l) || LEAGUE_WORDS.some(([re]) => re.test(l)) || BOOKS.some(([re]) => re.test(l)) || / (@|vs?\.?|at) /i.test(l) || moneyWords.test(l) || /\b(bonus|free) bet\b|cashed out/i.test(l);
+  }).map((l) => (price.test(l) || SAME_AS_LINE.test(out[out.indexOf(l) + 1] ?? "") || /[+-]\d{1,2}(\.5)?$/.test(l) ? dropBadge(l) : l));
+}
+
+/** A game shown as two short codes around its start time or result: "BAL Today 20:15 CIN", "BUF 108 Final 114 KC" */
+const WHEN = /\b(q[1-4]|p[1-3]|today|tomorrow|mon|tue|wed|thu|fri|sat|sun|final|live|halftime|\d(?:st|nd|rd|th))[a-z]*\b/i;
+function readCodes(lines: string[], body: string): { line: string; event: string; league?: LeagueId }[] {
+  return lines.flatMap((line) => {
+    const when = WHEN.exec(line);
+    if (!when || line.length > 60) return [];
+    const codes = (t: string) => t.replace(/\b(AM|PM|ET|EST|EDT|OT)\b/g, " ").match(/(?<![A-Z])[A-Z]{2,4}(?![A-Za-z])/g) ?? [];
+    const [left, right] = [codes(line.slice(0, when.index)), codes(line.slice(when.index + when[0].length))];
+    const fitting = (a: string, h: string) => proTeams().map((l) => l.league).filter((l) => proTeam(l, a) && proTeam(l, h));
+    const pairs = left.flatMap((a) => right.map((h) => ({ a, h, fits: a === h ? [] : fitting(a, h) })));
+    // Stray letters can look like a code, so prefer two that belong to one league.
+    const loose = (t: string) => (t.match(/(?<![A-Za-z])[A-Za-z]{2,4}(?![A-Za-z])/g) ?? []).flatMap((w) => [w.toUpperCase(), ...(w.startsWith("p") ? [`D${w.slice(1).toUpperCase()}`] : [])]);
+    const pair = pairs.find((p) => p.fits.length)
+      // Small type loses its capitals: "Bos Today 21:40 uta"
+      ?? loose(line.slice(0, when.index)).flatMap((a) => loose(line.slice(when.index + when[0].length)).map((h) => ({ a, h, fits: a === h ? [] : fitting(a, h) }))).find((p) => p.fits.length) ?? (left.length === 1 && right.length === 1 && left[0] !== right[0] && /final|\d{1,2}:\d{2}/i.test(line) ? pairs[0] : undefined);
+    if (!pair) return [];
     // Cities share codes across leagues, and the statistic can tell which one is meant.
     const sport: LeagueId[] | null = /\b(passing|rushing|receiving|receptions?|touchdowns?|tds?)\b/i.test(body) ? ["nfl"] : /\b(rebounds?|threes|3-?pointers|reb)\b/i.test(body) ? ["nba", "wnba"]
       : /\b(strikeouts|home runs?|total bases)\b/i.test(body) ? ["mlb"] : /\b(shots on goal|saves)\b/i.test(body) ? ["nhl"] : null;
-    const leagues = sport ? fits.filter((l) => sport.includes(l)) : fits;
-    return { line, event: `${m[1]} @ ${m[2]}`, ...(leagues.length === 1 ? { league: leagues[0] } : {}) };
-  }
-  return null;
+    // Points add up with other statistics only in basketball, and hockey players don't score many.
+    const scored = /\b(?:(?:over|under) )?(\d{1,3}(?:\.5)?)\+? (?:points|assists)/i.exec(body);
+    const hoops: LeagueId[] | null = /\b(points|assists) \+|\+ (points|assists)\b/i.test(body) || Number(scored?.[1] ?? 0) > 5 ? ["nba", "wnba"] : null;
+    // So can a team named in the pick
+    const named = pair.fits.filter((l) => teamsIn(body).includes(l));
+    const total = Number(/\b(?:over|under) (\d{1,3}(?:\.5)?)\b/i.exec(body)?.[1] ?? 0);
+    const size: LeagueId[] | null = PROP.test(body) || !total ? null : total > 190 ? ["nba"] : total > 120 ? ["nba", "wnba"] : total > 25 ? ["nfl"] : null;
+    // The WNBA plays from May to October, and the NBA rests from July to September.
+    const month = new Date().getMonth();
+    const season: LeagueId[] = proTeams().map((l) => l.league).filter((l) => !(l === "wnba" && (month < 4 || month > 9)) && !(l === "nba" && month > 5 && month < 9));
+    const leagues = [sport, hoops, named.length ? named : null, size, season].reduce<LeagueId[]>((rest, by) => { const kept = by ? rest.filter((l) => by.includes(l)) : rest; return kept.length ? kept : rest; }, pair.fits);
+    return [{ line, event: `${pair.a} @ ${pair.h}`, ...(leagues.length === 1 ? { league: leagues[0] } : {}) }];
+  });
 }
 
 /** `sparse` is a second reading of a photo that finds scattered words better. */
@@ -289,9 +405,33 @@ export function parseSlip(raw: string, sparse = ""): SlipResult {
   // Two readings of a photo can each miss something, so keep the one that made out more picks.
   if (post.length) return post.reduce((best, p) => ((p.legs?.length ?? 0) > (best.legs?.length ?? 0) ? p : best));
   if (isTailgate(raw)) return parseTailgate(raw.slice(0, 5000).replace(/[−–—]/g, "-"), sparse.slice(0, 5000).replace(/[−–—]/g, "-"));
-  const text = raw.slice(0, 5000).replace(/[−–—]/g, "-").replace(/\u00a0/g, " ").replace(/ (?:[©®]|\(@\)|\(a\)) /gi, " @ ")
+  // A list of bets ends each one with its own number. The first is read and the rest are left for another scan.
+  const numbers = [...raw.matchAll(/^.*\bbet ?id\b.*$/gim)];
+  const cut = numbers.length > 1 && /\b(wager|stake)\b/i.test(raw.slice(0, numbers[0].index)) ? numbers[0].index + numbers[0][0].length : undefined;
+  const first = parseBet(raw.slice(0, cut));
+  if (cut) {
+    first.notes.push("There's more than one bet in this picture, and this is the first. Scan the others on their own.");
+    return first;
+  }
+  // The second look only fills gaps, since it loses which words belong together.
+  // On a screen with no price, stake or game, scattered words would only add up to a bet nobody made.
+  if (!sparse || isComplete(first) || (first.odds === undefined && first.stake === undefined && !first.event)) return first;
+  const second = parseBet(sparse);
+  if (first.legs && second.legs) {
+    first.legs = first.legs.map((l) => (l.event ? l : { ...l, ...(({ event, league }) => (event ? { event, league } : {}))(second.legs!.find((x) => x.selection === l.selection) ?? l) }));
+    const blank = first.legs.filter((l) => !l.event).length;
+    first.notes = first.notes.flatMap((n) => (!n.includes(BLURRY) ? [n] : blank ? [blurryNote(blank)] : []));
+  }
+  const out: SlipResult = { ...second, ...Object.fromEntries(Object.entries(first).filter(([, v]) => v !== undefined)), missing: [], notes: first.notes };
+  if (!first.legs && second.legs && first.market !== "Parlay") delete out.legs;
+  return listMissing(out);
+}
+
+function parseBet(raw: string): SlipResult {
+  const source = raw.slice(0, 5000).replace(/[−–—]/g, "-").replace(/\u00a0/g, " ").replace(/ (?:[©®]|\(@\)|\(a\)) /gi, " @ ")
     .split(/\r?\n/).filter((l) => !SHARE_SCREEN.test(l.trim())).join("\n");
-  const lines = joinPicks(text.split(/\r?\n/).map((l) => l.replace(/^[•·*✓✔✗✕\s]+/, "").replace(/\s+/g, " ").trim()).filter(Boolean));
+  const lines = tidy(source.split(/\r?\n/).map((l) => l.replace(/^[•·*✓✔✗✕\s]+/, "").replace(/\s+/g, " ").trim()).filter(Boolean));
+  const text = lines.join("\n");
   const out: SlipResult = { missing: [], notes: [] };
 
   out.book = BOOKS.find(([re]) => re.test(raw.slice(0, 5000)))?.[1];
@@ -316,28 +456,37 @@ export function parseSlip(raw: string, sparse = ""): SlipResult {
   else if (/^w/.test(first)) out.result = "won";
   else if (/^los/.test(first) || payout === 0) out.result = "lost";
   else if (/^(push|void)/.test(first)) out.result = "push";
+  // Without a readable badge, the words around the payout still tell.
+  else if (payout !== undefined && /\b(returned|paid|won on fanduel)\b|(?<!to )\breturn\b/i.test(text)) out.result = stake && payout === stake ? "push" : "won";
+  else if (stake && (/\b(potential payout|to pay|to win|total payout)\b/i.test(text) || /cash out:? \$/i.test(source))) out.result = "pending";
 
   // The game: "BUF Bills @ KC Chiefs", or "at" when both sides are teams we know.
   const games = lines.flatMap((line) => {
     const clean = line.replace(/[,|·•-]?\s*\b((mon|tue|wed|thu|fri|sat|sun|today|tomorrow|jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.? \d.*|((mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?|today|tomorrow)\b.*|\d{1,2}:\d{2}.*)$/i, "").replace(/\s*[|·•,-]\s*$/, "").replace(/^ufc[^:]*:\s*/i, "").trim();
     const m = /^(.+?) (@|vs?\.?|at) (.+)$/i.exec(clean);
-    if (!m || (/^at$/i.test(m[2]) && !(teamsIn(m[1]).length && teamsIn(m[3]).length))) return [];
+    // "at" joins a game only between two names, such as "BYU Cougars at Georgia Bulldogs".
+    const names = (side: string) => teamsIn(side).length > 0 || /^(?:[A-Z][\w.'’&()-]*(?: |$)){2,5}$/.test(side);
+    if (!m || /\$/.test(clean) || ![m[1], m[3]].every((side) => /[a-z]{2}/i.test(side)) || (/^at$/i.test(m[2]) && !(names(m[1]) && names(m[3])))) return [];
     return [{ line, event: clean.replace(/ (at) /i, " @ ") }];
   });
-  const codes = games.length ? null : readCodes(lines, lines.join("\n"));
-  if (codes) games.push({ line: codes.line, event: codes.event });
+  // A parlay's picks sit above their own games, so each game is judged by the lines before it.
+  const codes = games.length ? [] : readCodes(lines, text).map((c, i, all) => readCodes([c.line], all.length > 1 ? lines.slice(i ? lines.indexOf(all[i - 1].line) + 1 : 0, lines.indexOf(c.line)).join("\n") : text)[0] ?? c);
+  games.push(...codes.map((c) => ({ line: c.line, event: c.event })));
+  const blurry = codes.length && /\bparlay\b|\bsgpx?\b/i.test(text) ? lines.filter((l) => l.length < 40 && WHEN.test(l) && /\d{1,2}:\d{2}|\bfinal\b/i.test(l) && !codes.some((c) => c.line === l)) : [];
+  const leagueOf = new Map(codes.flatMap((c) => (c.league ? [[c.event, c.league] as const] : [])));
   const events = [...new Set(games.map((g) => g.event))];
-  if (events.length) out.event = events.length === 1 ? events[0].slice(0, 120) : `${events.length} games`;
+  if (events.length) out.event = events.length + blurry.length === 1 ? events[0].slice(0, 120) : `${events.length + blurry.length} games`;
+  if (blurry.length) out.notes.push(blurryNote(blurry.length));
 
   const named = [...new Set(LEAGUE_WORDS.filter(([re]) => re.test(text)).map(([, l]) => l))];
   if (named.length === 1) out.league = named[0];
-  else if (codes?.league) out.league = codes.league;
+  else if (codes.length) out.league = codes[0].league ?? majority(teamsIn(text));
   else {
     // City rivals share names across leagues, so take a league only when it clearly leads.
     out.league = majority((events.length ? events : lines).flatMap((l) => teamsIn(l)));
   }
 
-  const other = lines.filter((l) => !games.some((g) => g.line === l));
+  const other = lines.filter((l) => !blurry.includes(l) && !games.some((g) => g.line === l));
   const picks = [...new Set(other.map(strip).filter(isPick))];
   const body = other.join("\n");
   if (parlay) out.market = "Parlay";
@@ -349,7 +498,7 @@ export function parseSlip(raw: string, sparse = ""): SlipResult {
 
   if (parlay) {
     const count = /\b(\d+)[ -]*(pick|leg|team)/i.exec(text)?.[1];
-    const legs = readLegs(lines, new Map(games.map((g) => [g.line, g.event])), out.league);
+    const legs = readLegs(lines, new Map([...games.map((g) => [g.line, g.event] as const), ...blurry.map((l) => [l, UNREAD] as const)]), out.league, leagueOf);
     // Far more than the slip says means the rest of the screen was read too.
     const isMess = Boolean(count) && legs.length > Number(count);
     if (legs.length > 1 && legs.length <= 30 && !isMess) {
