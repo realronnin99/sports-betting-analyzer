@@ -1,5 +1,6 @@
 import { proTeam, proTeams, teamsIn } from "./data/live/teams";
 import { decimalToAmerican, formatAmerican, isValidAmerican, profitOnWin } from "./odds";
+import { schoolOf } from "./team-colors";
 import type { BetLeg, BetMarket, BetResult, LeagueId } from "./types";
 
 /**
@@ -82,17 +83,85 @@ const majority = (leagues: LeagueId[]): LeagueId | undefined => {
 const UNREAD = "?";
 const BLURRY = "too blurry to read";
 const blurryNote = (count: number) => `${count === 1 ? "One game was" : `${count} games were`} ${BLURRY}, so add ${count === 1 ? "it" : "them"} by hand.`;
+const isProCode = (code: string) => proTeams().some((l) => proTeam(l.league, code));
+/** "MN @ IND", where a thin letter went missing. Some colleges do have two-letter codes. */
+const losesLetter = (event = "") => event.split(" @ ").some((side) => /^[A-Z]{2}$/.test(side) && !isProCode(side));
+/** How many picks the slip says it has, or 0. */
+const pickCount = (r: SlipResult) => Number(/^(\d+)-leg/.exec(r.selection ?? "")?.[1] ?? 0);
 /** Whether a second look at the photo has nothing to add. */
-export const isComplete = (r: SlipResult) => !r.missing.length && Boolean(r.result) && !r.legs?.some((l) => !l.event);
+export const isComplete = (r: SlipResult) => !r.missing.length && Boolean(r.result) && !losesLetter(r.event) && !r.legs?.some((l) => !l.event || losesLetter(l.event)) && (r.market !== "Parlay" || (r.legs !== undefined && r.legs.length === (pickCount(r) || r.legs.length)));
+
+/** A badge or checkbox read as a letter or two. Team codes have at least two capitals. */
+const isScrap = (l: string) => l.length < 7 && !/[A-Z]{2}|\d{2}|[A-Za-z]{3}|\$\d/.test(l);
+
+/** "WAS Today 16:30 JAX" */
+const GAME_TIME = /\b((?:today|tomorrow|mon|tue|wed|thu|fri|sat|sun)[a-z]* \d{1,2}:\d{2})\b/i;
+
+/** Small team codes beside a badge often come out garbled. The second look gives each word its own line and tends to get them. */
+function mendCodes(raw: string, sparse: string): string {
+  const timeOf = (l: string) => (/ @ [A-Za-z]{2}|\$/.test(l) || l.length > 45 ? null : GAME_TIME.exec(l));
+  const words = (t = "") => t.replace(/\bwatch\b/i, "").match(/(?<![A-Za-z])[A-Za-z]{2,5}(?![A-Za-z])/g) ?? [];
+  const seen = new Map<string, [string | undefined, string | undefined][]>();
+  const lines = sparse.split("\n").map((l) => l.trim()).filter((l) => l && !isScrap(l));
+  lines.forEach((l, i) => {
+    const m = timeOf(l);
+    if (!m) return;
+    const code = (t = "") => (/[A-Za-z]{6}|\d{2}/.test(t) ? undefined : words(t).filter((w) => /^[A-Z]/.test(w)).at(-1));
+    const after = [l.slice(m.index + m[0].length), ...lines.slice(i + 1, i + 3)].map(code).filter((c) => c !== undefined);
+    const before = code(l.slice(0, m.index)) ?? code(lines[i - 1]);
+    const key = m[1].toLowerCase();
+    seen.set(key, [...(seen.get(key) ?? []), before || after.length < 2 ? [before, after[0]] : [after[0], after[1]]]);
+  });
+  const split = raw.split("\n");
+  const count = (key: string) => split.filter((l) => timeOf(l)?.[1].toLowerCase() === key).length;
+  const rank = (c: string) => (c === c.toUpperCase() ? 2 : 0) + (isProCode(c) ? 1 : 0);
+  const better = (a: string | undefined, b: string | undefined) => {
+    if (!a || !b || a === b) return a ?? b;
+    return rank(b) > rank(a) || (rank(b) === rank(a) && !isProCode(a) && b.length > a.length) ? b : a;
+  };
+  const known = (c?: string) => (c && (isProCode(c) || (c.length > 2 && schoolOf(c))) ? c.toUpperCase() : c);
+  // "JAX" and "UCLA" can't be playing each other.
+  const canMeet = (a: string, h: string) => proTeams().some((l) => proTeam(l.league, a) && proTeam(l.league, h)) || ![[a, h], [h, a]].some(([x, y]) => isProCode(x) && !schoolOf(x) && schoolOf(y));
+  // "MN" against "IND" lost a thin letter. Two-letter colleges are left alone.
+  const fuller = (c: string, other: string) => {
+    if (!/^[A-Z]{2}$/.test(c) || isProCode(c) || /^(BC|GT|KU|MD|ND|OU|SC|TT|UK|UT|VT|WF)$/.test(c)) return c;
+    const shape = new RegExp(`^${c[0]}I${c[1]}$`);
+    return [...new Set(proTeams().filter((l) => proTeam(l.league, other)).flatMap((l) => l.teams.map((t) => t.abbr)).filter((t) => shape.test(t)))][0] ?? c;
+  };
+  const used = new Map<string, number>();
+  return split.map((l) => {
+    const m = timeOf(l);
+    if (!m) return l;
+    const key = m[1].toLowerCase();
+    const [left, right] = [l.slice(0, m.index), l.slice(m.index + m[0].length).replace(/^ ?[ap]m\b( et)?/i, "")];
+    const at = used.get(key) ?? 0;
+    used.set(key, at + 1);
+    const games = seen.get(key) ?? [];
+    // Games that start together can only be told apart when both looks found them all.
+    const game = games.length === count(key) ? games[at] : undefined;
+    if (!left.trim() || !right.trim()) return l;
+    const [x, y] = [known(better(words(left).at(-1), game?.[0])), known(better(words(right)[0], game?.[1]))];
+    const [a, h] = [x && y && fuller(x, y), x && y && fuller(y, x)];
+    return a && h && canMeet(a, h) ? `${a} ${m[1]} ${h}` : l;
+  }).join("\n");
+}
+
+/** A slip gives a college team's code but never the sport, so this goes by the time of year. */
+const collegeSport = (): LeagueId => ([7, 8, 9, 10].includes(new Date().getMonth()) ? "ncaaf" : "ncaab");
+const COLLEGE_NOTE = "Check the league on your college picks. The slip doesn't say football or basketball.";
 
 /** Splits a parlay into picks. Slips name the game either above or below its picks. */
 function readLegs(lines: string[], eventOf: Map<string, string>, fallback: LeagueId | undefined, leagueOf: Map<string, LeagueId>): BetLeg[] {
   let legs: { selection: string; label: string; event: string; sure: boolean }[] = [];
   const firstEvent = lines.findIndex((l) => eventOf.has(l));
-  const firstPick = lines.findIndex((l) => !eventOf.has(l) && isPick(strip(l)));
+  // A real pick has a price, a number or a bet type. Anything else may be a stray word from the screen.
+  const isSure = (l: string, next = "") => strip(l) !== l || PROP.test(l) || /\b(over|under|ml)\b|[+-]\d|\d\+/i.test(l) || SAME_AS_LINE.test(next);
+  const pickAt = (sure: boolean) => lines.findIndex((l, i) => !eventOf.has(l) && isPick(strip(l)) && (!sure || isSure(l, lines[i + 1])));
+  const firstPick = pickAt(true) < 0 ? pickAt(false) : pickAt(true);
   const eventFirst = firstEvent >= 0 && firstEvent < firstPick;
+  const shared = lines.some((l) => /\bsgp|same game/i.test(l));
   let event = "";
-  for (const line of lines) {
+  for (const [i, line] of lines.entries()) {
     const game = eventOf.get(line);
     if (game !== undefined) {
       if (eventFirst) event = game;
@@ -101,23 +170,26 @@ function readLegs(lines: string[], eventOf: Map<string, string>, fallback: Leagu
     }
     const text = strip(line);
     const last = legs.at(-1);
+    const size = legs.length;
     if (last && PART.test(text) && !/\b(over|under)\b|[+-]\d/i.test(text)) last.selection += ` (${text})`;
     else if (last && !last.label && SAME_AS_LINE.test(text)) last.label = text;
     else if (!isPick(text)) continue;
     // "Josh Allen 250+", then "Passing Yards" on its own line
     else if (last && PROP.test(text) && !PROP.test(last.selection) && !/\d/.test(text) && !last.label) last.selection += `, ${text}`;
-    else legs.push({ selection: text, label: "", event, sure: text !== line || PROP.test(text) || /\b(over|under|ml)\b|[+-]\d|\d\+/i.test(text) });
+    else legs.push({ selection: text, label: "", event, sure: isSure(line) });
+    // Except in a same game parlay, a second pick under one game means its own game wasn't read.
+    if (!shared && legs.length > size && isSure(line, lines[i + 1])) event = "";
   }
-  // A real pick has a price, a number or a bet type. Anything else is a stray word from the screen.
   const sure = legs.filter((l) => l.sure || l.label);
   if (sure.length > 1) legs = sure;
-  const only = new Set(eventOf.values()).size === 1 ? [...eventOf.values()][0] : "";
+  const only = shared && new Set(eventOf.values()).size === 1 ? [...eventOf.values()][0] : "";
   return legs.map((leg): BetLeg => {
     const at = (leg.event || only).replace(UNREAD, "");
     const market: BetMarket = PROP.test(leg.selection) ? "Player prop"
       : /money|fight/i.test(leg.label) ? "Moneyline" : /spread|run line|puck line/i.test(leg.label) ? "Spread" : /total/i.test(leg.label) || /^(over|under)\b/i.test(leg.selection) ? "Total"
       : /[+-]\d{1,2}(\.5)?$/.test(leg.selection) ? "Spread" : "Moneyline";
-    return { league: leagueOf.get(at) ?? majority(teamsIn(at)) ?? majority(teamsIn(leg.selection)) ?? (market === "Total" && Number(/\d{3}/.exec(leg.selection)?.[0]) > 190 ? "nba" : fallback) ?? "nfl", event: at.slice(0, 120), market, selection: leg.selection.slice(0, 120), result: "pending" };
+    const school = market === "Player prop" || market === "Total" ? at.split(" @ ").some((t) => schoolOf(t)) : schoolOf(leg.selection.replace(/ [+-]?\d.*$/, "")) !== null;
+    return { league: leagueOf.get(at) ?? majority(teamsIn(at)) ?? majority(teamsIn(leg.selection)) ?? (school ? (fallback === "ncaaf" || fallback === "ncaab" ? fallback : collegeSport()) : undefined) ?? (market === "Total" && Number(/\d{3}/.exec(leg.selection)?.[0]) > 190 ? "nba" : fallback) ?? "nfl", event: at.slice(0, 120), market, selection: leg.selection.slice(0, 120), result: "pending" };
   });
 }
 
@@ -271,7 +343,7 @@ function dropBadge(line: string): string {
   const words = line.replace(/^[^A-Za-z0-9+-]+/, "").split(" ");
   const name = (w: string) => /^[A-Z][A-Za-z.'’-]+$/.test(w);
   while (words.length > 2 && !/^(over|under)$/i.test(words[0])) {
-    const stray = !/[A-Za-z]/.test(words[0]) ? !/^\d{2}$/.test(words[0]) : !/^[A-Za-z0-9.'’&()-]+$/.test(words[0]) || /^[a-z]/.test(words[0]) || /^\w$|^[^(]*\)/.test(words[0])
+    const stray = !/[A-Za-z]/.test(words[0]) ? !/^\d{2}$/.test(words[0]) || !/^[a-z]/.test(words[1]) : !/^[A-Za-z0-9.'’&()-]+$/.test(words[0]) || /^[a-z]/.test(words[0]) || /^\w$|^[^(]*\)/.test(words[0])
       // "Hs Lauri Markkanen", but not "CJ McCollum"
       || (/^[A-Z][A-Za-z]$/.test(words[0]) && words.length > 3 && name(words[1]) && name(words[2]) && !/^(jr|sr|ii|iii|over|under)/i.test(words[2]) && !new RegExp(`^${STAT}`, "i").test(words[2]) && !teamsIn(words.slice(0, 3).join(" ")).length);
     if (!stray) break;
@@ -295,7 +367,30 @@ function tidy(input: string[]): string[] {
     // The reader often takes the divider for a 1 or an l
     .replace(/^((?:over|under) \d{1,3}(?:\.5)?) [1lI!] (?=[+-]\d{3})/i, "$1 ").replace(/\s*[|]$/, "").replace(/\((\d{1,3}(?:\.5)?)\)/, "$1").replace(/\b(over|under)(?=\d)/i, "$1 ")
     // A price that came out as scraps, such as "Over 27.5 1 =" or "Under 277.5 -14". The payout gives it instead.
-    .replace(/((?:over|under) \d{1,3}(?:\.5)?) (?:[1lI!|] ?)?(?:[^\w\s]+|[+-]\d{1,2})$/i, "$1").trim());
+    .replace(/((?:over|under) \d{1,3}(?:\.5)?) (?:[1lI!|] ?)?(?:[^\w\s]+|[+-]\d{1,2}|\d{3}|[+-][a-z]{1,2})$/i, "$1").replace(/([A-Za-z] [+-]\d{1,2}(?:\.5)?) [+-]\d{0,2}[oOlI]?$/, "$1").trim());
+  // Everything above an open bet slip is the screen behind it.
+  const sheet = lines.findIndex((l) => /^bet slip\b/i.test(l));
+  if (sheet > 0 && lines.slice(sheet).some((l) => /\bparlay\b/i.test(l))) lines = lines.slice(sheet);
+  // What's left of a checkbox and a badge, on its own or in front of the bet type
+  lines = lines.filter((l) => !isScrap(l)).map((l) => {
+    const m = /^((?:\w{1,2}[^A-Za-z0-9]+)+)([A-Za-z ]+)$/.exec(l);
+    return (m && SAME_AS_LINE.test(m[2]) ? m[2] : l.replace(/^[Oo0][oe0]? (?:[^A-Za-z0-9\s]+ |Qe )?(?=[A-Z][A-Za-z])/, "")).replace(/\bOf?\/U\b/g, "O/U");
+  });
+  // DraftKings' bet slip: "JAX Jaguars | Moneyline", with dashes under each game's name
+  lines = lines.flatMap((l) => {
+    const m = /^(.*[A-Za-z0-9].*?) ?\| ?(.+)$/.exec(l);
+    return m && (SAME_AS_LINE.test(m[2]) || /\bo\/u$/i.test(m[2])) ? [m[1], m[2]] : [/ @[ _]/.test(l) ? l.replace(/_/g, " ").replace(/(today|tomorrow)\. ?(?=\d)/i, "$1 ").replace(/\. (?=@)/, " ").replace(/[^A-Za-z0-9@)]+(?=(today|tomorrow|(mon|tue|wed|thu|fri|sat|sun)[a-z]*) \d)/i, " ").replace(/ [^\s@] (?=(today|tomorrow|(mon|tue|wed|thu|fri|sat|sun)[a-z]*) \d)/i, " ").replace(/\s+/g, " ") : l];
+  });
+  // "JAX Jaguars, Under 13.5, UCLA" under a parlay's heading repeats the picks listed below it.
+  lines = lines.filter((l, i) => { const parts = l.split(", "); return parts.length < 2 || !(parts.length === Number(/^(\d+) pick parlay/i.exec(lines[i - 1] ?? "")?.[1]) || parts.every((p) => lines.some((x, j) => j > i && x.includes(p)))); });
+  // "UCLA 229" above "Moneyline" is a price that lost its sign, which the payout can give instead.
+  lines = lines.map((l, i) => (/^money ?line$/i.test(lines[i + 1] ?? "") ? l.replace(/([A-Za-z]{3}) \d{3}$/, "$1") : l));
+  // A misread code can be put right when the pick above it names the same team: "UCLA", then "ucta Today 18:00 MARY"
+  lines = lines.map((l, i) => {
+    const team = lines.slice(Math.max(0, i - 3), i).map((x) => /^(?:.{0,6} )?([A-Z]{3,5})(?: [+-]\d+(?:\.5)?)*$/.exec(x)?.[1]).findLast(Boolean);
+    if (!team || !/\b\d{1,2}:\d{2}\b/.test(l) || new RegExp(`\\b${team}\\b`).test(l)) return l;
+    return l.replace(/[A-Za-z]{3,5}/g, (w) => (w.length === team.length && !WHEN.test(w) && [...w.toUpperCase()].filter((c, j) => c !== team[j]).length <= 1 ? team : w));
+  });
   // "Jalen Brunson Over 27.5", then its price alone
   lines = lines.flatMap((l, i) => (new RegExp(`^${PRICE}$`).test(l) && new RegExp(`${LINE}$`, "i").test(lines[i - 1] ?? "") ? [] : new RegExp(`${LINE}$`, "i").test(l) && new RegExp(`^${PRICE}$`).test(lines[i + 1] ?? "") ? [`${l} ${lines[i + 1]}`] : [l]));
   // A status badge beside a pick, in the corner of its card
@@ -362,7 +457,7 @@ function tidy(input: string[]): string[] {
   return out.filter((l, i) => {
     if (SCREEN.test(l) && !BOOKS.some(([re]) => re.test(l))) return false;
     return start < 0 || i >= start || (alone && i === start - 1) || STATUS.test(l) || /\$\s?\d/.test(l) || LEAGUE_WORDS.some(([re]) => re.test(l)) || BOOKS.some(([re]) => re.test(l)) || / (@|vs?\.?|at) /i.test(l) || moneyWords.test(l) || /\b(bonus|free) bet\b|cashed out/i.test(l);
-  }).map((l) => (price.test(l) || SAME_AS_LINE.test(out[out.indexOf(l) + 1] ?? "") || /[+-]\d{1,2}(\.5)?$/.test(l) ? dropBadge(l) : l));
+  }).map((l) => (/\bparlay\b/i.test(l) ? l : price.test(l) || SAME_AS_LINE.test(out[out.indexOf(l) + 1] ?? "") || /[+-]\d{1,2}(\.5)?$/.test(l) ? dropBadge(l) : l));
 }
 
 /** A game shown as two short codes around its start time or result: "BAL Today 20:15 CIN", "BUF 108 Final 114 KC" */
@@ -408,7 +503,7 @@ export function parseSlip(raw: string, sparse = ""): SlipResult {
   // A list of bets ends each one with its own number. The first is read and the rest are left for another scan.
   const numbers = [...raw.matchAll(/^.*\bbet ?id\b.*$/gim)];
   const cut = numbers.length > 1 && /\b(wager|stake)\b/i.test(raw.slice(0, numbers[0].index)) ? numbers[0].index + numbers[0][0].length : undefined;
-  const first = parseBet(raw.slice(0, cut));
+  const first = parseBet(mendCodes(raw.slice(0, cut), sparse));
   if (cut) {
     first.notes.push("There's more than one bet in this picture, and this is the first. Scan the others on their own.");
     return first;
@@ -421,6 +516,18 @@ export function parseSlip(raw: string, sparse = ""): SlipResult {
     first.legs = first.legs.map((l) => (l.event ? l : { ...l, ...(({ event, league }) => (event ? { event, league } : {}))(second.legs!.find((x) => x.selection === l.selection) ?? l) }));
     const blank = first.legs.filter((l) => !l.event).length;
     first.notes = first.notes.flatMap((n) => (!n.includes(BLURRY) ? [n] : blank ? [blurryNote(blank)] : []));
+  }
+  // Underlined names can hide whole picks from the first look.
+  const count = pickCount(second);
+  const named = (legs?: BetLeg[]) => (legs?.length === count ? legs.filter((l) => l.event).length : -1);
+  if (count > 1 && named(second.legs) > named(first.legs)) {
+    first.legs = second.legs;
+    const blank = count - named(second.legs);
+    const games = new Set(second.legs!.flatMap((l) => (l.event ? [l.event] : []))).size + blank;
+    first.event = games > 1 ? `${games} games` : second.event;
+    first.league = second.league;
+    first.selection = second.selection;
+    first.notes = [...new Set([...first.notes.filter((n) => !/^The slip says|^The picks couldn't/.test(n) && !n.includes(BLURRY)), ...second.notes.filter((n) => n === COLLEGE_NOTE), ...(blank ? [blurryNote(blank)] : [])])];
   }
   const out: SlipResult = { ...second, ...Object.fromEntries(Object.entries(first).filter(([, v]) => v !== undefined)), missing: [], notes: first.notes };
   if (!first.legs && second.legs && first.market !== "Parlay") delete out.legs;
@@ -436,7 +543,9 @@ function parseBet(raw: string): SlipResult {
 
   out.book = BOOKS.find(([re]) => re.test(raw.slice(0, 5000)))?.[1];
 
-  const { stake, profit, payout, wagers } = readMoney(text);
+  // The amount typed beside a bet slip's "+$1 +$5 +$20" buttons, for when its big button can't be read. "125" may be 12.5, so that's left out.
+  const typed = /^\+\W?\d?1 \+\W?\d?5 \+\W?20 \$ ?(\d{1,2}|\d+\.\d{1,2})$/m.exec(source)?.[1];
+  const { stake, profit, payout, wagers } = readMoney(typed && !/\bbet \$[\d,]+\.\d{2}\b/i.test(text) ? `Stake $${typed}\n${text.replace(/^.*\bbet \$.*$/gim, "")}` : text);
   if (stake) out.stake = stake;
   const win = profit ?? (payout && stake && payout > stake ? payout - stake : undefined);
 
@@ -503,12 +612,15 @@ function parseBet(raw: string): SlipResult {
     const isMess = Boolean(count) && legs.length > Number(count);
     if (legs.length > 1 && legs.length <= 30 && !isMess) {
       out.legs = legs;
+      const blank = legs.filter((l) => !l.event).length;
+      if (events.length && blank && !blurry.length) out.notes.push(blurryNote(blank));
+      if (named.length !== 1 && legs.some((l) => /^ncaa/.test(l.league))) out.notes.push(COLLEGE_NOTE);
       // A mixed parlay has no single league; the first pick's is as good as any.
       out.league ??= events.length ? legs[0].league : undefined;
     }
     if (count && !isMess && Number(count) !== legs.length) out.notes.push(`The slip says ${count} picks, but ${legs.length} ${legs.length === 1 ? "was" : "were"} found.`);
     if (isMess) out.notes.push("The picks couldn't be told apart, so add them by hand.");
-    out.selection = `${count ? `${count}-leg parlay` : "Parlay"}${picks.length && !isMess ? `: ${picks.join(", ")}` : ""}`;
+    out.selection = `${count ? `${count}-leg parlay` : "Parlay"}${picks.length && !isMess ? `: ${(legs.length === Number(count) ? legs.map((l) => l.selection) : picks).join(", ")}` : ""}`;
   } else if (picks.length) {
     // Props name the statistic on its own line: "Josh Allen Over 249.5" / "Passing Yards O/U"
     const stat = out.market === "Player prop" && !PROP.test(picks[0]) ? picks.slice(1).find((p) => PROP.test(p)) : undefined;
@@ -519,6 +631,7 @@ function parseBet(raw: string): SlipResult {
   if (part && out.selection && !out.selection.includes(part)) out.selection = `${out.selection} (${part})`;
   if (out.selection && out.selection.length > 120) out.selection = `${out.selection.slice(0, 119)}…`;
 
+  if (/^place bet\b/im.test(raw)) out.notes.push("This slip hasn't been placed yet. Only save it once your sportsbook takes the bet.");
   if (wagers > 1) out.notes.push("This looks like more than one bet. Paste them one at a time.");
   if (/cashed out/i.test(text)) out.notes.push("This bet looks cashed out, which the tracker can't record exactly.");
   if (/\b(bonus|free) bet\b/i.test(text)) out.notes.push("This looks like a bonus bet. If it lost, the tracker would count the stake as your own money.");
