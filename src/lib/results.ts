@@ -11,8 +11,8 @@ export interface GameResult {
   players: Record<string, Record<string, number>>;
 }
 
-/** College basketball plays 100+ games a day, more than the free plan can cover. The WNBA isn't on it, and fights have no scores to grade from. */
-export const RESULT_LEAGUES: readonly LeagueId[] = ["nfl", "nba", "mlb", "nhl", "ncaaf"];
+/** The WNBA isn't on the free plan, and fights have no scores to grade from. */
+export const RESULT_LEAGUES: readonly LeagueId[] = ["nfl", "nba", "mlb", "nhl", "ncaaf", "ncaab"];
 export const MAX_DAYS_BACK = 9;
 
 const HOUR = 3_600_000;
@@ -93,11 +93,25 @@ export function gradeBet(bet: Pick<Bet, "league" | "market" | "selection">, game
 
 type Selection = Pick<Bet, "league" | "market" | "selection" | "event" | "placedAt" | "startsAt">;
 
+/** Whether a code such as "MARY" could stand for "Maryland Terrapins": its letters start the name and follow in order. */
+function fitsCode(code: string, name: string): boolean {
+  if (!/^[A-Z]{3,5}$/.test(code)) return false;
+  const letters = name.toUpperCase();
+  let at = letters.startsWith(code[0]) ? 0 : -1;
+  for (const letter of code.slice(1)) if (at >= 0) at = letters.indexOf(letter, at + 1);
+  return at >= 0;
+}
+
 /** Whether the pick's game, such as "BUF @ KC", is this one. */
 export function isGame(pick: Pick<Bet, "league" | "event">, game: Pick<GameResult, "home" | "away">): boolean {
   const sides = pick.event.split(/ (?:@|at|vs?\.?) /i);
   if (sides.length !== 2) return false;
-  const pair = (x: string, y: string) => isTeam(pick.league, x, game.away) && isTeam(pick.league, y, game.home);
+  const isCollege = pick.league === "ncaaf" || pick.league === "ncaab";
+  const pair = (x: string, y: string) => {
+    const [away, home] = [isTeam(pick.league, x, game.away), isTeam(pick.league, y, game.home)];
+    // Slips shorten schools in their own ways, so a code only has to fit when the other team is certain.
+    return (away || (home && isCollege && fitsCode(x, game.away))) && (home || (away && isCollege && fitsCode(y, game.home)));
+  };
   return pair(sides[0], sides[1]) || pair(sides[1], sides[0]);
 }
 
@@ -113,6 +127,8 @@ export function isPickedGame(pick: Selection, game: Pick<GameResult, "startsAt" 
 function candidateDays(pick: Selection, now: number): string[] {
   if (!RESULT_LEAGUES.includes(pick.league) || !pick.event) return [];
   if (!["Moneyline", "Spread", "Total", "Player prop"].includes(pick.market)) return [];
+  // College basketball comes with final scores only.
+  if (pick.league === "ncaab" && pick.market === "Player prop") return [];
   const oldest = sportsDay(now - MAX_DAYS_BACK * 24 * HOUR);
   const usable = (day: string) => day >= oldest && isDayOver(day, now);
   if (pick.startsAt) return [sportsDay(pick.startsAt)].filter(usable);

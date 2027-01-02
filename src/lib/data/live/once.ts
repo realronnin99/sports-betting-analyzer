@@ -115,5 +115,14 @@ export function onceEverywhere<T>(name: string, task: () => Promise<T>, { isPaid
   });
 }
 
+/** What `onceEverywhere` already holds under this name, without ever starting its task. */
+export async function savedCopy<T>(name: string): Promise<T | null> {
+  const known = memory.get(name);
+  if (known && known.until > Date.now()) return known.value as T;
+  const copy = hasStorage() ? await readCopy(name).catch(() => null) : null;
+  if (copy) remember(name, copy.value);
+  return copy ? (copy.value as T) : null;
+}
+
 /** For tests. */
 export const forgetSaved = () => memory.clear();

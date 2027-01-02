@@ -1,6 +1,7 @@
 import { dayStart, isDayOver, MAX_DAYS_BACK, RESULT_LEAGUES, sportsDay, type GameResult } from "../../results";
 import type { LeagueId } from "../../types";
 import { hasSpareGames } from "./budget";
+import { collegeScores } from "./college-scores";
 import { onceEverywhere } from "./once";
 import { leagueCode, nameFromId, obj, statLabel, text, type Json } from "./props-api";
 import { eventsOrThrow, propsKey, requestEvents } from "./sgo";
@@ -52,6 +53,7 @@ export async function loadResults(league: LeagueId, day: string): Promise<GameRe
   // Bounds what a stranger's requests could use of the monthly allowance.
   const allowed = RESULT_LEAGUES.includes(league) && /^\d{4}-\d{2}-\d{2}$/.test(day) && isDayOver(day, now) && day >= sportsDay(now - MAX_DAYS_BACK * 86_400_000);
   if (!allowed) return [];
+  if (league === "ncaab") return collegeScores(day, now);
   const load = (attempt: string) => onceEverywhere(`results ${league} ${day} ${attempt}`, () => cached(league, day, attempt));
   const games = await load("");
   return games.length ? games : load(`hour-${Math.floor(now / 3_600_000)}`);

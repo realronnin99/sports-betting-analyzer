@@ -2,7 +2,7 @@ import { americanToDecimal, formatLine, isValidAmerican } from "./odds";
 import { LEAGUES } from "./leagues";
 import { parsePropPick, RESULT_LEAGUES } from "./results";
 import { readPicks, type CheckPick, type PickPrice } from "./slip-check";
-import type { Bet } from "./types";
+import type { Bet, LeagueId } from "./types";
 
 /** This person's key to their own proven record. Only the id is public. */
 export interface MyRecord {
@@ -34,6 +34,9 @@ export function readName(x: unknown): string | null {
   return name && name.length <= MAX_NAME ? name : null;
 }
 
+/** College basketball scores can only be read for two days, so a locked pick could stay open for good. */
+const canLock = (league: LeagueId) => league !== "ncaab" && RESULT_LEAGUES.includes(league);
+
 export interface LockRequest {
   id: string;
   odds: number;
@@ -48,7 +51,7 @@ export function readLock(x: unknown): LockRequest | null {
 
 /** Whether a saved bet is a kind that can be locked. The server has the final say. */
 export const isLockable = (b: Bet, now: number): boolean =>
-  b.result === "pending" && !b.fromSampleData && ["Moneyline", "Spread", "Total", "Player prop"].includes(b.market) && RESULT_LEAGUES.includes(b.league) && !(b.startsAt && Date.parse(b.startsAt) <= now);
+  b.result === "pending" && !b.fromSampleData && ["Moneyline", "Spread", "Total", "Player prop"].includes(b.market) && canLock(b.league) && !(b.startsAt && Date.parse(b.startsAt) <= now);
 
 /** Prices are up to a day old, so allow the best listed payout and a little more. */
 const PAYOUT_ROOM = 1.05;
@@ -62,7 +65,7 @@ export const question = (p: Pick<Bet, "league" | "event" | "market" | "selection
 
 /** The pick as it will be stored, or why it can't be. */
 export function lockPick(record: ProvenRecord, { id, odds, pick }: LockRequest, price: PickPrice, now: number): Bet | string {
-  if (!RESULT_LEAGUES.includes(pick.league)) return `${LEAGUES[pick.league].label} can't be locked, because the app can't check its results.`;
+  if (!canLock(pick.league)) return `${LEAGUES[pick.league].label} can't be locked, because the app can't always check its results.`;
   if (record.picks.length >= MAX_LOCKED) return "This record is full.";
   if (!price.found) {
     if (price.why === "game") return "No upcoming game matches, or it has already started.";
