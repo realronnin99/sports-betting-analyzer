@@ -43,6 +43,47 @@ export function clean(d: Uint8ClampedArray, width: number, height: number) {
       d[i + 3] = 255;
     }
   }
+  eraseDashes(d, width, height);
+}
+
+/** Takes out dashed underlines, which touch the letters above and make a whole line unreadable. */
+function eraseDashes(d: Uint8ClampedArray, width: number, height: number) {
+  const reach = Math.max(4, Math.round(width / 190));
+  const isInk = (x: number, y: number) => y >= 0 && y < height && d[(y * width + x) * 4] < 200;
+  for (let y = 0; y < height; y++) {
+    const runs: { at: number; length: number }[] = [];
+    for (let x = 0, from = -1; x <= width; x++) {
+      const inked = x < width && d[(y * width + x) * 4] < 200;
+      if (inked && from < 0) from = x;
+      else if (!inked && from >= 0) { runs.push({ at: from, length: x - from }); from = -1; }
+    }
+    // A dash is flat, while a letter's strokes carry on above or below.
+    const isOpen = (r: { at: number; length: number }, by: number) => !isInk(r.at + (r.length >> 1), y + by);
+    for (let i = 0; i + 1 < runs.length; i++) {
+      const step = runs[i + 1].at - runs[i].at;
+      if (step < 5 || step > width / 40) continue;
+      let end = i + 1;
+      while (end + 1 < runs.length && Math.abs(runs[end + 1].at - runs[end].at - step) <= 1) end++;
+      const steps = end - i;
+      const chain = runs.slice(i, end + 1);
+      if (steps < 8 || chain.filter((c) => isOpen(c, -reach) && isOpen(c, reach)).length < chain.length * 0.4) continue;
+      const pitch = (runs[end].at - runs[i].at) / steps;
+      const length = chain.map((r) => r.length).sort((a, b) => a - b)[steps >> 1];
+      const dashes = runs.filter((r) => {
+        const turns = (r.at - runs[i].at) / pitch;
+        return Math.abs(turns - Math.round(turns)) * pitch <= 2.5 && Math.abs(r.length - length) <= 3 && isOpen(r, reach);
+      });
+      i = end;
+      // An underline runs the length of a game's name with hardly a gap, unlike even strokes in a line of text.
+      if (dashes.length < 18 || dashes.length < (0.7 * (dashes[dashes.length - 1].at - dashes[0].at)) / pitch) continue;
+      for (const r of dashes) {
+        for (let x = Math.max(0, r.at - 1); x <= Math.min(width - 1, r.at + r.length); x++) {
+          const k = (y * width + x) * 4;
+          d[k] = d[k + 1] = d[k + 2] = 255;
+        }
+      }
+    }
+  }
 }
 
 async function prepare(file: File): Promise<HTMLCanvasElement> {

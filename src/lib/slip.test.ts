@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { isTailgate, parseSlip } from "./slip";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isComplete, isTailgate, parseSlip } from "./slip";
 
 // Layouts are modeled on common slips, not copied from a real receipt.
 const slip = (...lines: string[]) => parseSlip(lines.join("\n"));
@@ -152,6 +152,36 @@ describe("parseSlip", () => {
     // A second look can't turn that screen into a bet either
     const again = parseSlip("$0.09 @ Jo\nAvailable Balance", "Wager $100\nTo Pay: $101.00");
     expect([again.odds, again.stake]).toEqual([undefined, undefined]);
+  });
+  describe("a mixed parlay with a college team", () => {
+    beforeEach(() => { vi.useFakeTimers({ now: new Date("2027-01-02T18:00:00Z"), toFake: ["Date"] }); });
+    afterEach(() => { vi.useRealTimers(); });
+    const picks = (r: ReturnType<typeof parseSlip>) => r.legs?.map((l) => [l.league, l.event, l.market, l.selection]);
+    // Both copied from what the reader made of real screenshots
+    it("reads DraftKings' share screen, with its small and garbled team codes", () => {
+      const text = ["13:09 TH A", "Share Your Activity", "Your post is ready!", "3 Pick Parlay 1 +245 Open", "JAX Jaguars, Under 13.5, UCLA", "Wager: $20.00 1 To Pay: $69.09", "oO = JAX Jaguars -302", "Moneyline", "W WAS Today 16:30 JAX BB", "-124", "0 e Under 13.5",
+        "84 Andrew Nembhard Points O/U", "@ MN Today 19:10 IND /®", "o [] UCLA 229", "Moneyline", "§ ucta Today 18:00 MARY §", "Preview: Recipients see full bet. Hide Stake", "Share", "Copy Save Image Messages More"].join("\n");
+      const r = parseSlip(text);
+      expect(r).toMatchObject({ market: "Parlay", event: "3 games", odds: 245, stake: 20, result: "pending", missing: [], selection: "3-leg parlay: JAX Jaguars, Andrew Nembhard Under 13.5 Points, UCLA" });
+      expect(picks(r)).toEqual([["nfl", "WAS @ JAX", "Moneyline", "JAX Jaguars"], ["nba", "MIN @ IND", "Player prop", "Andrew Nembhard Under 13.5 Points"], ["ncaab", "UCLA @ MARY", "Moneyline", "UCLA"]]);
+      expect(r.notes).toEqual([expect.stringMatching(/Check the league on your college picks/)]);
+    });
+    it("reads a bet slip that hasn't been placed, when only the second look finds every pick", () => {
+      const first = ["13:06 1 ‘oA87}", "Bet Slip Clear All £¥", "* $0.09", "Parlay Singles Round Robins", "3 Pick Parlay cashout GO) +245", "© UCLA | Moneyline", "+$1 +$5 +$20", "Place Bet $20.00", "otal Payout: $69.0"].join("\n");
+      const second = ["Bet Slip", "Clear All", "Parlay Singles Round Robins", "3 Pick Parlay", "cashout ©)", "+245", "RRAAL dh 4 LLIN NMA S240 20)", "WAS_Commanders @ JAX Jaguars_e Today 16:30", "(> JAX Jaguars | Moneyline", "RAL BELLS L AREAS Ah SES 6", "MIN Timberwolves @ IND_Pacers Today 19:10",
+        "(> Under 13.5 | Andrew Nembhard Points O/U", "UCLA @ Maryland_e Today 18:00", "© UCLA | Moneyline", "+$1", "+$5", "+$20", "Place Bet $20.00"].join("\n");
+      expect(isComplete(parseSlip(first))).toBe(false);
+      const r = parseSlip(first, second);
+      expect(r).toMatchObject({ odds: 245, stake: 20, event: "3 games" });
+      expect(picks(r)).toEqual([["nfl", "WAS Commanders @ JAX Jaguars", "Moneyline", "JAX Jaguars"], ["nba", "MIN Timberwolves @ IND Pacers", "Player prop", "Andrew Nembhard Under 13.5 Points"], ["ncaab", "UCLA @ Maryland", "Moneyline", "UCLA"]]);
+      expect(r.notes.join()).toMatch(/hasn't been placed yet/);
+    });
+    it("leaves a game blank rather than reuse the one before", () => {
+      const r = slip("Bet Slip Clear All", "2 Pick Parlay +167", "WAS Commanders @ JAX Jaguars Today 16:30", "JAX Jaguars | Moneyline", "Under 13.5 | Andrew Nembhard Points O/U", "Place Bet $10.00");
+      expect(picks(r)?.map((l) => l[1])).toEqual(["WAS Commanders @ JAX Jaguars", ""]);
+      // Notre Dame isn't Indiana with a letter missing
+      expect(slip("2 Pick Parlay +167 Open", "Miami", "Moneyline", "ND Today 16:30 MIA", "UCLA", "Moneyline", "UCLA Today 18:00 MARY", "Wager: $10.00 | To Pay: $26.70").legs?.[0].event).toBe("ND @ MIA");
+    });
   });
   it("copes with long junk", () => {
     const start = Date.now();
